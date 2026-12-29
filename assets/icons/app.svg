@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="CustomTouchpad - Koyu Eskitme Ebru CT">
+  <defs>
+    
+    <linearGradient id="smokedPaper" x1="16" y1="28" x2="240" y2="228" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#BDB29E" />
+      <stop offset="52%" stop-color="#AEA28C" />
+      <stop offset="100%" stop-color="#9E917A" />
+    </linearGradient>
+
+    <radialGradient id="softLight" cx="28%" cy="22%" r="72%">
+      <stop offset="0%" stop-color="#E0D8C5" stop-opacity="0.20" />
+      <stop offset="100%" stop-color="#E0D8C5" stop-opacity="0" />
+    </radialGradient>
+
+    <radialGradient id="warmEdge" cx="50%" cy="50%" r="68%">
+      <stop offset="56%" stop-color="#2E261B" stop-opacity="0" />
+      <stop offset="100%" stop-color="#2E261B" stop-opacity="0.26" />
+    </radialGradient>
+
+    
+    <linearGradient id="smoothDuoInk" x1="56" y1="142" x2="200" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#112640" />
+      <stop offset="35%" stop-color="#183857" />
+      <stop offset="56%" stop-color="#382D3B" />
+      <stop offset="76%" stop-color="#5E241E" />
+      <stop offset="100%" stop-color="#702B22" />
+    </linearGradient>
+
+    
+    <linearGradient id="smoothBloomGrad" x1="46" y1="145" x2="210" y2="110" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E5566" />
+      <stop offset="50%" stop-color="#544250" />
+      <stop offset="100%" stop-color="#873B2C" />
+    </linearGradient>
+
+    
+    <linearGradient id="smoothCapillaryGrad" x1="56" y1="142" x2="200" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#153554" />
+      <stop offset="52%" stop-color="#402E3D" />
+      <stop offset="100%" stop-color="#66271F" />
+    </linearGradient>
+
+    
+    <filter id="paperMottle" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.022" numOctaves="4" seed="6" result="clouds" />
+      <feColorMatrix in="clouds" type="matrix" values="0 0 0 0 0.30
+                0 0 0 0 0.25
+                0 0 0 0 0.18
+                0.30 0 0 0 -0.09" />
+    </filter>
+
+    
+    <filter id="colorPigmentNoise" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.62" numOctaves="3" seed="23" result="rgbNoise" />
+      <feColorMatrix in="rgbNoise" type="saturate" values="0.65" result="mutedRgb" />
+      <feComponentTransfer in="mutedRgb">
+        <feFuncA type="linear" slope="0.085" />
+      </feComponentTransfer>
+    </filter>
+
+    
+    <filter id="waterBloom" x="-45%" y="-45%" width="190%" height="190%">
+      <feMorphology operator="dilate" radius="5" in="SourceGraphic" result="expanded" />
+      <feGaussianBlur stdDeviation="8.5" in="expanded" result="softened" />
+      <feTurbulence type="fractalNoise" baseFrequency="0.023" numOctaves="4" seed="14" result="fluidField" />
+      <feDisplacementMap in="softened" in2="fluidField" scale="31" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+
+    
+    <filter id="capillaryBleed" x="-25%" y="-25%" width="150%" height="150%">
+      <feMorphology operator="dilate" radius="1.6" in="SourceGraphic" result="rim" />
+      <feGaussianBlur stdDeviation="2.4" in="rim" result="softRim" />
+      <feTurbulence type="fractalNoise" baseFrequency="0.065" numOctaves="3" seed="41" result="fineField" />
+      <feDisplacementMap in="softRim" in2="fineField" scale="10" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+
+    
+    <filter id="organicEdge" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="2" seed="19" result="microField" />
+      <feDisplacementMap in="SourceGraphic" in2="microField" scale="2.2" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+
+    <clipPath id="padClip">
+      <rect x="16" y="28" width="224" height="200" rx="40" />
+    </clipPath>
+
+    
+    <g id="ctGlyph" transform="translate(0, 1)">
+      <path d="M 114 96 C 101 80, 68 83, 55 122 C 44 155, 64 184, 98 179 C 118 176, 135 154, 150 124 C 152 120, 148 118, 145 122 C 131 146, 115 164, 98 165 C 77 166, 68 146, 74 123 C 80 100, 98 93, 111 101 C 114 103, 116 99, 114 96 Z" />
+      <path d="M 157 86 C 149 112, 138 144, 133 166 C 130 179, 147 183, 170 166 C 173 164, 171 161, 167 163 C 152 169, 146 168, 148 158 C 152 137, 160 112, 166 89 C 167 84, 159 82, 157 86 Z" />
+      <path d="M 130 92 C 150 82, 176 79, 202 84 C 206 85, 205 89, 200 90 C 176 91, 152 93, 134 98 C 129 99, 126 95, 130 92 Z" />
+    </g>
+  </defs>
+
+  
+  <rect x="16" y="28" width="224" height="200" rx="40" fill="url(#smokedPaper)" />
+
+  
+  <g clip-path="url(#padClip)">
+    <rect x="16" y="28" width="224" height="200" fill="url(#softLight)" />
+    <rect x="16" y="28" width="224" height="200" filter="url(#paperMottle)" />
+    <rect x="16" y="28" width="224" height="200" fill="url(#warmEdge)" />
+
+    
+    <g transform="translate(2, 2)" fill="url(#smoothBloomGrad)" fill-opacity="0.40" filter="url(#waterBloom)">
+      <use href="#ctGlyph" />
+    </g>
+
+    
+    <g fill="url(#smoothCapillaryGrad)" fill-opacity="0.46" filter="url(#capillaryBleed)">
+      <use href="#ctGlyph" />
+    </g>
+
+    
+    <g fill="url(#smoothDuoInk)" filter="url(#organicEdge)">
+      <use href="#ctGlyph" />
+    </g>
+
+    
+    <rect x="16" y="28" width="224" height="200" filter="url(#colorPigmentNoise)" />
+  </g>
+
+  
+  <rect x="16" y="28" width="224" height="200" rx="40" fill="none" stroke="#857A66" stroke-width="1.5" />
+</svg>

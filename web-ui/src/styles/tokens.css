@@ -1,0 +1,348 @@
+:root {
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --font-serif-accent: "Sitka Subheading", Georgia, "Times New Roman", serif;
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "Cascadia Code", "Consolas", ui-monospace, monospace;
+
+  /* Eş merkezli köşe yuvarlaklığı: r_inner = max(4px, r_outer - padding) */
+  --r-panel: 12px;
+  --pad-panel: 4px;
+  --r-card: 8px;
+  --r-mode-wrap: 10px;
+  --pad-mode-wrap: 4px;
+  --r-mode-btn: 6px;
+  --r-segment-wrap: 8px;
+  --pad-segment: 2px;
+  --r-segment-btn: 6px;
+  --r-control: 6px;
+  --r-pill: 999px;
+
+  --rail-width: 216px;
+  --topbar-height: 50px;
+  --statusbar-height: 30px;
+
+  /* Ebru etkileşim eğrileri (viskoz kitre akışı) */
+  --ease-ebru: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out: var(--ease-ebru);
+  --ease-meniscus: cubic-bezier(0.16, 1, 0.3, 1);
+  --t-fast: 120ms;
+  --t-base: 200ms;
+  --t-bloom: 420ms;
+
+  /* EbruMath.cs — 10 Geleneksel Mineral Pigment Ham Token'ları */
+  --ebru-lahor-core: #163357;
+  --ebru-lahor-mid: #265c82;
+  --ebru-lahor-halo: #549bb8;
+
+  --ebru-kiremit-core: #78271e;
+  --ebru-kiremit-mid: #a83e2e;
+  --ebru-kiremit-halo: #d96e55;
+
+  --ebru-zumrut-core: #1a593e;
+  --ebru-zumrut-mid: #2d825d;
+  --ebru-zumrut-halo: #5fb88d;
+
+  --ebru-safran-core: #ad6b0e;
+  --ebru-safran-mid: #d9911e;
+  --ebru-safran-halo: #f2c057;
+
+  --ebru-erguvan-core: #4e2454;
+  --ebru-erguvan-mid: #7d3c85;
+  --ebru-erguvan-halo: #b36eb8;
+
+  --ebru-firuze-core: #165f6e;
+  --ebru-firuze-mid: #288e9e;
+  --ebru-firuze-halo: #62c2ce;
+
+  --ebru-toprak-core: #6b3b1e;
+  --ebru-toprak-mid: #995830;
+  --ebru-toprak-halo: #c9895b;
+
+  --ebru-lal-core: #82273d;
+  --ebru-lal-mid: #b5415c;
+  --ebru-lal-halo: #e0758e;
+
+  --ebru-nefti-core: #445924;
+  --ebru-nefti-mid: #69853a;
+  --ebru-nefti-halo: #9bb864;
+
+  --ebru-kursuni-core: #313b45;
+  --ebru-kursuni-mid: #526170;
+  --ebru-kursuni-halo: #899bad;
+
+  /* Tek seferlik, 0-CPU statik kâğıt/kitre lif dokusu (data-URI SVG) */
+  --ebru-grain-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+}
+
+/* =========================================================================
+   KOYU TEMA — SICAK İS & PARŞÖMEN (DOT / Linear Monokrom Disiplini)
+   ========================================================================= */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg-rail: #0e0d0c;
+  --bg-chrome: #121110;
+  --bg-canvas: #151412;
+  --bg-surface: #1b1917;
+  --bg-elevated: #22201d;
+  --bg-hover: #292623;
+  --bg-pressed: #0b0a09;
+  --bg-basin: #0b0a09;
+
+  --border-subtle: rgba(240, 234, 222, 0.075);
+  --border-strong: rgba(240, 234, 222, 0.15);
+  --border-gold: rgba(212, 163, 94, 0.32);
+  --inner-light: inset 0 1px 0 rgba(255, 248, 235, 0.055);
+  --basin-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.68), inset 0 0 0 1px rgba(240, 234, 222, 0.08);
+
+  --text-primary: #ede8df;
+  --text-secondary: #a39d93;
+  --text-muted: #6e6961;
+
+  --accent: #d4a35e;
+  --accent-ink: #d4a35e;
+  --accent-solid: #ede8df;
+  --accent-solid-hover: #ffffff;
+  --accent-hover: #e2b778;
+  --accent-soft: rgba(212, 163, 94, 0.12);
+  --accent-ring: rgba(212, 163, 94, 0.38);
+  --accent-contrast: #11100e;
+
+  --gold: #d4a35e;
+  --gold-soft: rgba(212, 163, 94, 0.13);
+
+  --success: #6baf8d;
+  --success-soft: rgba(107, 175, 141, 0.14);
+  --warn: #d9a441;
+  --warn-soft: rgba(217, 164, 65, 0.14);
+  --danger: #dc6a56;
+  --danger-solid: #b5402e;
+  --danger-soft: rgba(220, 106, 86, 0.15);
+
+  /* Çalışma modu butonları */
+  --mode-pause-dot: #8c867c;
+  --mode-pause-active-bg: #262420;
+  --mode-pause-active-border: rgba(240, 234, 222, 0.18);
+  --mode-pause-active-ink: #ede8df;
+
+  --mode-diag-dot: #d9a441;
+  --mode-diag-hover-bg: rgba(217, 164, 65, 0.12);
+  --mode-diag-hover-border: rgba(217, 164, 65, 0.34);
+  --mode-diag-active-bg: #c99232;
+  --mode-diag-active-border: #d9a441;
+  --mode-diag-active-ink: #141007;
+
+  --mode-cmd-dot: #6baf8d;
+  --mode-cmd-hover-bg: rgba(107, 175, 141, 0.12);
+  --mode-cmd-hover-border: rgba(107, 175, 141, 0.34);
+  --mode-cmd-active-bg: #235940;
+  --mode-cmd-active-border: #3f8c67;
+  --mode-cmd-active-ink: #f2efe9;
+
+  --switch-track-off: #2a2724;
+  --switch-track-on: #c4924a;
+  --switch-thumb: #f2ede4;
+  --shadow-thumb: 0 1px 3px rgba(0, 0, 0, 0.55);
+
+  --grain-opacity: 0.018;
+  --ebru-vein-a: rgba(212, 163, 94, 0.16);
+  --ebru-vein-b: rgba(181, 128, 72, 0.12);
+  --ebru-vein-c: rgba(237, 232, 223, 0.08);
+
+  --scrollbar-thumb: rgba(240, 234, 222, 0.13);
+  --scrollbar-thumb-hover: rgba(240, 234, 222, 0.24);
+
+  /* Koyu modda krom sessiz kalır; Ebru yalnızca Touchpad/Jest yüzeyinde yaşar */
+  --ebru-canvas-opacity: 0;
+  --ebru-canvas-filter: none;
+  --ebru-veil-center: rgba(14, 13, 12, 0.72);
+  --rail-veil: none;
+  --paspartu-bg: #151412;
+  --cetvel-outer: rgba(240, 234, 222, 0.08);
+  --cetvel-inner: rgba(212, 163, 94, 0.18);
+  --cetvel-corner: rgba(212, 163, 94, 0.48);
+  --panel-elevation: 0 2px 10px rgba(0, 0, 0, 0.35);
+  --nav-active-bg: rgba(240, 234, 222, 0.065);
+  --nav-active-border: rgba(240, 234, 222, 0.10);
+  --nav-active-spine: #d4a35e;
+  --nav-active-ink: #f5f1e8;
+
+  --btn-shadow: inset 0 1px 0 rgba(255, 248, 235, 0.065), 0 1px 2px rgba(0, 0, 0, 0.38);
+  --btn-shadow-active: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+  --track-inset: inset 0 1px 2px rgba(0, 0, 0, 0.32);
+  --kbd-shadow: inset 0 1px 0 rgba(255, 248, 235, 0.08), inset 0 -1.5px 0 rgba(0, 0, 0, 0.48), 0 1px 1px rgba(0, 0, 0, 0.25);
+}
+
+/* =========================================================================
+   AÇIK TEMA — AHARLI KÂĞIT (Sıcak Parşömen & Demir-Mazı Mürekkebi)
+   ========================================================================= */
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bg-rail: #e7dfd0;
+  --bg-chrome: #ede6d8;
+  --bg-canvas: #f5efe4;
+  --bg-surface: #fbf8f1;
+  --bg-elevated: #efe8da;
+  --bg-hover: #e5dccb;
+  --bg-pressed: #d8ceba;
+  --bg-basin: #ede5d6;
+
+  --border-subtle: rgba(38, 30, 20, 0.11);
+  --border-strong: rgba(38, 30, 20, 0.22);
+  --border-gold: rgba(173, 107, 14, 0.34);
+  --inner-light: inset 0 1px 0 rgba(255, 253, 248, 0.9);
+  --basin-shadow: inset 0 2px 6px rgba(45, 36, 24, 0.11), inset 0 0 0 1px rgba(22, 51, 87, 0.12);
+
+  --text-primary: #1d1a16;
+  --text-secondary: #524b41;
+  --text-muted: #696053;
+
+  --accent: #1b5a6e;
+  --accent-ink: #8f611f;
+  --accent-solid: #163357;
+  --accent-solid-hover: #214a7a;
+  --accent-hover: #144757;
+  --accent-soft: rgba(22, 95, 110, 0.11);
+  --accent-ring: rgba(22, 95, 110, 0.35);
+  --accent-contrast: #fbf8f1;
+
+  --gold: #9a5c08;
+  --gold-soft: rgba(173, 107, 14, 0.14);
+
+  --success: #1a593e;
+  --success-soft: rgba(26, 89, 62, 0.12);
+  --warn: #8f5407;
+  --warn-soft: rgba(217, 145, 30, 0.17);
+  --danger: #9c3223;
+  --danger-solid: #8f2d1f;
+  --danger-soft: rgba(168, 62, 46, 0.12);
+
+  --mode-pause-dot: var(--ebru-kursuni-mid);
+  --mode-pause-active-bg: #dad1c0;
+  --mode-pause-active-border: rgba(49, 59, 69, 0.35);
+  --mode-pause-active-ink: #1d1a16;
+
+  --mode-diag-dot: var(--ebru-safran-mid);
+  --mode-diag-hover-bg: rgba(217, 145, 30, 0.15);
+  --mode-diag-hover-border: rgba(173, 107, 14, 0.45);
+  --mode-diag-active-bg: #d9911e;
+  --mode-diag-active-border: #ad6b0e;
+  --mode-diag-active-ink: #1a1204;
+
+  --mode-cmd-dot: var(--ebru-zumrut-core);
+  --mode-cmd-hover-bg: rgba(26, 89, 62, 0.12);
+  --mode-cmd-hover-border: rgba(26, 89, 62, 0.42);
+  --mode-cmd-active-bg: #1a593e;
+  --mode-cmd-active-border: #13442f;
+  --mode-cmd-active-ink: #fbf8f1;
+
+  --switch-track-off: #cbc2b2;
+  --switch-track-on: #165f6e;
+  --switch-thumb: #fbf8f1;
+  --shadow-thumb: 0 1px 2px rgba(38, 30, 20, 0.25);
+
+  --grain-opacity: 0.045;
+  --ebru-vein-a: rgba(22, 51, 87, 0.16);
+  --ebru-vein-b: rgba(173, 107, 14, 0.18);
+  --ebru-vein-c: rgba(22, 95, 110, 0.14);
+
+  --scrollbar-thumb: rgba(38, 30, 20, 0.19);
+  --scrollbar-thumb-hover: rgba(38, 30, 20, 0.34);
+
+  /* Murakkaa & Prosedürel Ebru Pervazı Denge Token'ları (Aharlı Kâğıt) */
+  --ebru-canvas-opacity: 0.36;
+  --ebru-canvas-filter: saturate(0.90) contrast(1.04);
+  --ebru-veil-center: rgba(243, 236, 224, 0.50);
+  --rail-veil: linear-gradient(
+    180deg,
+    rgba(235, 226, 211, 0.44) 0%,
+    rgba(235, 226, 211, 0.88) 18%,
+    rgba(235, 226, 211, 0.88) 78%,
+    rgba(235, 226, 211, 0.44) 100%
+  );
+  --paspartu-bg: rgba(252, 249, 242, 0.93);
+  --cetvel-outer: rgba(38, 30, 20, 0.20);
+  --cetvel-inner: rgba(173, 107, 14, 0.30);
+  --cetvel-corner: rgba(154, 92, 8, 0.70);
+  --panel-elevation: 0 3px 14px rgba(45, 34, 20, 0.10);
+  --nav-active-bg: rgba(22, 51, 87, 0.13);
+  --nav-active-border: rgba(22, 51, 87, 0.30);
+  --nav-active-spine: #163357;
+  --nav-active-ink: #163357;
+
+  --btn-shadow: inset 0 1px 0 rgba(255, 253, 248, 0.92), 0 1px 2px rgba(38, 30, 20, 0.09);
+  --btn-shadow-active: inset 0 1px 2px rgba(38, 30, 20, 0.14);
+  --track-inset: inset 0 1px 2px rgba(38, 30, 20, 0.08);
+  --kbd-shadow: inset 0 1px 0 rgba(255, 253, 248, 0.9), inset 0 -1.5px 0 rgba(38, 30, 20, 0.16), 0 1px 1px rgba(38, 30, 20, 0.06);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  line-height: 1.45;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow: hidden;
+  user-select: none;
+}
+
+::selection {
+  background-color: var(--accent-soft);
+  color: var(--text-primary);
+}
+
+:focus-visible {
+  outline: 1.5px solid var(--accent);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+  border-radius: var(--r-pill);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="tr"><meta charset="utf-8"><title>Electron motoru yalıtılmış deneyi</title>
+<style>body{font:16px sans-serif;margin:20px}label{display:block;margin:8px 0}button{margin:5px}#list{height:110px;width:400px;overflow:auto;border:1px solid}#list>div{height:36px}iframe{width:500px;height:140px}#editable{min-height:28px;border:1px solid;width:400px}</style>
+<h1>Yalıtılmış otomasyon fixture</h1>
+<label>Metin <input id="input" aria-label="Metin"></label>
+<label>Uzun metin <textarea id="textarea" aria-label="Uzun metin"></textarea></label>
+<div id="editable" contenteditable="true" role="textbox" aria-label="Düzenlenebilir">ilk</div>
+<label>Kontrollü alan <input id="controlled" aria-label="Kontrollü alan"></label>
+<label>Değiştirilen alan <input id="normalize" aria-label="Değiştirilen alan"></label>
+<label>Yarış alanı <input id="race" aria-label="Yarış alanı"></label>
+<label><input id="check" type="checkbox" aria-label="Onay">Onay</label>
+<button id="switch" role="switch" aria-label="Anahtar" aria-checked="false">Anahtar</button>
+<label>Seçim <select id="select" aria-label="Seçim"><option value="a">Bir</option><option value="b">İki</option><option value="c">Üç</option></select></label>
+<div id="custom-option" role="option" aria-label="Özel seçenek" aria-selected="false">Özel seçenek</div>
+<button id="invoke">Çalıştır</button><output id="status" aria-label="Durum">hazır</output>
+<button id="late-start">Geç öğe oluştur</button><button id="remove">Geç öğeyi kaldır</button><span id="late-host"></span>
+<button class="ambiguous">Aynı</button><button class="ambiguous">Aynı</button>
+<section aria-label="Sol bölüm"><button>Uygula</button></section>
+<section aria-label="Sağ bölüm"><button>Uygula</button></section>
+<button id="locked" disabled>Kilitli</button><input id="readonly" aria-label="Salt okunur" readonly value="koru">
+<div id="hidden" hidden>Gizli öğe</div>
+<div id="icons"><button class="ic" data-n="1">&#9733;</button><button class="ic" data-n="2">&#9733;</button><select><option value="x">Kırmızı</option><option value="y">Mavi</option></select><select><option value="x">Kırmızı</option><option value="y">Mavi</option></select></div>
+<div class="skill" style="cursor:pointer"><span>Web arama</span> <span class="st">Kapalı</span></div><div style="cursor:pointer"><span>Grafik üret</span> <span>Kapalı</span></div><input type="hidden" name="gizli" value="x">
+<button id="confirm-btn">Sil</button><output id="confirm-out" aria-label="Onay sonucu">yok</output>
+<div class="styled"><style>.styled input{display:none}</style>
+<label><input type="radio" name="plan" id="plan-a" value="a">Plan A</label><label><input type="radio" name="plan" id="plan-b" value="b">Plan B</label>
+<label><input type="checkbox" id="styled-check">Gizli onay</label><input type="checkbox" id="orphan-check" aria-label="Etiketsiz gizli"></div>
+<div id="list" aria-label="Uzun liste"></div>
+<iframe id="frame" title="Alt çerçeve" src="frame.html"></iframe>
+<script>
+window.__state={planChanges:0,styledChecks:0,clicks:0,inputEvents:0,changeEvents:0,textareaEvents:0,editableEvents:0,controlledEvents:0,controlledModel:'',controlledOwnSetter:0,normalizeWrites:0,raceWrites:0,checks:0,switches:0,selections:0,optionClicks:0,ambiguousClicks:0,left:0,right:0,lateClicks:0,frameInput:'',frameEvents:0,frameClicks:0};
+const $=id=>document.getElementById(id), state=window.__state;
+for(const r of document.querySelectorAll('input[name=plan]')) r.addEventListener('change',()=>state.planChanges++); $('styled-check').addEventListener('change',()=>state.styledChecks++); document.querySelectorAll('#icons .ic').forEach(b=>b.addEventListener('click',()=>state['icon'+b.dataset.n]=(state['icon'+b.dataset.n]||0)+1)); document.querySelector('.skill').addEventListener('click',e=>{ const st=e.currentTarget.querySelector('.st'); st.textContent = st.textContent==='Kapalı' ? 'Açık' : 'Kapalı'; state.skillClicks=(state.skillClicks||0)+1; }); $('confirm-btn').addEventListener('click',()=>{ $('confirm-out').textContent = confirm('Silinsin mi?') ? 'evet' : 'hayır'; });
+$('input').addEventListener('input',()=>state.inputEvents++); $('input').addEventListener('change',()=>state.changeEvents++);
+$('textarea').addEventListener('input',()=>state.textareaEvents++); $('editable').addEventListener('input',()=>state.editableEvents++);
+// React-like wrapper: ordinary assignment updates its tracker; native setter + input must reach the model.
+const descriptor=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value'); let tracked='';
+Object.defineProperty($('controlled'),'value',{get(){return descriptor.get.call(this)},set(v){state.controlledOwnSetter++;tracked=String(v);descriptor.set.call(this,v)}});
+$('controlled').addEventListener('input',function(){state.controlledEvents++;const next=descriptor.get.call(this);if(next!==tracked){state.controlledModel=next;tracked=next;}});
+$('normalize').addEventListener('input',function(){state.normalizeWrites++;this.value='uygulama değiştirdi';});
+$('race').addEventListener('input',()=>state.raceWrites++);
+$('check').addEventListener('change',()=>state.checks++);
+$('switch').addEventListener('click',function(){state.switches++;this.setAttribute('aria-checked',this.getAttribute('aria-checked')==='true'?'false':'true')});
+$('select').addEventListener('change',()=>state.selections++);
+$('custom-option').addEventListener('click',function(){state.optionClicks++;this.setAttribute('aria-selected','true')});
+$('invoke').addEventListener('click',()=>{state.clicks++;$('status').textContent='çalıştı '+state.clicks;});
+$('late-start').addEventListener('click',()=>{clearTimeout(window.lateTimer);$('late-host').replaceChildren();window.lateTimer=setTimeout(()=>{const b=document.createElement('button');b.id='late';b.textContent='Geç düğme';b.onclick=()=>state.lateClicks++;$('late-host').append(b)},1500);});
+$('remove').addEventListener('click',()=>{clearTimeout(window.lateTimer);$('late-host').replaceChildren()});
+document.querySelectorAll('.ambiguous').forEach(b=>b.onclick=()=>state.ambiguousClicks++);
+document.querySelector('section[aria-label="Sol bölüm"] button').onclick=()=>state.left++;
+document.querySelector('section[aria-label="Sağ bölüm"] button').onclick=()=>state.right++;
+for(let i=0;i<80;i++){const e=document.createElement('div');e.id='row-'+i;e.textContent='Liste öğesi '+i;$('list').append(e)}
+</script></html>

@@ -1,0 +1,62 @@
+name: Release Portable
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package-and-release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: 'web-ui/package-lock.json'
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Install web-ui dependencies & check i18n
+        working-directory: web-ui
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run i18n:check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build portable zip
+        run: |
+          powershell -ExecutionPolicy Bypass -File tools\publish_portable.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Generate SHA256SUMS.txt
+        run: |
+          $hash = (Get-FileHash -Path "dist\CustomTouchpad-win-x64-portable.zip" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  CustomTouchpad-win-x64-portable.zip" | Out-File -FilePath "dist\SHA256SUMS.txt" -Encoding ascii -NoNewline
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: customtouchpad-portable-zip
+          path: |
+            dist/CustomTouchpad-win-x64-portable.zip
+            dist/SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$env:GITHUB_REF_NAME" "dist\CustomTouchpad-win-x64-portable.zip" "dist\SHA256SUMS.txt" --title "CustomTouchpad $env:GITHUB_REF_NAME" --generate-notes
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

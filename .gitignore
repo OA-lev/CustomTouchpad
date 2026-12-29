@@ -1,0 +1,21 @@
+# Build outputs
+bin/
+obj/
+dist/
+*.user
+web-ui/node_modules/
+
+# Runtime & user data
+gunluk/
+sesler/
+gorsel-sablonlar/
+ayarlar.json
+*.bak
+*.lock
+*.tmp
+
+# IDE & OS
+.vs/
+.vscode/
+Thumbs.db
+.DS_Store

@@ -1,0 +1,6 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><title>Alt çerçeve</title>
+<label>Çerçeve metni <input id="frame-input" aria-label="Çerçeve metni"></label><button id="frame-button">Çerçeve düğmesi</button>
+<script>
+document.getElementById('frame-input').oninput=function(){parent.__state.frameInput=this.value;parent.__state.frameEvents++};
+document.getElementById('frame-button').onclick=()=>parent.__state.frameClicks++;
+</script></html>

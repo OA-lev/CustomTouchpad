@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: 'web-ui/package-lock.json'
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Install & build WebView2 UI
+        working-directory: web-ui
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npx tsc --noEmit
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run i18n:check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build .NET 8 desktop app
+        run: |
+          dotnet build CustomTouchpad.csproj -c Release -o bin\codex --no-incremental
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run headless test suites
+        run: |
+          foreach ($flag in @("--self-test", "--clipboard-self-test", "--sound-self-test")) {
+            Write-Host "=== Running $flag ==="
+            $out = Join-Path $env:TEMP ("ct-" + $flag.TrimStart('-') + ".out.txt")
+            $err = Join-Path $env:TEMP ("ct-" + $flag.TrimStart('-') + ".err.txt")
+            $proc = Start-Process -FilePath ".\bin\codex\CustomTouchpad.exe" -ArgumentList $flag -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
+            if (Test-Path $out) { Get-Content $out -Tail 15 }
+            if (Test-Path $err) { $e = Get-Content $err -Raw; if ($e) { Write-Host $e } }
+            if ($proc.ExitCode -ne 0) {
+              Write-Error "Test suite $flag failed with exit code $($proc.ExitCode)"
+              exit $proc.ExitCode
+            }
+          }
