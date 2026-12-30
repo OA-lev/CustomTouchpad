@@ -6,7 +6,7 @@
 
 Turn your Windows touchpad into a macro pad. Run workflows, draw custom gestures, and slide along the edges for continuous control, without losing normal mouse use.
 
-Lightweight and portable: runs quietly in the system tray, frees memory as soon as you close the app window, and works completely offline with zero telemetry.
+Lightweight, portable, and completely offline: idles quietly in the system tray with near-zero resource usage and collects zero telemetry.
 
 ![CustomTouchpad Hero Demo](docs/img/hero-demo.gif)
 
