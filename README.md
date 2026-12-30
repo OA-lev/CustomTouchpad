@@ -4,41 +4,41 @@
 
 # CustomTouchpad
 
-Turn your Windows touchpad into a macro pad. Run workflows, draw custom gestures, and slide along the edges for continuous control — without losing normal mouse use.
+Turn your Windows touchpad into a macro pad. Run workflows, draw custom gestures, and slide along the edges for continuous control, without losing normal mouse use.
 
-Lightweight and portable — runs quietly in the system tray, frees memory as soon as you close the settings window, and works completely offline with zero telemetry.
+Lightweight and portable: runs quietly in the system tray, frees memory as soon as you close the app window, and works completely offline with zero telemetry.
 
 ![CustomTouchpad Hero Demo](docs/img/hero-demo.gif)
 
 ## What It Does
 
-1. **Custom Shape Gestures (`Gesture Studio`)**
-   Draw a quick shape on the pad to trigger an action—like saving the current Spotify track or switching apps—and jump right back to what you were doing.
+1. **Custom Shape Gestures**
+   Draw a quick shape on the pad to trigger an action, like saving the current Spotify track or switching apps, and jump right back to what you were doing.
 2. **One-Tap Controls, Multi-Clipboard & Soundboard**
-   Trigger focus-free media controls (play/pause, skip, mic mute, audio ducking), open the floating **Clipboard Mode** overlay to store and paste text, images, or files across 6 slots, or play **Soundboard** clips locally and over **VB-Cable** *(microphone passthrough is separate and off by default)*.
+   Trigger focus-free media controls (play/pause, skip, mic mute, audio ducking), open the floating **Clipboard Mode** overlay to store and paste text, images, or files across 6 slots, or play clips with **Soundboard** mode locally and over **VB-Cable** *(microphone passthrough is separate and off by default)*.
 3. **Continuous Edge Controls & Dynamic Bar**
-   Slide along the touchpad edges to smoothly adjust system volume, screen brightness, or per-app audio—or use the **Dynamic Bar**, which adapts to your active app for switching browser tabs, fast-forwarding media, and timeline scrubbing.
+   Slide along the touchpad edges to smoothly adjust system volume, screen brightness, or per-app audio, or use the **Dynamic Bar**, which adapts to your active app for switching browser tabs, fast-forwarding media, and timeline scrubbing.
 4. **Visual Block Macros (`Macros`)**
-   Build multi-step automations without writing code: pick real buttons with `Ctrl + Click`, match on-screen images, read text with built-in Screen OCR, and combine variables, `If / Else` logic, loops, window layouts, or safe file and PowerShell actions. Organize them into **Macro Groups** or launch them from the 8-slot **Radial Menu**.
+   Build multi-step automations without writing code: pick real buttons with `Ctrl + Click`, match on-screen images, read text with built-in Screen OCR, and combine variables, `If / Else` logic, loops, window layouts, or safe file and PowerShell actions.
 
 ![CustomTouchpad Touchpad Map with Ebru surface](docs/img/app-map-full.png)
 
 ![CustomTouchpad Block Macro Editor](docs/img/app-macro-editor.png)
 
-## "Wait — how do I still use my touchpad as a mouse?"
+## How do I still use my touchpad as a mouse?
 
-This is the first question most laptop users ask, so CustomTouchpad gives you two non-destructive surface layouts on the **Touchpad Map**. Switch between them anytime with a single toggle—bindings from the inactive layout simply pause and are never deleted.
+This is the first question most laptop users ask, so CustomTouchpad gives you two non-destructive surface layouts on the **Touchpad Map**. Switch between them anytime with a single toggle: bindings from the inactive layout simply pause and are never deleted.
 
-![CustomTouchpad surface layout selector — Full Surface vs. Hybrid Frame](docs/img/app-surface-choice.png)
+![CustomTouchpad surface layout selector: Full Surface vs. Hybrid Frame](docs/img/app-surface-choice.png)
 
-- **Hybrid Frame — Mouse + Edge Commands (no external mouse needed):**
-  Keeps the center of the pad—and the bottom thumb/click strip—as your regular Windows cursor and 2-finger scroll/click surface. Commands live strictly along the perimeter with **5 customizable perimeter blocks** (**Top Left**, **Top**, **Top Right**, **Left**, **Right** supporting `1×–3×` tap and hold triggers) and functionally separate **thin outer slide rails** (volume, brightness, per-app audio, or **Dynamic Bar**) so sliding inside a block never accidentally adjusts volume or brightness. One-shot shape gestures can start directly from inside a block or via the built-in **Enter Gesture Mode** action, with adjustable frame widths.
-- **Full Surface — Dedicated Macro & Gesture Pad:**
+- **Hybrid Frame: Mouse + Edge Commands (no external mouse needed):**
+  Keeps the center of the pad and the bottom thumb/click strip as your regular Windows cursor and 2-finger scroll/click surface. Commands live strictly along the perimeter with **5 customizable perimeter blocks** (**Top Left**, **Top**, **Top Right**, **Left**, **Right** supporting `1×–3×` tap and hold triggers) and functionally separate **thin outer slide rails** (volume, brightness, per-app audio, or **Dynamic Bar**) so sliding inside a block never accidentally adjusts volume or brightness. One-shot shape gestures can start directly from inside a block or via the built-in **Enter Gesture Mode** action, with adjustable frame widths.
+- **Full Surface: Dedicated Macro & Gesture Pad:**
   Turns the entire touchpad into a 3×2 region grid (taps, holds, flicks), 4 edge rails, multi-finger gestures (tap/swipe/pinch/spread, Three-Finger Drag, and 1+1 TipTap), and freehand shape drawing anywhere on the pad. Best when paired with an external mouse (which always takes priority when moved), or paused and resumed on demand.
 
 ## Quick Start
 
-1. Download `CustomTouchpad-win-x64-portable.zip` from [GitHub Releases](https://github.com/OA-lev/CustomTouchpad/releases/latest) (or build it locally with `tools\publish_portable.ps1`—no separate `.NET` install required).
+1. Download `CustomTouchpad-win-x64-portable.zip` from [GitHub Releases](https://github.com/OA-lev/CustomTouchpad/releases/latest) (or build it locally with `tools\publish_portable.ps1`, no separate `.NET` install required).
 2. Extract the `CustomTouchpad` folder to any writable directory.
 3. Run `CustomTouchpad.exe`.
 
