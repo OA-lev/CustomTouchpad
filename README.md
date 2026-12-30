@@ -90,10 +90,10 @@ powershell -ExecutionPolicy Bypass -File tools\publish_portable.ps1
 
 CustomTouchpad contains **no telemetry, no analytics, and no background network traffic**. It runs as a standard user (`asInvoker`), uses Windows `RawInput`, `WH_MOUSE_LL`, `UIAutomation`, and `SendInput` solely for user-configured actions, and provides built-in safety boundaries (Diagnostic Mode by default, password-field refusal, Recycle-Bin-only file deletion, and `Ctrl+Alt+Esc` emergency stop).
 
-See [SECURITY.md](SECURITY.md) for full details and private vulnerability reporting.
+See [SECURITY.md](SECURITY.md) for full details and private vulnerability reporting, and [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) for release signing and build provenance.
 
 ## License
 
-CustomTouchpad is licensed under the **GNU General Public License v3.0** ([LICENSE](LICENSE)), with a **GPLv3 Section 7 Additional Permission** for linking and distributing with Microsoft Edge WebView2 SDK/Runtime and standard Windows/.NET platform components ([LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md)).
+CustomTouchpad is licensed under the **GNU General Public License v3.0** ([LICENSE](LICENSE)), with a **GPLv3 Section 7 Additional Permission** for linking and distributing with Microsoft Edge WebView2 SDK/Runtime and standard Windows/.NET platform components ([GPL-EXCEPTION.md](GPL-EXCEPTION.md)).
 
 Third-party software license notices and attributions are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

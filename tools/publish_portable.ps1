@@ -82,7 +82,7 @@ $ReadmeSrc = Join-Path $RepoRoot "README.md"
 if (Test-Path $ReadmeSrc -PathType Leaf) {
     Copy-Item -Path $ReadmeSrc -Destination (Join-Path $StageDir "README.md") -Force
 }
-foreach ($RootDoc in @("LICENSE", "LICENSE-EXCEPTION.md", "THIRD-PARTY-NOTICES.md", "SECURITY.md")) {
+foreach ($RootDoc in @("LICENSE", "GPL-EXCEPTION.md", "THIRD-PARTY-NOTICES.md", "SECURITY.md", "CODE_SIGNING_POLICY.md")) {
     $RootDocSrc = Join-Path $RepoRoot $RootDoc
     if (Test-Path $RootDocSrc -PathType Leaf) {
         Copy-Item -Path $RootDocSrc -Destination (Join-Path $StageDir $RootDoc) -Force

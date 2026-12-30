@@ -49,4 +49,4 @@ Because CustomTouchpad turns a Precision Touchpad into a macro deck and context-
 
 Official release binaries are built directly from this public repository. Until free open-source code signing (for example, via SignPath Foundation) is enabled, `CustomTouchpad.exe` is **unsigned**, so Windows SmartScreen (*More info → Run anyway*) or heuristic antivirus warnings may appear due to the input/automation APIs listed above.
 
-You can verify downloaded archives against the published `SHA256SUMS.txt` on the GitHub Releases page, or build CustomTouchpad directly from source using `tools\publish_portable.ps1`.
+You can verify downloaded archives against the published `SHA256SUMS.txt` on the GitHub Releases page, or build CustomTouchpad directly from source using `tools\publish_portable.ps1`. See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) for release signing scope, team roles, and build provenance.
