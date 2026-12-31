@@ -34,7 +34,7 @@ internal sealed partial class MacroEditorAdapter
     private Point? _frozenPoint;
     private IntPtr _frozenWindow;
     private WindowsInspection? _frozenInspection;
-    private XRayLayerPopupForm? _xrayPopup;
+    private RontgenLayerPopupForm? _rontgenPopup;
     private CancellationTokenSource? _hoverOperation;
     private long _hoverTime;
     private (WindowsWindowTarget Target, WindowsElementInfo Candidate, string Mode, int Insertion, string Label, int Ordinal)? _pendingAmbiguousPick;
@@ -46,6 +46,7 @@ internal sealed partial class MacroEditorAdapter
         IReadOnlyList<WindowsActionMethod> CandidateMethods,
         string Message);
 
+    private bool _isPickingElement;
     private int? _applyingStepIndex;
     private readonly Dictionary<int, StepTrialState> _stepTrials = new();
     private readonly RepeatedPickTracker _pickTracker = new();
@@ -53,6 +54,16 @@ internal sealed partial class MacroEditorAdapter
     private bool _pickerStatusError;
     private string? _pendingCapturedTemplateId;
     private string? _pendingCapturedTemplateName;
+    private CapturedFrame? _pendingCapturedFrame;
+    private System.Drawing.Rectangle _pendingCapturedRect;
+
+    private void ClearPendingCapturedArea()
+    {
+        _pendingCapturedTemplateId = null;
+        _pendingCapturedTemplateName = null;
+        _pendingCapturedFrame = null;
+        _pendingCapturedRect = System.Drawing.Rectangle.Empty;
+    }
     private ContextCondition _draftScope = new(ContextKind.Global);
     private bool _draftScopeDirty;
     private bool _draftScopeApplyToBindings;

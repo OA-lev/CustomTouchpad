@@ -34,7 +34,7 @@ public sealed partial class WindowsUiaDriver : IWindowsDriver, IWindowsWindowTra
     private sealed record Node(AutomationElement Element, string Key, string? ParentKey, int Depth, string RuntimeId);
     private sealed record Scan(IReadOnlyList<Node> Nodes, bool Complete, bool ProviderTimedOut = false);
     // The target's UI thread is busy/hung ("Not responding"). Before any dispatch this is transient: discovery is
-    // repeated until the step deadline instead of failing at once (audit/windows-kabul-1h).
+    // repeated until the step deadline instead of failing at once.
     private sealed class ProviderUnresponsiveException : Exception
     { public ProviderUnresponsiveException() : base("Application is not responding.") { } }
     private static bool IsProviderTimeout(Exception? ex)
@@ -66,8 +66,21 @@ public sealed partial class WindowsUiaDriver : IWindowsDriver, IWindowsWindowTra
         FastUia3Scanner.ConfigureTimeouts(_automation, DefaultConnectionTimeoutMs, DefaultTransactionTimeoutMs);
     }
 
+    internal static string FallbackIdentity(string runtimeId, IntPtr nativeWindowHandle, string structuralKey)
+    {
+        if (!string.IsNullOrEmpty(runtimeId)) return runtimeId;
+        if (nativeWindowHandle != IntPtr.Zero) return "hwnd:" + nativeWindowHandle.ToInt64();
+        return !string.IsNullOrEmpty(structuralKey) ? "path:" + structuralKey : "";
+    }
     private static string RuntimeIdentity(AutomationElement element)
     { int[]? id = element.Properties.RuntimeId.ValueOrDefault; return id == null || id.Length == 0 ? "" : string.Join(".", id); }
+    private static string EffectiveIdentity(AutomationElement element, string structuralKey = "")
+    {
+        string rid = Read(() => RuntimeIdentity(element), "");
+        if (rid.Length > 0) return rid;
+        IntPtr hwnd = Read(() => element.Properties.NativeWindowHandle.ValueOrDefault, IntPtr.Zero);
+        return FallbackIdentity(rid, hwnd, structuralKey);
+    }
     private static string Normalize(string value) => value.Replace("\r\n", "\n").Replace('\r', '\n');
     private static T Read<T>(Func<T> read, T fallback) { try { return read(); } catch (OperationCanceledException) { throw; } catch { return fallback; } }
     private void EnsureThread()

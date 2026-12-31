@@ -38,7 +38,8 @@ internal sealed record PickerHudState(
     PickerHudAmbiguous? PendingAmbiguous,
     bool IsPickLatched = false,
     string? PendingCapturedTemplateId = null,
-    string? PendingCapturedTemplateName = null);
+    string? PendingCapturedTemplateName = null,
+    bool IsBusy = false);
 
 internal sealed record PickerHudActions(
     Action<int>? OnSelectStep,
@@ -57,10 +58,7 @@ internal sealed record PickerHudActions(
     Action? OnDismissCapturedArea = null,
     Action? OnCaptureSliderTrack = null);
 
-/// <summary>
-/// AltGr ile hedef seçimi sırasında ekranın üst ortasında odak çalmadan duran,
-/// adımları seçip silmeye, canlı uygulamaya ve açılır yan panelden hızlı blok eklemeye imkan veren etkileşimli HUD.
-/// </summary>
+/// <summary>Non-activating top-center HUD shown during AltGr picking for step review, live testing, and quick block insertion.</summary>
 internal sealed class PickerMiniHudForm : Form
 {
     private const int WsExNoActivate = 0x08000000;
@@ -89,6 +87,7 @@ internal sealed class PickerMiniHudForm : Form
     private readonly int _statusBarHeight;
     private readonly int _footerHeight;
 
+    private readonly bool _dark;
     private readonly Color _bg;
     private readonly Color _surface;
     private readonly Color _surfaceSelected;
@@ -101,7 +100,18 @@ internal sealed class PickerMiniHudForm : Form
     private readonly Color _primaryActive;
     private readonly Color _primaryFg = Color.FromArgb(0xFB, 0xF8, 0xF1);
     private readonly Color _danger;
+    private readonly Color _targetRed;
     private readonly Color _amber;
+    private static readonly char[] SpinnerFrames = { '|', '/', '-', '\\' };
+    private System.Windows.Forms.Timer? _spinnerTimer;
+    private int _spinnerFrame;
+
+    internal static string TruncateMiddle(string text, int head = 30, int tail = 15)
+    {
+        if (string.IsNullOrEmpty(text) || text.Length <= head + tail + 3)
+            return text;
+        return text[..head] + "..." + text[^tail..];
+    }
     private readonly Color _ok;
     private readonly Color _okFill;
     private readonly Color _okFillHover;
@@ -200,7 +210,9 @@ internal sealed class PickerMiniHudForm : Form
         _statusBarHeight = S(24);
         _footerHeight = S(36);
 
+        UiTheme.SetTheme(AyarlarYoneticisi.AktifAyarlar.tema);
         bool dark = UiTheme.Dark;
+        _dark = dark;
         _bg = dark ? Color.FromArgb(0x13, 0x1A, 0x24) : Color.FromArgb(0xF5, 0xEF, 0xE4);
         _surface = dark ? Color.FromArgb(0x19, 0x22, 0x2E) : Color.FromArgb(0xEC, 0xE4, 0xD6);
         _surfaceSelected = dark ? Color.FromArgb(0x1F, 0x30, 0x42) : Color.FromArgb(0xDF, 0xEC, 0xF0);
@@ -212,6 +224,7 @@ internal sealed class PickerMiniHudForm : Form
         _primaryHover = dark ? Color.FromArgb(0x2E, 0x6E, 0x9A) : Color.FromArgb(0x26, 0x5C, 0x82);
         _primaryActive = dark ? Color.FromArgb(0x1D, 0x49, 0x69) : Color.FromArgb(0x10, 0x26, 0x42);
         _danger = dark ? Color.FromArgb(0xE0, 0x76, 0x5D) : Color.FromArgb(0x9C, 0x32, 0x23);
+        _targetRed = dark ? Color.FromArgb(0xB8, 0x3A, 0x3A) : Color.FromArgb(0x9E, 0x26, 0x26);
         _amber = dark ? Color.FromArgb(0xEA, 0xB5, 0x48) : Color.FromArgb(0x8F, 0x54, 0x07);
         _ok = dark ? Color.FromArgb(0x5F, 0xB8, 0x8D) : Color.FromArgb(0x1A, 0x59, 0x3E);
         _okFill = dark ? Color.FromArgb(0x20, 0x6B, 0x4B) : Color.FromArgb(0x1A, 0x59, 0x3E);
@@ -399,7 +412,38 @@ internal sealed class PickerMiniHudForm : Form
         }
 
         RecalculateLayout();
+        SyncSpinnerTimer();
         Invalidate();
+    }
+
+    private void SyncSpinnerTimer()
+    {
+        if (_state.IsBusy)
+        {
+            if (_spinnerTimer == null)
+            {
+                _spinnerTimer = new System.Windows.Forms.Timer { Interval = 110 };
+                _spinnerTimer.Tick += (_, _) =>
+                {
+                    if (IsDisposed || !_state.IsBusy)
+                    {
+                        _spinnerTimer?.Stop();
+                        return;
+                    }
+                    _spinnerFrame = (_spinnerFrame + 1) % SpinnerFrames.Length;
+                    Invalidate(new Rectangle(0, Math.Max(0, _leftHeight - _footerHeight), _baseHudWidth, _footerHeight));
+                };
+            }
+            if (!_spinnerTimer.Enabled)
+            {
+                _spinnerFrame = 0;
+                _spinnerTimer.Start();
+            }
+        }
+        else if (_spinnerTimer is { Enabled: true })
+        {
+            _spinnerTimer.Stop();
+        }
     }
 
     private void RecalculateLayout()
@@ -701,19 +745,15 @@ internal sealed class PickerMiniHudForm : Form
         if (_drawerOpen && _actions.OnAddQuickBlock != null)
             g.DrawRectangle(borderPen, _baseHudWidth, 0, _drawerWidth - 1, Height - 1);
 
-        // Başlık çubuğu
-        using var dotBrush = new SolidBrush(_state.PendingAmbiguous != null ? _amber : _accent);
-        g.FillEllipse(dotBrush, S(14), (_headerHeight - S(9)) / 2, S(9), S(9));
+        DrawHeaderTargetIcon(g, S(18), _headerHeight / 2f);
 
-        string badgeText = _state.Steps.Count > 0 ? $"{_state.Steps.Count} steps · Esc: Finish" : "Esc: Finish";
         int titleLimit = !_pickLatchRect.IsEmpty
             ? _pickLatchRect.Left - S(8)
             : (!_drawerToggleRect.IsEmpty ? _drawerToggleRect.Left - S(8) : _baseHudWidth - S(14));
-        int titleW = Math.Max(S(140), titleLimit - S(140));
-        TextRenderer.DrawText(g, _state.Title, _headerFont, new Rectangle(S(30), S(5), titleW, S(32)), _fg, flags);
-        TextRenderer.DrawText(g, badgeText, _badgeFont, new Rectangle(S(30) + titleW + S(4), S(6), Math.Max(S(40), titleLimit - (S(30) + titleW + S(4))), S(30)), _muted, rightFlags);
+        int titleX = S(32);
+        int titleW = Math.Max(S(100), titleLimit - titleX);
+        TextRenderer.DrawText(g, _state.Title, _headerFont, new Rectangle(titleX, S(5), titleW, S(32)), _fg, flags);
 
-        // Öğe seç (tek tık kilitlemeli) düğmesi
         if (!_pickLatchRect.IsEmpty)
         {
             bool latched = _state.IsPickLatched;
@@ -721,16 +761,15 @@ internal sealed class PickerMiniHudForm : Form
             Color latchBg = latched
                 ? (hoverLatch ? _okFillHover : _okFill)
                 : (hoverLatch ? _surfaceSelected : _surface);
-            Color latchBorder = latched ? _ok : (hoverLatch ? _accent : _border);
+            Color latchBorder = latched ? _ok : _targetRed;
             Color latchFg = latched ? _primaryFg : _fg;
             using (var lBrush = new SolidBrush(latchBg))
                 g.FillRectangle(lBrush, _pickLatchRect);
-            using var lPen = new Pen(latchBorder, 1f);
+            using var lPen = new Pen(latchBorder, 1.2f);
             g.DrawRectangle(lPen, _pickLatchRect);
             TextRenderer.DrawText(g, latched ? "Picking" : "Pick element", _btnFont, _pickLatchRect, latchFg, centerFlags);
         }
 
-        // + Blok / Blok ✕ düğmesi
         if (!_drawerToggleRect.IsEmpty)
         {
             Color tbBg = _drawerOpen
@@ -746,23 +785,25 @@ internal sealed class PickerMiniHudForm : Form
         int y = _headerHeight;
         g.DrawLine(borderPen, S(10), y, _baseHudWidth - S(10), y);
 
-        // Hedef / yönerge şeridi
         if (!string.IsNullOrWhiteSpace(_state.TargetSummary))
         {
             int barH = ActiveTargetBarHeight();
             if (IsGuideSummary())
             {
                 var guideRect = new Rectangle(S(10), y + S(4), _baseHudWidth - S(20), barH - S(8));
-                using (var guideBg = new SolidBrush(Color.FromArgb(62, 46, 16)))
+                Color guideBgColor = _dark ? Color.FromArgb(62, 46, 16) : Color.FromArgb(0xFD, 0xF3, 0xDF);
+                Color guideBorderColor = _dark ? Color.FromArgb(232, 178, 72) : Color.FromArgb(0xB7, 0x79, 0x1F);
+                Color guideTextColor = _dark ? Color.FromArgb(255, 243, 214) : Color.FromArgb(0x5B, 0x37, 0x06);
+                using (var guideBg = new SolidBrush(guideBgColor))
                     g.FillRectangle(guideBg, guideRect);
-                using (var guideBorder = new Pen(Color.FromArgb(232, 178, 72), 2f))
+                using (var guideBorder = new Pen(guideBorderColor, 2f))
                     g.DrawRectangle(guideBorder, guideRect);
                 TextRenderer.DrawText(
                     g,
                     _state.TargetSummary,
                     _guideFont,
                     new Rectangle(guideRect.X + S(10), guideRect.Y + S(4), guideRect.Width - S(20), guideRect.Height - S(8)),
-                    Color.FromArgb(255, 243, 214),
+                    guideTextColor,
                     TextFormatFlags.WordBreak | TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
                 y += barH;
             }
@@ -780,7 +821,6 @@ internal sealed class PickerMiniHudForm : Form
             }
         }
 
-        // Adım listesi
         int stepCount = _state.Steps.Count;
         if (stepCount > 0)
         {
@@ -900,7 +940,6 @@ internal sealed class PickerMiniHudForm : Form
             y += S(14);
         }
 
-        // Seçili adım detay kutusu
         if (_state.SelectedIndex >= 0 && _state.SelectedIndex < stepCount)
         {
             var sel = _state.Steps[_state.SelectedIndex];
@@ -917,7 +956,7 @@ internal sealed class PickerMiniHudForm : Form
                 : $"Element: {sel.ActionLabel} → {sel.ElementName}";
             string row2 = string.IsNullOrWhiteSpace(sel.WindowTitle)
                 ? $"Type: {(string.IsNullOrWhiteSpace(sel.ControlType) ? "—" : sel.ControlType)}"
-                : $"Type: {(string.IsNullOrWhiteSpace(sel.ControlType) ? "—" : sel.ControlType)}  ·  Window: {sel.WindowTitle}";
+                : $"Type: {(string.IsNullOrWhiteSpace(sel.ControlType) ? "—" : sel.ControlType)}  ·  Window: {TruncateMiddle(sel.WindowTitle, 30, 15)}";
             string row3 = $"Selector: {(string.IsNullOrWhiteSpace(sel.SelectorSummary) ? "Auto" : sel.SelectorSummary)}";
 
             TextRenderer.DrawText(g, row1, _stepFont, new Rectangle(box.Left + S(10), box.Top + S(5), box.Width - S(20), S(20)), _fg, flags);
@@ -967,7 +1006,6 @@ internal sealed class PickerMiniHudForm : Form
             y += boxH + S(8);
         }
 
-        // Belirsiz öğe onay kutusu
         if (_state.PendingAmbiguous is { } amb)
         {
             var ambBox = new Rectangle(S(10), y, _baseHudWidth - S(20), _ambiguousBoxHeight);
@@ -996,10 +1034,22 @@ internal sealed class PickerMiniHudForm : Form
             y += _ambiguousBoxHeight + S(8);
         }
 
-        // Alt çubuk: sol tarafta durum/hata (TargetSummary ile aynıysa tekrarlama), sağ altta Finish/Cancel
+        // Status/error on left (deduped against TargetSummary), Finish/Cancel on right.
         int footerTop = _leftHeight - _footerHeight;
         g.DrawLine(borderPen, S(10), footerTop, _baseHudWidth - S(10), footerTop);
-        if (!string.IsNullOrWhiteSpace(_state.Status)
+        if (_state.IsBusy)
+        {
+            string busyText = string.IsNullOrWhiteSpace(_state.Status) ? "Working..." : _state.Status;
+            string line = $"{SpinnerFrames[_spinnerFrame]} {busyText}";
+            TextRenderer.DrawText(
+                g,
+                line,
+                _metaFont,
+                new Rectangle(S(14), footerTop + S(2), Math.Max(S(60), _finishBtnRect.Left - S(22)), _footerHeight - S(4)),
+                _ok,
+                flags);
+        }
+        else if (!string.IsNullOrWhiteSpace(_state.Status)
             && !string.Equals(_state.Status, _state.TargetSummary, StringComparison.Ordinal))
         {
             Color statusColor = _state.IsError ? _amber : _ok;
@@ -1022,7 +1072,6 @@ internal sealed class PickerMiniHudForm : Form
         string finishLabel = _state.Steps.Count > 0 ? "Finish" : "Cancel";
         TextRenderer.DrawText(g, finishLabel, _btnFont, _finishBtnRect, finFg, centerFlags);
 
-        // Açılır Sağ Yan Panel (Hızlı Bloklar)
         if (_drawerOpen && _actions.OnAddQuickBlock != null)
             PaintQuickDrawer(g, borderPen, flags, centerFlags);
     }
@@ -1036,7 +1085,6 @@ internal sealed class PickerMiniHudForm : Form
         int innerW = _drawerWidth - S(24);
 
         TextRenderer.DrawText(g, "Type text", _headerFont, new Rectangle(innerX, S(10), innerW, S(20)), _fg, flags);
-        // _textInput y=34..58 arasında konumlanır
         RegisterDrawerButton("text.add", new Rectangle(innerX, S(64), S(72), S(24)), "Add", false, () => SubmitTextInput(false));
         RegisterDrawerButton("text.apply", new Rectangle(innerX + S(78), S(64), innerW - S(78), S(24)), "Add + Apply", true, () => SubmitTextInput(true));
 
@@ -1057,7 +1105,6 @@ internal sealed class PickerMiniHudForm : Form
                 () => _actions.OnAddQuickBlock?.Invoke("SendShortcut", sc, false));
         }
 
-        // _shortcutInput y=204..226 arasında konumlanır
         RegisterDrawerButton("sc.custom", new Rectangle(innerX + innerW - S(48), S(203), S(48), S(24)), "Add", false, SubmitShortcutInput);
 
         g.DrawLine(borderPen, innerX, S(236), innerX + innerW, S(236));
@@ -1154,12 +1201,28 @@ internal sealed class PickerMiniHudForm : Form
     private void RegisterDrawerButton(string id, Rectangle rect, string label, bool primary, Action onClick)
         => _drawerButtons.Add((id, rect, label, primary, onClick));
 
+    private void DrawHeaderTargetIcon(Graphics g, float cx, float cy)
+    {
+        var prev = g.SmoothingMode;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        float r = 5f * _dpiScale;
+        float ext = r + 2.5f * _dpiScale;
+        using var pen = new Pen(_targetRed, 1.6f);
+        g.DrawEllipse(pen, cx - r, cy - r, r * 2f, r * 2f);
+        g.DrawLine(pen, cx - ext, cy, cx + ext, cy);
+        g.DrawLine(pen, cx, cy - ext, cx, cy + ext);
+        g.SmoothingMode = prev;
+    }
+
     protected override void Dispose(bool disposing)
     {
         if (ReferenceEquals(_active, this))
             _active = null;
         if (disposing)
         {
+            _spinnerTimer?.Stop();
+            _spinnerTimer?.Dispose();
+            _spinnerTimer = null;
             _headerFont.Dispose();
             _badgeFont.Dispose();
             _btnFont.Dispose();

@@ -5,9 +5,7 @@ using System.Text.Json;
 
 namespace CustomTouchpad;
 
-/// <summary>
-/// Görsel buton şablonlarını diske atomik olarak yazar, listeler, önizler ve renk/kenar özetlerini üretir.
-/// </summary>
+/// <summary>Atomically persists image templates on disk and computes their color and edge summaries.</summary>
 public sealed class ImageTemplateStore
 {
     internal static readonly JsonSerializerOptions JsonOptions = new()
@@ -202,6 +200,24 @@ public sealed class ImageTemplateStore
         return updated;
     }
 
+    public ImageTemplate UpdateClickOffset(string id, double clickOffsetRatioX, double clickOffsetRatioY)
+    {
+        var existing = Get(id) ?? throw new InvalidOperationException($"Template not found: {id}");
+        double rx = double.IsFinite(clickOffsetRatioX) ? Math.Clamp(clickOffsetRatioX, 0.0, 1.0) : 0.5;
+        double ry = double.IsFinite(clickOffsetRatioY) ? Math.Clamp(clickOffsetRatioY, 0.0, 1.0) : 0.5;
+        var updated = existing with
+        {
+            UpdatedAtUtc = DateTime.UtcNow,
+            Geometry = existing.Geometry with
+            {
+                ClickOffsetRatioX = rx,
+                ClickOffsetRatioY = ry
+            }
+        };
+        Save(updated);
+        return updated;
+    }
+
     public ImageTemplate ImportFromPng(
         string pngPath,
         string name,
@@ -268,7 +284,7 @@ public sealed class ImageTemplateStore
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                // Bozuk veya yarım kalmış şablon klasörü listeyi çökertmez.
+                // Skip corrupt or partial template folders without failing the listing.
                 MacroTrace.Warn("vision", "template.list-read", "Bozuk veya okunamayan şablon atlandı.", new { folder = Path.GetFileName(dir) }, ex);
             }
         }
@@ -344,9 +360,7 @@ public sealed class ImageTemplateStore
         return true;
     }
 
-    /// <summary>
-    /// 4 köşe + merkez olmak üzere 5 bölgenin BT.601 Cb/Cr özetini çıkarır.
-    /// </summary>
+    /// <summary>Computes BT.601 Cb/Cr averages for the 4 corners and center.</summary>
     public static ColorRegionSummary ComputeColorRegions5(CapturedFrame frame, Rectangle localRect)
     {
         ArgumentNullException.ThrowIfNull(frame);
@@ -431,9 +445,7 @@ public sealed class ImageTemplateStore
         return (float)(total / 5.0);
     }
 
-    /// <summary>
-    /// Buton ve yakın çevresinden geri döndürülemez 8x8 gradyan enerji parmak izi (64 bit) üretir.
-    /// </summary>
+    /// <summary>Builds a non-reversible 64-bit (8x8) gradient-energy fingerprint of the button and immediate margin.</summary>
     public static ulong ComputeStructuralEdgeHash8x8(CapturedFrame frame, Rectangle localButtonRect)
     {
         ArgumentNullException.ThrowIfNull(frame);

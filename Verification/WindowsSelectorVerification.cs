@@ -271,6 +271,15 @@ internal static class WindowsSelectorVerification
                 && !WindowsLocateOverlay.CanShow(new Rectangle(500, 500, 20, 20), new Rectangle(0, 0, 100, 100)), "Display geometry changed window.");
             service.Dispose(); Check(Wait(service.LocateAsync(Plan(), 0)).Message.Contains("closing"), "Closed service admitted.");
         });
+        test("fallback_identity_preserves_uniqueness_and_ambiguity", () => {
+            Check(WindowsUiaDriver.FallbackIdentity("42.100", new IntPtr(999), "0/1") == "42.100", "Native RuntimeId must take priority.");
+            Check(WindowsUiaDriver.FallbackIdentity("", new IntPtr(12345), "0/1") == "hwnd:12345", "HWND fallback failed.");
+            Check(WindowsUiaDriver.FallbackIdentity("", IntPtr.Zero, "0/3/1") == "path:0/3/1", "Path fallback failed.");
+            Check(WindowsUiaDriver.FallbackIdentity("", IntPtr.Zero, "") == "", "Empty inputs must return empty identity.");
+            var first = WindowsUiaDriver.FallbackIdentity("", IntPtr.Zero, "0/3/1");
+            var second = WindowsUiaDriver.FallbackIdentity("", IntPtr.Zero, "0/3/2");
+            Check(first != second, "Distinct structural paths must stay distinct so ambiguity is preserved.");
+        });
         test("locate_trace_has_counts_rule_duration_and_redacts_step_text", () => {
             string logs = Path.Combine(folder, "selector-trace"); MacroTrace.Configure(logs);
             try {

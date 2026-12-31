@@ -48,8 +48,7 @@ internal sealed partial class MacroEditorAdapter
         _pickTracker.Reset();
         _pickerStatusText = null;
         _pickerStatusError = false;
-        _pendingCapturedTemplateId = null;
-        _pendingCapturedTemplateName = null;
+        ClearPendingCapturedArea();
         _draft.New();
         var svc = _serviceFactory();
         var existingNames = svc.Definitions.Select(m => m.Name)
@@ -83,8 +82,7 @@ internal sealed partial class MacroEditorAdapter
                     _pickTracker.Reset();
                     _pickerStatusText = null;
                     _pickerStatusError = false;
-                    _pendingCapturedTemplateId = null;
-                    _pendingCapturedTemplateName = null;
+                    ClearPendingCapturedArea();
                     _draft.LoadSystem(auto);
                     _draftScope = LoadDraftScope(auto.Id);
                     _draftScopeDirty = false;
@@ -106,8 +104,7 @@ internal sealed partial class MacroEditorAdapter
         _pickTracker.Reset();
         _pickerStatusText = null;
         _pickerStatusError = false;
-        _pendingCapturedTemplateId = null;
-        _pendingCapturedTemplateName = null;
+        ClearPendingCapturedArea();
         _draft.Load(def);
         _draftScope = LoadDraftScope(def.Id);
         _draftScopeDirty = false;
@@ -133,7 +130,7 @@ internal sealed partial class MacroEditorAdapter
         if (_draft.Target == null)
         {
             if (_draft.Steps.Any(WindowsDraft.StepRequiresTarget))
-                throw new InvalidOperationException("This draft contains a step that requires a target app; pick an element with AltGr first.");
+                throw new InvalidOperationException("A target app must be set for this step. Ctrl + Click the app's title bar or any element inside it to bind the target app.");
 
             var sysDef = _draft.SystemDefinition();
             MacroTrace.Protect(sysDef);

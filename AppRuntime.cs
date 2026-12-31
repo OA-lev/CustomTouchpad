@@ -196,6 +196,7 @@ internal static class Program
                 SetStatus("Operation stopped: " + eventArgs.Exception.Message);
             };
             var loaded = AyarlarYoneticisi.Yukle();
+            UiTheme.SetTheme(AyarlarYoneticisi.AktifAyarlar.tema);
             RegisterSystemCommandProviders();
             if (loaded.Basarili && !TestHookEnabled && !PreviewOnly)
             {
@@ -583,8 +584,8 @@ internal static class Program
             if (reason == "multiple-or-palm-contact" && !Multi.IsTracking && !TipTap.IsTracking) SetStatus("Multiple fingers or palm detected; ignored. Draw with one finger.");
         };
         router.PhysicalClick += (left, point) => {
-            // Fiziksel basışta kanca zaten Blocked tetiklediyse yinelenmez; kanca kurulu değilse ya da WH_MOUSE_LL HID bitinden
-            // hemen önce gelip sessiz yuttuysa fiziksel tıklama buradan RegionClick makrosunu başlatır.
+            // Do not repeat if the hook already triggered Blocked on a physical press; if the hook is not installed
+            // or WH_MOUSE_LL silently swallowed it before the HID bit arrived, start the RegionClick macro here.
             if (ClickBlockPolicy.ResolvePhysicalClickBlock(AyarlarYoneticisi.AktifAyarlar) && Tuval?.EgitimModundaMi != true
                 && (!ClickGuard.Active || !ClickGuard.WasPhysicalBlockedRecently(Environment.TickCount64)))
             {
@@ -645,7 +646,7 @@ internal static class Program
         ThreeFingerDrag.Tick(nowMs);
         if (_pendingMultiTap is { } p && nowMs - p.At > MultiDoubleTapMs) FlushMultiTap();
     }
-    // Windows'un çoklu parmak hareketleri yalnız günlük dosyası varken (TouchpadAyarlari uygulanmışken) kapalıdır.
+    // Windows multi-finger gestures are disabled only while the session log file exists (TouchpadAyarlari applied).
     internal static bool MultiFingerOwned => Mode == CalismaModu.Etkin && AyarlarYoneticisi.AktifAyarlar.bloke_jestleri && File.Exists(AyarlarYoneticisi.DosyaYolu + ".touchpad-session.json");
     internal static bool ThreeFingerDragActive => MultiFingerOwned && ThreeFingerModePolicy.IsDrag(AyarlarYoneticisi.AktifAyarlar.uc_parmak_modu);
     internal static bool TwoFingerPinchOwned => Mode == CalismaModu.Etkin && AyarlarYoneticisi.AktifAyarlar.iki_parmak_yakinlastirma_engelle && File.Exists(AyarlarYoneticisi.DosyaYolu + ".touchpad-session.json");

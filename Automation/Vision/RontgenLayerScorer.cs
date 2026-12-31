@@ -6,14 +6,14 @@ using System.Linq;
 
 namespace CustomTouchpad;
 
-internal enum XRayLayerBucket
+internal enum RontgenLayerBucket
 {
     Functional,
     InfoContainer,
     Infrastructure
 }
 
-internal readonly record struct XRayLayerScoreInput(
+internal readonly record struct RontgenLayerScoreInput(
     CachedUiaSnapshot Snapshot,
     Rectangle WindowBounds,
     bool HasInvoke,
@@ -28,9 +28,9 @@ internal readonly record struct XRayLayerScoreInput(
     bool IsOpaqueOverlay,
     string? IntentHint = null);
 
-internal sealed record XRayLayerScoreResult(
+internal sealed record RontgenLayerScoreResult(
     int Score,
-    XRayLayerBucket Bucket,
+    RontgenLayerBucket Bucket,
     string RoleLabel,
     IReadOnlyList<string> Badges);
 
@@ -38,7 +38,7 @@ internal sealed record XRayLayerScoreResult(
 /// Deterministic, zero-IPC scorer that ranks UIA hit-test layers by real interactivity,
 /// selector durability, geometry, and optional editor intent.
 /// </summary>
-internal static class XRayLayerScorer
+internal static class RontgenLayerScorer
 {
     private static readonly HashSet<string> FunctionalAriaRoles = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -55,7 +55,7 @@ internal static class XRayLayerScorer
         "Window", "Document", "TitleBar", "Separator", "ScrollBar"
     };
 
-    public static XRayLayerScoreResult Score(in XRayLayerScoreInput input)
+    public static RontgenLayerScoreResult Score(in RontgenLayerScoreInput input)
     {
         var s = input.Snapshot;
         var badges = new List<string>(6);
@@ -196,7 +196,7 @@ internal static class XRayLayerScorer
         if (s.IsOffscreen || s.Bounds.Width <= 2 || s.Bounds.Height <= 2)
         {
             badges.Add("Offscreen");
-            return new XRayLayerScoreResult(0, XRayLayerBucket.Infrastructure, role, badges);
+            return new RontgenLayerScoreResult(0, RontgenLayerBucket.Infrastructure, role, badges);
         }
         else if (input.IsOpaqueOverlay)
         {
@@ -250,15 +250,15 @@ internal static class XRayLayerScorer
 
         int finalScore = Math.Clamp(raw, 0, 100);
         var bucket = finalScore >= 55
-            ? XRayLayerBucket.Functional
+            ? RontgenLayerBucket.Functional
             : finalScore >= 25
-                ? XRayLayerBucket.InfoContainer
-                : XRayLayerBucket.Infrastructure;
+                ? RontgenLayerBucket.InfoContainer
+                : RontgenLayerBucket.Infrastructure;
 
-        return new XRayLayerScoreResult(finalScore, bucket, role, badges);
+        return new RontgenLayerScoreResult(finalScore, bucket, role, badges);
     }
 
-    public static string FormatPreviewHint(XRayLayerScoreResult r, in CachedUiaSnapshot snap)
+    public static string FormatPreviewHint(RontgenLayerScoreResult r, in CachedUiaSnapshot snap)
     {
         string badgePart = r.Badges.Count > 0 ? " · " + string.Join(" · ", r.Badges.Take(3)) : "";
         return $"[{r.Score}] {r.RoleLabel}{badgePart}";

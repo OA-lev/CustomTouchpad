@@ -13,11 +13,7 @@ internal readonly record struct HitTestRetargetResult(
     CachedUiaSnapshot Snapshot,
     string Mode);
 
-/// <summary>
-/// Nokta seçiminde (AltGr + tık) şeffaf React/Electron Group sarmalayıcılarını
-/// tek-IPC önbellekli çocuk ve ata IoU (>= %80) taramasıyla anlamlı hedefe yönlendirir.
-/// COM kuralı: GetParentElementBuildCache için AutomationElementMode_Full şarttır.
-/// </summary>
+/// <summary>Redirects AltGr+click hits through transparent React/Electron Group wrappers to a meaningful child or ancestor (IoU >= 80%) using single-IPC caches. COM rule: GetParentElementBuildCache requires AutomationElementMode_Full.</summary>
 internal static class HitTestIouRetargeter
 {
     private static readonly int[] HitTestProps =
@@ -237,7 +233,6 @@ internal static class HitTestIouRetargeter
             ? (long)windowBounds.Width * windowBounds.Height
             : 0;
 
-        // 1. Sert Eleme (Hard Drop)
         var kept = new List<int>();
         int fallbackShellIdx = -1;
         for (int i = 0; i < candidates.Count; i++)
@@ -266,7 +261,7 @@ internal static class HitTestIouRetargeter
         if (kept.Count == 0)
             return fallbackShellIdx >= 0 ? new[] { fallbackShellIdx } : Array.Empty<int>();
 
-        // 2. Geometrik Sarmalayıcı Çökertme (IoU > 0.90 + sıkı iç Text/Image yaprakları)
+        // Collapse geometric wrappers (IoU > 0.90 with tight inner Text/Image leaves).
         int n = kept.Count;
         int[] parent = new int[n];
         for (int i = 0; i < n; i++) parent[i] = i;
@@ -317,7 +312,6 @@ internal static class HitTestIouRetargeter
             }
         }
 
-        // 3. Öngörülebilir Katman Sıralaması (max maxLayers)
         var ordered = new List<int>(winnersByCluster.Values);
         ordered.Sort((x, y) =>
         {
@@ -386,6 +380,66 @@ internal static class HitTestIouRetargeter
         }
     }
 
+    private static void TryCollectChildHitsAtPoint(
+        UIA.IUIAutomation uia,
+        UIA.IUIAutomationElement start,
+        string startControlType,
+        Point pt,
+        int expectedProcessId,
+        CancellationToken token,
+        Action<UIA.IUIAutomationElement?, CachedUiaSnapshot, string> tryAdd)
+    {
+        if (startControlType is not ("Menu" or "MenuBar" or "ToolBar" or "Pane" or "Group" or "Window" or "List" or "Tab" or "Custom" or "ComboBox" or "Tree"))
+            return;
+
+        try
+        {
+            var cache = uia.CreateCacheRequest();
+            cache.TreeScope = UIA.TreeScope.TreeScope_Element;
+            cache.AutomationElementMode = UIA.AutomationElementMode.AutomationElementMode_Full;
+            foreach (int pid in HitTestProps) cache.AddProperty(pid);
+            var walker = uia.RawViewWalker;
+
+            int visited = 0;
+            void Walk(UIA.IUIAutomationElement node, int depth)
+            {
+                if (depth > 4 || visited >= 64) return;
+                UIA.IUIAutomationElement? child;
+                try { child = walker.GetFirstChildElementBuildCache(node, cache); }
+                catch { return; }
+
+                while (child != null && visited < 64)
+                {
+                    token.ThrowIfCancellationRequested();
+                    visited++;
+                    var snap = FastUia3Scanner.ReadSnapshot(child);
+                    if (expectedProcessId <= 0 || snap.ProcessId == expectedProcessId)
+                    {
+                        bool hasBounds = snap.Bounds.Width > 0 && snap.Bounds.Height > 0;
+                        if (!snap.IsOffscreen && hasBounds && snap.Bounds.Contains(pt))
+                        {
+                            tryAdd(child, snap, "layer-child");
+                            if (depth < 4)
+                                Walk(child, depth + 1);
+                        }
+                        else if (!hasBounds && depth == 0)
+                        {
+                            Walk(child, depth + 1);
+                        }
+                    }
+                    try { child = walker.GetNextSiblingElementBuildCache(child, cache); }
+                    catch { break; }
+                }
+            }
+
+            Walk(start, 0);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            MacroTrace.Limited("vision", "hittest.layer-child", "Bounded child hit-walk failed.", error: ex);
+        }
+    }
+
     internal static IReadOnlyList<HitTestRetargetResult> ResolveLayersAtPoint(
         UIA3Automation automation,
         Point pt,
@@ -427,9 +481,33 @@ internal static class HitTestIouRetargeter
         }
 
         if ((primary.Value.Element.FrameworkAutomationElement as UIA3FrameworkAutomationElement)?.NativeElement is { } primaryRaw)
+        {
             TryAdd(primaryRaw, primary.Value.Snapshot, primary.Value.Mode);
+            TryCollectChildHitsAtPoint(uia, primaryRaw, primary.Value.Snapshot.ControlType, pt, expectedProcessId, token, TryAdd);
+        }
+        if (pool.Count <= 1 && scopeWindow != IntPtr.Zero)
+        {
+            try
+            {
+                var scopeCache = uia.CreateCacheRequest();
+                scopeCache.TreeScope = UIA.TreeScope.TreeScope_Element;
+                scopeCache.AutomationElementMode = UIA.AutomationElementMode.AutomationElementMode_Full;
+                foreach (int pid in HitTestProps) scopeCache.AddProperty(pid);
+                var scopeEl = uia.ElementFromHandleBuildCache(scopeWindow, scopeCache);
+                if (scopeEl != null)
+                {
+                    var scopeSnap = FastUia3Scanner.ReadSnapshot(scopeEl);
+                    if (expectedProcessId <= 0 || scopeSnap.ProcessId == expectedProcessId)
+                        TryCollectChildHitsAtPoint(uia, scopeEl, scopeSnap.ControlType, pt, expectedProcessId, token, TryAdd);
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                MacroTrace.Limited("vision", "hittest.scope-child", "Scope child hit-walk failed.", error: ex);
+            }
+        }
 
-        // Birincil hedefin en fazla 6 ata yukarısını topla
+        // Walk up to 6 ancestors above the primary hit target.
         try
         {
             var cache = uia.CreateCacheRequest();
@@ -535,7 +613,7 @@ internal static class HitTestIouRetargeter
             return new HitTestRetargetResult(automation.WrapNativeElement(hit), hitSnap, "direct");
         }
 
-        // 1. Önbellekli 1. seviye çocuklarda >= %80 IoU kimlikli öğe ara (0 ek IPC)
+        // Look for an identified level-1 cached child with IoU >= 80% (zero extra IPC).
         int hitChildCount = 0;
         try
         {
@@ -557,7 +635,7 @@ internal static class HitTestIouRetargeter
             MacroTrace.Limited("vision", "hittest.iou-children", "IoU çocuk öğe taraması başarısız.", error: ex);
         }
 
-        // 2. En fazla 3 ata yukarı çık (RawViewWalker.GetParentElementBuildCache)
+        // Otherwise walk up to 3 ancestors via RawViewWalker.GetParentElementBuildCache.
         try
         {
             var walker = uia.RawViewWalker;
@@ -590,11 +668,7 @@ internal static class HitTestIouRetargeter
     }
 }
 
-/// <summary>
-/// İki-Tik Durağan İmleç Sönümleyici (axe-windows MouseTracker kalıbı).
-/// Fare hareket ederken hover UIA sorgularını bastırır; imleç iki ardışık tik aynı
-/// noktada durduğunda yalnızca bir kez değerlendirmeye izin verir (~%98.5 IPC azalması).
-/// </summary>
+/// <summary>Two-tick hover debouncer: suppresses UIA queries while the cursor moves and allows evaluation once after two consecutive ticks at the same point (~98.5% fewer IPC calls).</summary>
 internal sealed class TwoTickDwellGate
 {
     private Point? _lastSampled;

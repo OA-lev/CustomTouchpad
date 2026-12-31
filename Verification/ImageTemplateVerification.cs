@@ -4,9 +4,7 @@ using System.Drawing.Imaging;
 
 namespace CustomTouchpad;
 
-/// <summary>
-/// Dilim G1 goruntu sablon deposu ve SIMD/Piramit tarama motoru icin yalitilmis dogrulama paketi (--image-self-test).
-/// </summary>
+/// <summary>Isolated verification suite for the image template store and SIMD/pyramid matcher (--image-self-test).</summary>
 internal static class ImageTemplateVerification
 {
     public static int Run()
@@ -61,7 +59,7 @@ internal static class ImageTemplateVerification
                 "sansurlu sablonda ham context.png kesinlikle diske yazilmamali");
             Check(censored.Context.StructuralEdgeHash8x8 != 0, "yapisal kenar ozeti uretilmeli");
 
-            // Bozuk klasor List() cagrisini cokertmemeli
+            // Corrupt folder must not crash List()
             string brokenDir = Path.Combine(temp.Path, "tpl_corrupt_dir");
             Directory.CreateDirectory(brokenDir);
             File.WriteAllText(Path.Combine(brokenDir, "template.json"), "{ invalid json");
@@ -84,13 +82,13 @@ internal static class ImageTemplateVerification
             var store = new ImageTemplateStore(temp.Path);
             var matcher = new ImageTemplateMatcher();
 
-            // 800x600 pencerede sag-ust koseye 20px uzak buton (x=700, y=24, w=80, h=28)
+            // 800x600 window: button anchored 20 px from right, 24 px from top (x=700, y=24, w=80, h=28)
             var capWin = MakeCanvas(800, 600, Color.FromArgb(255, 22, 26, 34));
             DrawButton(capWin, new Rectangle(700, 24, 80, 28), Color.FromArgb(255, 50, 120, 210), seed: 23);
             var tpl = store.CreateFromCapture(capWin, new Rectangle(700, 24, 80, 28), "SagUstKaydet");
             var btn = store.LoadButtonFrame(tpl.Id);
 
-            // 1280x900 buyutulmus pencere: buton yine sag-ust kenara 20px, ust kenara 24px ankrajli (x=1180, y=24)
+            // Resized 1280x900 window: button stays anchored 20 px from right, 24 px from top (x=1180, y=24)
             var resizedWin = MakeCanvas(1280, 900, Color.FromArgb(255, 22, 26, 34));
             DrawButton(resizedWin, new Rectangle(1180, 24, 80, 28), Color.FromArgb(255, 50, 120, 210), seed: 23);
             var resAnchor = matcher.Find(resizedWin, tpl, btn);
@@ -98,7 +96,7 @@ internal static class ImageTemplateVerification
                 $"yeniden boyutlanmis pencerede en yakin kenar ankraji bulmali (stage={resAnchor.Stage}, reason={resAnchor.Reason})");
             Check(resAnchor.Match!.LocalBounds == new Rectangle(1180, 24, 80, 28), "ankraj konumu birebir tutmali");
 
-            // Oransal pencere konum testi: 800x600 ortasindaki buton 1000x750 pencerede oranla bulunuyor
+            // Proportional position: button centered in 800x600 is found proportionally in 1000x750
             var capMid = MakeCanvas(800, 600, Color.FromArgb(255, 28, 30, 38));
             DrawButton(capMid, new Rectangle(360, 280, 80, 28), Color.FromArgb(255, 90, 140, 200), seed: 41);
             var midTpl = store.CreateFromCapture(capMid, new Rectangle(360, 280, 80, 28), "OrtaButon");
@@ -158,7 +156,7 @@ internal static class ImageTemplateVerification
             var store = new ImageTemplateStore(temp.Path);
             var matcher = new ImageTemplateMatcher();
 
-            // Esit luma (~118.6 vs ~118.2) fakat zit Cb/Cr renklerine sahip iki ozdes buton
+            // Two identical buttons with equal luma (~118.6 vs ~118.2) but opposite Cb/Cr chroma
             var greenColor = Color.FromArgb(255, 40, 170, 60);
             var redColor = Color.FromArgb(255, 235, 70, 60);
 
@@ -167,7 +165,7 @@ internal static class ImageTemplateVerification
             var greenTpl = store.CreateFromCapture(cap, new Rectangle(60, 80, 80, 32), "YesilOnayla");
             var btn = store.LoadButtonFrame(greenTpl.Id);
 
-            // Yalnizca kirmizi buton bulunan sahne
+            // Scene containing only the red button
             var redOnly = MakeCanvas(400, 240, Color.FromArgb(255, 25, 25, 30));
             DrawButton(redOnly, new Rectangle(60, 80, 80, 32), redColor, seed: 55);
 
@@ -177,7 +175,7 @@ internal static class ImageTemplateVerification
             var allowedWithoutGate = matcher.Find(redOnly, greenTpl with { Matching = new MatchingPolicy { EnableColorGate = false } }, btn);
             Check(allowedWithoutGate.Found, "ColorGate kapatildiginda luma NCC eslesebilmeli");
 
-            // Her ikisi de sahnedeyken ColorGate yalnizca yesili secmeli
+            // With both buttons present, ColorGate must pick only the green one
             var both = MakeCanvas(400, 240, Color.FromArgb(255, 25, 25, 30));
             DrawButton(both, new Rectangle(60, 80, 80, 32), redColor, seed: 55);
             DrawButton(both, new Rectangle(240, 80, 80, 32), greenColor, seed: 55);
@@ -214,7 +212,7 @@ internal static class ImageTemplateVerification
             var darkTpl = store.CreateFromCapture(dark, new Rectangle(100, 60, 48, 28), "TemaButon");
             var btn = store.LoadButtonFrame(darkTpl.Id);
 
-            // Ters cevrilmis acik tema
+            // Inverted light theme
             var light = MakeCanvas(320, 180, Color.FromArgb(255, 240, 242, 246));
             DrawMonoIconButton(light, new Rectangle(100, 60, 48, 28), fg: Color.FromArgb(255, 20, 22, 26), bg: Color.FromArgb(255, 213, 209, 199));
 
@@ -224,7 +222,7 @@ internal static class ImageTemplateVerification
             var inv = matcher.Find(light, darkTpl with { Matching = new MatchingPolicy { ThemeInvariant = true, EnableColorGate = false } }, btn);
             Check(inv.Found && inv.BestScore >= 0.86, $"ThemeInvariant=true iken ters tema eslesmeli (score={inv.BestScore:F3})");
 
-            // ClearType yatay 1px alt-piksel kayma testi
+            // ClearType 1 px horizontal sub-pixel shift
             var shifted = MakeCanvas(320, 180, Color.FromArgb(255, 24, 24, 28));
             DrawMonoIconButton(shifted, new Rectangle(100, 60, 48, 28), fg: Color.FromArgb(255, 235, 235, 240), bg: Color.FromArgb(255, 42, 46, 56), subpixelShift: true);
             var ct = matcher.Find(shifted, darkTpl with { Matching = new MatchingPolicy { EnableClearTypeFilter = true, EnableColorGate = false, MinScore = 0.80 } }, btn);
@@ -243,15 +241,14 @@ internal static class ImageTemplateVerification
             var tpl = store.CreateFromCapture(frame1080, anchorRect, "FullHdButon");
             var btn = store.LoadButtonFrame(tpl.Id);
 
-            // Isinma (JIT)
             _ = matcher.Find(frame1080, tpl, btn, anchorRect.Location);
 
-            // 1. Hizli yol (LastKnown / NearestEdgeAnchor)
+            // Fast path (LastKnown / NearestEdgeAnchor)
             var fast = matcher.Find(frame1080, tpl, btn, anchorRect.Location);
             Check(fast.Found && fast.Stage is MatchStage.LastKnown or MatchStage.NearestEdgeAnchor, "1080p hizli yol bulunmali");
             Check(fast.ElapsedMs < 15.0, $"1080p hizli yol suresi butceyi asti: {fast.ElapsedMs:F2} ms");
 
-            // 2. Uzak beklenmedik konuma tasinmis butonda tam ekran piramit taramasi
+            // Full-screen pyramid scan when button moves to an unexpected location
             var moved1080 = MakeTextured1080pCanvas();
             var unexpectedRect = new Rectangle(317, 742, 96, 32);
             DrawButton(moved1080, unexpectedRect, Color.FromArgb(255, 38, 128, 210), seed: 99);
@@ -273,12 +270,12 @@ internal static class ImageTemplateVerification
             DrawButton(seedWin, new Rectangle(100, 100, 64, 28), Color.FromArgb(255, 50, 130, 220), seed: 19);
             var tpl = store.CreateFromCapture(seedWin, new Rectangle(100, 100, 64, 28), "StabilButon");
 
-            // Kare 1: (100, 100)
+            // Frame 1: (100, 100)
             var frame1 = seedWin;
-            // Kare 2: (160, 100) - ani sicrama, tek karede kararsiz
+            // Frame 2: (160, 100) - sudden jump, unstable on a single frame
             var frame2 = MakeCanvas(400, 260, Color.FromArgb(255, 24, 24, 30), origin: new Point(-1920, 0));
             DrawButton(frame2, new Rectangle(160, 100, 64, 28), Color.FromArgb(255, 50, 130, 220), seed: 19);
-            // Kare 3: (161, 100) - onceki kareye <= 2 px uzaklikta, 2-kare kararli!
+            // Frame 3: (161, 100) - within <= 2 px of previous frame, 2-frame stable
             var frame3 = MakeCanvas(400, 260, Color.FromArgb(255, 24, 24, 30), origin: new Point(-1920, 0));
             DrawButton(frame3, new Rectangle(161, 100, 64, 28), Color.FromArgb(255, 50, 130, 220), seed: 19);
 
@@ -404,7 +401,7 @@ internal static class ImageTemplateVerification
                     $"gorunmez dalda Else calisip tiklama atlanmali (status={runNo.Status}, clicks={hiddenInput.Clicks.Count})");
             }
 
-            // Hedefli Windows makrosu icinde SystemCommand(image.click) dogrulamasi
+            // SystemCommand(image.click) inside a targeted Windows macro
             var winInput = new FakePointerInput();
             var winEngine = new ImageMacroEngine(
                 new SequenceCaptureProvider(withBtn),
@@ -442,6 +439,22 @@ internal static class ImageTemplateVerification
             var saved = store.CreateFromCapture(overlay.Result!.Frame, overlay.Result.LocalButtonRect, overlay.Result.Name, overlay.Result.Censored);
             Check(saved.Context.Censored && !File.Exists(Path.Combine(temp.Path, saved.Id, "context.png")),
                 "overlay sansurlu kayitta context.png olusturulmamali");
+
+            // Custom click-point offset calculation + persistence (e.g. wide anchor clicking right-edge dropdown arrow)
+            var anchor = new Rectangle(100, 50, 101, 41);
+            var center = FreezeCaptureOverlayForm.ComputeClickOffsetRatio(anchor, new Point(150, 70));
+            Check(Math.Abs(center.X - 0.5f) < 0.001f && Math.Abs(center.Y - 0.5f) < 0.001f, "click offset center mismatch");
+            var rightArrow = FreezeCaptureOverlayForm.ComputeClickOffsetRatio(anchor, new Point(195, 70));
+            Check(Math.Abs(rightArrow.X - 0.95f) < 0.001f && Math.Abs(rightArrow.Y - 0.5f) < 0.001f, "click offset right-edge mismatch");
+            var clamped = FreezeCaptureOverlayForm.ComputeClickOffsetRatio(anchor, new Point(500, -10));
+            Check(clamped.X == 1f && clamped.Y == 0f, "click offset clamping failed");
+
+            var updated = store.UpdateClickOffset(saved.Id, rightArrow.X, rightArrow.Y);
+            var reloaded = store.Get(saved.Id)!;
+            Check(Math.Abs(reloaded.Geometry.ClickOffsetRatioX - 0.95) < 0.001 && Math.Abs(reloaded.Geometry.ClickOffsetRatioY - 0.5) < 0.001,
+                "UpdateClickOffset did not persist");
+            var targetPt = updated.Geometry.ComputeClickPoint(anchor);
+            Check(targetPt == new Point(195, 70), $"ComputeClickPoint mismatch: got {targetPt}");
         });
 
         Case("g1_replace_from_capture_and_virtual_desktop_fallback", () =>
@@ -791,7 +804,7 @@ internal static class ImageTemplateVerification
             DrawButton(winWithBtn, btnRect, Color.FromArgb(255, 45, 145, 80), seed: 55);
             var tpl = store.CreateFromCapture(winWithBtn, btnRect, "GuardBtn", censored: false);
 
-            // 1) Örtülü pencere reddi
+            // Occluded window rejected
             var inputOcc = new FakePointerInput();
             var engOcc = new ImageMacroEngine(
                 new SequenceCaptureProvider(winWithBtn, winWithBtn),
@@ -806,7 +819,7 @@ internal static class ImageTemplateVerification
             Check(resOcc.Status == AutomationStatus.Failed && inputOcc.Clicks.Count == 0,
                 $"Örtülü pencerede tıklama Failed ve 0 click olmalı; status={resOcc.Status}, clicks={inputOcc.Clicks.Count}");
 
-            // 2) GameGuard reddi
+            // GameGuard rejected
             var inputGg = new FakePointerInput();
             var engGg = new ImageMacroEngine(
                 new SequenceCaptureProvider(winWithBtn, winWithBtn),
@@ -821,7 +834,7 @@ internal static class ImageTemplateVerification
             Check(resGg.Status == AutomationStatus.Failed && inputGg.Clicks.Count == 0,
                 $"GameGuard engelinde tıklama Failed ve 0 click olmalı; status={resGg.Status}, clicks={inputGg.Clicks.Count}");
 
-            // 3) VirtualDesktop şablonunda GameGuard serbestken tıklama Verified
+            // VirtualDesktop template clicks Verified when GameGuard allows
             store.Save(tpl with { SearchScope = new SearchScopePolicy { Mode = SearchScopeMode.VirtualDesktop } });
             var inputVd = new FakePointerInput();
             var engVd = new ImageMacroEngine(
@@ -856,7 +869,7 @@ internal static class ImageTemplateVerification
             };
             store.Save(tpl);
 
-            // 1) İki belirsiz kare -> waitUntilGone başarısız ve Outcome == Ambiguous
+            // Two ambiguous frames -> waitUntilGone fails with Outcome == Ambiguous
             var engAmbig = new ImageMacroEngine(
                 new SequenceCaptureProvider(ambigFrame, ambigFrame),
                 () => store,
@@ -870,7 +883,7 @@ internal static class ImageTemplateVerification
             Check(!okAmbig && lastAmbig.Outcome == MatchOutcome.Ambiguous,
                 $"Belirsiz iki kare kaybolma sayılmamalı; ok={okAmbig}, outcome={lastAmbig.Outcome}, reason={lastAmbig.Reason}");
 
-            // 2) [empty, ambiguous, empty] dizisi ardışıklığı kırmalı (2 ardışık boş yok)
+            // [empty, ambiguous, empty] breaks the consecutive empty run
             var engBroken = new ImageMacroEngine(
                 new SequenceCaptureProvider(emptyFrame, ambigFrame, emptyFrame, ambigFrame),
                 () => store,
@@ -884,7 +897,7 @@ internal static class ImageTemplateVerification
             Check(!okBroken,
                 $"Araya belirsiz kare girince ardışıklık kesilmeli; ok={okBroken}, outcome={lastBroken.Outcome}");
 
-            // 3) İki gerçek boş kare -> waitUntilGone başarılı
+            // Two real empty frames -> waitUntilGone succeeds
             var engGone = new ImageMacroEngine(
                 new SequenceCaptureProvider(emptyFrame, emptyFrame),
                 () => store,
@@ -898,7 +911,7 @@ internal static class ImageTemplateVerification
             Check(okGone && lastGone.Outcome == MatchOutcome.NotFound,
                 $"İki gerçek boş karede kaybolma başarılı olmalı; ok={okGone}, outcome={lastGone.Outcome}");
 
-            // 4) #43: Sınır dışı kapsayıcı/oran bölgesi tam kareye genişlememeli
+            // Out-of-bounds container/ratio region must not expand to the full frame
             var outOfBoundsScope = new SearchScopePolicy
             {
                 Mode = SearchScopeMode.UiaContainerRoi,
@@ -924,7 +937,7 @@ internal static class ImageTemplateVerification
             Check(resolvedPartial == new Rectangle(700, 0, 100, 100),
                 $"Kısmi kesişim yalnız geçerli bölgeyi döndürmeli; got={resolvedPartial}");
 
-            // Geçersiz kapsam Find() -> Outcome == InvalidScope ve WaitForImageAsync(waitUntilGone: true) -> false
+            // Invalid scope: Find() -> Outcome == InvalidScope and WaitForImageAsync(waitUntilGone: true) -> false
             var tplBadScope = tpl with { SearchScope = outOfBoundsScope };
             store.Save(tplBadScope);
             var btnCrop = store.LoadButtonFrame(tplBadScope.Id);
@@ -948,7 +961,7 @@ internal static class ImageTemplateVerification
 
         Case("subwave_2d_ocr_exact_word_priority_and_roi_coord_conversion_fix41_42", () =>
         {
-            // #41: "Replay Play" içinde "Play" tam sözcük eşleşmesi ikinci kutuyu seçmeli
+            // Whole-word match for "Play" inside "Replay Play" must pick the second box
             var replayPlay = new[]
             {
                 new OcrWordBox("Replay", 10, 10, 60, 20),
@@ -958,7 +971,7 @@ internal static class ImageTemplateVerification
                 && exact && Math.Abs(x0 - 90) < 0.01 && Math.Abs(x1 - 130) < 0.01,
                 $"Replay Play içinde Play ikinci kutuyu seçmeli; got=({x0},{y0})-({x1},{y1}), exact={exact}");
 
-            // İki tam eşleşme belirsiz -> false
+            // Two exact matches are ambiguous -> false
             var dupPlay = new[]
             {
                 new OcrWordBox("Play", 10, 10, 40, 20),
@@ -967,7 +980,7 @@ internal static class ImageTemplateVerification
             Check(!WinRtOcrFallback.TryComputeMatchedBounds(dupPlay, "Play", out _, out _, out _, out _, out _),
                 "İki tam sözcük eşleşmesinde belirsizlik nedeniyle false dönmeli");
 
-            // Türkçe İ/i + noktalama tam eşleşme
+            // Turkish dotted/dotless I + punctuation whole-word match
             var trWords = new[]
             {
                 new OcrWordBox("Tamam", 10, 10, 50, 20),
@@ -977,7 +990,7 @@ internal static class ImageTemplateVerification
                 && exact && Math.Abs(x0 - 80) < 0.01 && Math.Abs(x1 - 125) < 0.01,
                 $"Türkçe İ/i ve noktalama tam eşleşmeli; got=({x0}-{x1}), exact={exact}");
 
-            // Çok kelimeli tam eşleşme
+            // Multi-word exact match
             var multiWords = new[]
             {
                 new OcrWordBox("Lütfen", 0, 0, 50, 20),
@@ -989,13 +1002,13 @@ internal static class ImageTemplateVerification
                 && exact && Math.Abs(x0 - 60) < 0.01 && Math.Abs(x1 - 185) < 0.01,
                 $"Çok kelimeli tam eşleşme doğru aralığı seçmeli; got=({x0}-{x1}), exact={exact}");
 
-            // Bilinçli içerir araması korunmalı (tam sözcük yoksa alt-dizi çalışır)
+            // Intentional substring fallback still works when no whole-word match exists
             var subWords = new[] { new OcrWordBox("Oynatıcı", 20, 10, 80, 20) };
             Check(WinRtOcrFallback.TryComputeMatchedBounds(subWords, "Oynat", out x0, out _, out x1, out _, out exact)
                 && !exact && Math.Abs(x0 - 20) < 0.01 && Math.Abs(x1 - 100) < 0.01,
                 $"Bilinçli içerir araması çalışmalı; got=({x0}-{x1}), exact={exact}");
 
-            // #42: Masaüstü/pencere koordinatlarının tek seferde çevrilmesi
+            // Translate desktop/window coordinates exactly once
             var tpl = new ImageTemplate
             {
                 Id = "ocr_anchor_test",
@@ -1014,31 +1027,31 @@ internal static class ImageTemplateVerification
             };
 
             var winFrame = MakeCanvas(800, 600, Color.Black, origin: new Point(200, 10));
-            // Masaüstü çapası: ScreenBounds = (680, 30, 64, 24), LocalBounds yanlışlıkla masaüstü koordinatında olsa bile ScreenBounds tek seferde çevrilmeli
+            // Desktop anchor: ScreenBounds = (680, 30, 64, 24) translates once even if LocalBounds holds desktop coords
             var desktopAnchor = new MatchCandidate(new Rectangle(680, 30, 64, 24), new Rectangle(680, 30, 64, 24), new Point(712, 42), 0.99, 0, 0, 0);
             var roiFromDesktop = ScreenOcrReader.ResolveTemplateRoiLocal(winFrame, tpl, MacroBlock6B.AnchorModeVisualOffset, desktopAnchor, 0, 0, 50, 24);
             Check(roiFromDesktop.X == 544 && roiFromDesktop.Y == 20 && roiFromDesktop.Width == 50 && roiFromDesktop.Height == 24,
                 $"Masaüstü çapası tek seferde yerel (544,20) olmalı (ekran 744,30); got={roiFromDesktop}");
 
-            // Normal pencere içi çapa da aynı sonucu vermeli (çift ofset yok)
+            // Normal window-local anchor gives the same result (no double offset)
             var localAnchor = new MatchCandidate(new Rectangle(480, 20, 64, 24), new Rectangle(680, 30, 64, 24), new Point(712, 42), 0.99, 0, 0, 0);
             var roiFromLocal = ScreenOcrReader.ResolveTemplateRoiLocal(winFrame, tpl, MacroBlock6B.AnchorModeVisualOffset, localAnchor, 0, 0, 50, 24);
             Check(roiFromLocal == roiFromDesktop,
                 $"Normal pencere içi çapa aynı ROI üretmeli; desktop={roiFromDesktop}, local={roiFromLocal}");
 
-            // Negatif monitör başlangıcı (-1920, 0)
+            // Negative monitor origin (-1920, 0)
             var negFrame = MakeCanvas(1920, 1080, Color.Black, origin: new Point(-1920, 0));
             var negAnchor = new MatchCandidate(new Rectangle(-1200, 50, 64, 24), new Rectangle(-1200, 50, 64, 24), new Point(-1168, 62), 0.99, 0, 0, 0);
             var roiNeg = ScreenOcrReader.ResolveTemplateRoiLocal(negFrame, tpl, MacroBlock6B.AnchorModeVisualOffset, negAnchor, 0, 0, 80, 24);
             Check(roiNeg.X == 784 && roiNeg.Y == 50 && roiNeg.Width == 80,
                 $"Negatif monitör başlangıcında ROI (784,50) olmalı; got={roiNeg}");
 
-            // Kapsam dışı çapa reddedilmeli
+            // Out-of-scope anchor must be rejected
             var outAnchor = new MatchCandidate(new Rectangle(1200, 50, 64, 24), new Rectangle(1200, 50, 64, 24), new Point(1232, 62), 0.99, 0, 0, 0);
             var roiOut = ScreenOcrReader.ResolveTemplateRoiLocal(winFrame, tpl, MacroBlock6B.AnchorModeVisualOffset, outAnchor, 0, 0, 60, 24);
             Check(roiOut.IsEmpty, $"Kare dışı çapa boş ROI döndürmeli; got={roiOut}");
 
-            // 1.5x ölçekli çapa ofset ve boyutu ölçeklemeli
+            // 1.5x scaled anchor scales offset and size
             var scaledAnchor = new MatchCandidate(new Rectangle(480, 20, 96, 36), new Rectangle(680, 30, 96, 36), new Point(728, 48), 0.99, 0, 0, 0);
             var roiScaled = ScreenOcrReader.ResolveTemplateRoiLocal(winFrame, tpl, MacroBlock6B.AnchorModeVisualOffset, scaledAnchor, 10, 4, 60, 20);
             Check(roiScaled.X == 591 && roiScaled.Y == 26 && roiScaled.Width == 90 && roiScaled.Height == 30,
@@ -1073,7 +1086,7 @@ internal static class ImageTemplateVerification
             for (int x = 0; x < w; x++)
             {
                 int idx = row + x * 4;
-                // Duz alan olmayan, dusuk genlikli arayuz dokusu
+                // Non-flat, low-amplitude UI texture
                 byte tone = (byte)(24 + ((x / 16 + y / 16) % 2) * 4 + ((x + y) & 3));
                 pixels[idx] = (byte)(tone + 4);
                 pixels[idx + 1] = tone;

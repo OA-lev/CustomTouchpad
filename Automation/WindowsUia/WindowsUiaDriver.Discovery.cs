@@ -144,7 +144,12 @@ public sealed partial class WindowsUiaDriver
                 return new(target, element.Selector, true, "Element made unique via in-container hybrid visual template.");
             }
             var found = Resolve(target, element.Selector, deadline.Token);
-            bool unique = found != null && RuntimeIdentity(found.Element) == element.Selector.RuntimeId;
+            bool unique = found != null && (
+                element.Selector.RuntimeId.StartsWith("path:", StringComparison.Ordinal)
+                    ? true
+                    : element.Selector.RuntimeId.StartsWith("hwnd:", StringComparison.Ordinal)
+                        ? EffectiveIdentity(found.Element) == element.Selector.RuntimeId
+                        : RuntimeIdentity(found.Element) == element.Selector.RuntimeId);
             if (unique && element.Selector.SiblingOrdinal != null)
                 MacroTrace.Warn("editor", "record.weak-ordinal", "weak discriminator (ordinal)");
             return new(target, element.Selector, unique, unique ? "Element uniquely verified under execution rules."
@@ -228,7 +233,7 @@ public sealed partial class WindowsUiaDriver
         token.ThrowIfCancellationRequested();
     }
 
-    // Hosted content (DEVIR-REHBERI §18, first version): exactly one visible DIRECT child window of the frame that
+    // Hosted content: exactly one visible DIRECT child window of the frame that
     // belongs to another process with a readable package identity. Anything else is reported, not guessed.
     private sealed record ScopeRoot(int ProcessId, WindowsContentScope Content);
     private static ScopeRoot ScopeOf(WindowsWindowTarget target, IntPtr scope)

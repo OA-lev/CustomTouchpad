@@ -5,7 +5,7 @@ public sealed partial class WindowsDraft
     internal const string RecordedOrderNote = "Kayıtlı adımların sırası değişmez";
     internal void InsertPalette(WindowsMacroStep step, int index)
     {
-        if (Target == null && StepRequiresTarget(step)) throw new InvalidOperationException("This step requires a target app; pick an element with AltGr first.");
+        if (Target == null && StepRequiresTarget(step)) throw new InvalidOperationException("A target app must be set before running this action. Ctrl + Click the app's title bar or any element inside it to bind the target app.");
         if (_steps.Count >= 64) throw new InvalidOperationException("Bir makro en fazla 64 adım içerebilir.");
         index = Math.Clamp(index, 0, _steps.Count);
         var binding = _steps.Take(index).LastOrDefault(s => s.Kind == WindowsStepKind.WaitForNewWindow)?.WindowBinding;
@@ -19,7 +19,7 @@ public sealed partial class WindowsDraft
     }
     internal static bool GroupBegin(WindowsStepKind kind) => kind is WindowsStepKind.IfBegin or WindowsStepKind.LoopBegin or WindowsStepKind.TimeLimitBegin;
     internal static bool GroupEndKind(WindowsStepKind kind) => kind is WindowsStepKind.EndIf or WindowsStepKind.LoopEnd or WindowsStepKind.TimeLimitEnd;
-    // Else/bitiş işaretçileri tek başına taşınmaz veya silinmez.
+    // Else/end markers cannot be moved or deleted on their own.
     internal static bool GroupTail(WindowsStepKind kind) => kind == WindowsStepKind.Else || GroupEndKind(kind);
     internal int GroupEnd(int index) {
         int depth = 0;
@@ -29,7 +29,7 @@ public sealed partial class WindowsDraft
         }
         return index;
     }
-    // Döngü / süre grubu: başlık + bitiş birlikte eklenir (Eğer'deki gibi tek bütün).
+    // Loop / duration group: header and end marker are added together as a unit (like If).
     internal void InsertLoopGroup(WindowsMacroStep header, int index) {
         if (header.Kind is not (WindowsStepKind.LoopBegin or WindowsStepKind.TimeLimitBegin)) throw new InvalidOperationException("Grup başlığı bekleniyordu.");
         if (_steps.Count > 62) throw new InvalidOperationException("Bir makro en fazla 64 adım içerebilir.");

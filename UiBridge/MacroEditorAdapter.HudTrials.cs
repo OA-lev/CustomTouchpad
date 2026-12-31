@@ -71,7 +71,7 @@ internal sealed partial class MacroEditorAdapter
                     CanConfirmMethod: canConfirm);
             }
 
-            string targetSummary;
+            string? targetSummary = null;
             if (_guideCalcPickActive)
             {
                 bool isTr = string.Equals(AyarlarYoneticisi.AktifAyarlar.dil, "tr", StringComparison.OrdinalIgnoreCase);
@@ -79,24 +79,13 @@ internal sealed partial class MacroEditorAdapter
                     ? "Rehber: Sırayla Ctrl+Tıkla → 5 | + | 9 | = · Bitince Esc"
                     : "Guide: Ctrl+Click in order → 5 | + | 9 | = · Press Esc when done";
             }
-            else if (_draft.Target != null)
-            {
-                string exe = Path.GetFileName(_draft.Target.HostedContent?.ExecutablePath ?? _draft.Target.ExecutablePath);
-                targetSummary = string.IsNullOrWhiteSpace(exe)
-                    ? $"Target: {_draft.Target.Title}"
-                    : $"Target: {exe} — {_draft.Target.Title}";
-            }
-            else
-            {
-                targetSummary = PickerNoticeFor(_pickerMode);
-            }
 
             string hudTitle = _pickerMode switch
             {
-                "newWindow" => "Ctrl + click: Pick new window",
-                "rebind" => "Ctrl + click: Change target",
-                "visual" => "Ctrl + drag: Select screen region",
-                _ => _draft.Steps.Count > 0 ? "Ctrl + click: Add step" : "Ctrl + click: Pick element"
+                "newWindow" => "Target Mode (New Window)",
+                "rebind" => "Target Mode (Change App)",
+                "visual" => "Target Mode (Screen Region)",
+                _ => "Target Mode (Ctrl + Click)"
             };
 
             int selIdx = _draft.SelectedIndex >= 0 && _draft.SelectedIndex < steps.Length
@@ -117,7 +106,8 @@ internal sealed partial class MacroEditorAdapter
                 amb,
                 _picker?.LatchedPick ?? false,
                 _pendingCapturedTemplateId,
-                _pendingCapturedTemplateName);
+                _pendingCapturedTemplateName,
+                IsBusy: _isPickingElement || _applyingStepIndex != null);
         }
         finally
         {
@@ -184,11 +174,10 @@ internal sealed partial class MacroEditorAdapter
                 }
             }),
             OnCaptureScreenArea: () => _ = CaptureScreenAreaFromHudAsync(),
-            OnCommitCapturedAreaAction: (tplId, actionKind) => CommitCapturedAreaActionFromHud(tplId, actionKind),
+            OnCommitCapturedAreaAction: (tplId, actionKind) => _ = CommitCapturedAreaActionFromHudAsync(tplId, actionKind),
             OnDismissCapturedArea: () => RunOnUiThread(() =>
             {
-                _pendingCapturedTemplateId = null;
-                _pendingCapturedTemplateName = null;
+                ClearPendingCapturedArea();
                 SyncPickerHud("Selected screen region closed without adding a step.");
             }),
             OnCaptureSliderTrack: () => _ = CaptureSliderTrackFromHudAsync());
@@ -470,7 +459,7 @@ internal sealed partial class MacroEditorAdapter
                     }
                     catch
                     {
-                        // Canlı yöntem keşfi zaman aşımına uğrarsa optimal varsayılan aday sırası kullanılır.
+                        // Fall back to default candidate order if live discovery times out.
                     }
                     candidates = OrderCandidateMethods(step.Kind, inspected);
                 }
@@ -684,7 +673,7 @@ internal sealed partial class MacroEditorAdapter
 
         if (hwnd == IntPtr.Zero)
         {
-            RunOnUiThread(() => SyncPickerHud("Open the target app or pick an element first.", isError: true));
+            RunOnUiThread(() => SyncPickerHud("A target app must be set first. Open the target app and Ctrl + Click its title bar or any element inside it.", isError: true));
             return;
         }
 
@@ -747,6 +736,8 @@ internal sealed partial class MacroEditorAdapter
             {
                 _pendingCapturedTemplateId = saved.Id;
                 _pendingCapturedTemplateName = saved.Name;
+                _pendingCapturedFrame = result.Frame;
+                _pendingCapturedRect = result.LocalButtonRect;
                 SyncPickerHud($"\"{saved.Name}\" selected. Choose an action from the right panel.");
             });
         }
@@ -754,6 +745,84 @@ internal sealed partial class MacroEditorAdapter
         {
             RunOnUiThread(() => SyncPickerHud("Could not save screen region: " + ex.Message, isError: true));
         }
+    }
+
+    private async Task CommitCapturedAreaActionFromHudAsync(string templateId, string actionKind)
+    {
+        if (actionKind == "click")
+        {
+            CapturedFrame? frame = null;
+            System.Drawing.Rectangle anchorRect = System.Drawing.Rectangle.Empty;
+            string? tplName = null;
+            RunOnUiThread(() =>
+            {
+                if (string.Equals(_pendingCapturedTemplateId, templateId, StringComparison.Ordinal))
+                {
+                    frame = _pendingCapturedFrame;
+                    anchorRect = _pendingCapturedRect;
+                    tplName = _pendingCapturedTemplateName;
+                }
+            });
+
+            if (frame != null && anchorRect.Width >= 4 && anchorRect.Height >= 4)
+            {
+                RunOnUiThread(() =>
+                {
+                    _picker?.SetPaused(true);
+                    PickerMiniHudForm.CurrentForm?.Hide();
+                });
+
+                System.Drawing.PointF? offset = null;
+                try
+                {
+                    await Task.Delay(60);
+                    var tcs = new TaskCompletionSource<System.Drawing.PointF?>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    RunOnUiThread(() =>
+                    {
+                        try
+                        {
+                            tcs.SetResult(FreezeCaptureOverlayForm.PickClickPoint(frame, anchorRect, tplName));
+                        }
+                        catch (Exception ex)
+                        {
+                            tcs.SetException(ex);
+                        }
+                    });
+                    offset = await tcs.Task;
+                }
+                catch (Exception ex)
+                {
+                    RunOnUiThread(() => SyncPickerHud("Could not pick click point: " + ex.Message, isError: true));
+                    return;
+                }
+                finally
+                {
+                    RunOnUiThread(() =>
+                    {
+                        PickerMiniHudForm.CurrentForm?.Show();
+                        _picker?.SetPaused(false);
+                    });
+                }
+
+                if (!offset.HasValue)
+                {
+                    RunOnUiThread(() => SyncPickerHud("Click point selection canceled."));
+                    return;
+                }
+
+                try
+                {
+                    ImageMacroEngine.Current.GetStore().UpdateClickOffset(templateId, offset.Value.X, offset.Value.Y);
+                }
+                catch (Exception ex)
+                {
+                    RunOnUiThread(() => SyncPickerHud("Could not save click point: " + ex.Message, isError: true));
+                    return;
+                }
+            }
+        }
+
+        CommitCapturedAreaActionFromHud(templateId, actionKind);
     }
 
     private void CommitCapturedAreaActionFromHud(string templateId, string actionKind)
@@ -829,8 +898,7 @@ internal sealed partial class MacroEditorAdapter
 
                 _draft.InsertPalette(step, insertion);
                 _pickerInsertion = insertion + 1;
-                _pendingCapturedTemplateId = null;
-                _pendingCapturedTemplateName = null;
+                ClearPendingCapturedArea();
                 EnsureAutoBringToFront();
                 _dirtyAfterMutation = true;
                 _stepTrials.Clear();

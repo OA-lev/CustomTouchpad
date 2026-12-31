@@ -5,12 +5,12 @@ internal static class AutomationMacroRunner
 {
     internal static async Task<AutomationRunResult> ExecuteAsync(IAutomationDriver driver, AutomationMacroDefinition definition,
         Func<bool> canRun, Action<string> emit, CancellationToken token, WindowsWindowTarget? selected = null, IMacroLocalHost? localHost = null,
-        IMacroLibrary? library = null, MacroCallContext? callContext = null, IWindowsRunNative? runNative = null)
+        IMacroLibrary? library = null, MacroCallContext? callContext = null, IWindowsRunNative? runNative = null, bool interactiveTest = false)
     {
         localHost ??= new DesktopMacroLocalHost();
         var values = new MacroValues(localHost.ClipboardText);
         if (localHost is IMacroSystemInfoHost infoHost) values.SystemInfo = infoHost.SystemInfo;
-        // blok-5: çağrılan makro, çağıranın değerlerinin kopyasıyla başlar; kendi Output'ları geri dönmez.
+        // Called macros start with a copy of the caller's values; their outputs do not flow back.
         if (callContext != null) foreach (var pair in callContext.Values) values.Set(pair.Key, pair.Value);
         callContext ??= new MacroCallContext(0, new[] { definition.Id }, new Dictionary<string, string>());
         using var stash = values.Stash; // The saved clipboard never outlives the run.
@@ -25,7 +25,7 @@ internal static class AutomationMacroRunner
         var results = new List<AutomationStepResult>(); int number = 0;
         bool windows = definition.Target.Technology == AutomationTechnology.Windows;
         IntPtr runStartForeground = runNative != null ? runNative.Foreground : WindowsRunWindowState.CurrentForeground();
-        bool ghostForeground = windows && definition.BringToFrontBeforeRun
+        bool ghostForeground = !interactiveTest && windows && definition.BringToFrontBeforeRun
             && AyarlarYoneticisi.AktifAyarlar.gizli_one_getir
             && !WindowsRunWindowState.HasVisualOrOcrStep(definition);
         using var windowState = new WindowsRunWindowState(
@@ -111,6 +111,7 @@ internal static class AutomationMacroRunner
         async Task<AutomationRunResult> FinishErrorAsync(AutomationRunResult res)
         {
             if (res.Status is AutomationStatus.Failed or AutomationStatus.Uncertain or AutomationStatus.Stopped
+                && !interactiveTest
                 && !ghostForeground
                 && broughtToFrontByRun
                 && broughtTargetHandle != IntPtr.Zero
@@ -328,7 +329,7 @@ internal static class AutomationMacroRunner
                 step = step with { TimeoutMs = checked(seconds * 1000 + 5000) };
             }
             else if (step.Kind == WindowsStepKind.SystemCommand && SystemCommandCall.TryParse(step.Text, out var callCall, out _) && callCall.Id is "macro.run" or "image.wait" or "speech.say")
-                step = step with { TimeoutMs = int.MaxValue }; // çağrılan makronun, image.wait'in ve speech.say'in kendi süre sınırı var; dış adım süre sınırı koymaz
+                step = step with { TimeoutMs = int.MaxValue }; // Called macros, image.wait, and speech.say enforce their own timeouts; skip the outer step timeout.
             else if (step.Kind == WindowsStepKind.SystemCommand && SystemCommandCall.TryParse(step.Text, out var imgCall, out _) && imgCall.Id is "image.click" or "mouse.hover") {
                 int imgTimeout = int.TryParse(imgCall.Args.GetValueOrDefault("timeoutMs"), out var parsedImg) ? Math.Clamp(parsedImg, 200, 30_000) : 5000;
                 step = step with { TimeoutMs = imgTimeout + 5000 };
@@ -368,7 +369,7 @@ internal static class AutomationMacroRunner
                 else if (step.Kind == WindowsStepKind.SystemCommand && SystemCommandCall.TryParse(step.Text, out var macroCall, out _) && macroCall.Id == "macro.run")
                     outcome = await MacroBlock5.RunMacro(step, macroCall, values, driver, localHost, library, callContext, canRun, emit, timeout.Token).ConfigureAwait(false);
                 else if (step.Kind == WindowsStepKind.SystemCommand && SystemCommandCall.TryParse(step.Text, out var windowCall, out _) && MacroBlock4B.NeedsWindow(windowCall.Id)) {
-                    // blok-4 B: pencere yerleştirme / sayfa bilgisi / görüntü kaydı geçerli bölüm penceresini ve bölüm başvurularını bilmek zorunda.
+                    // Window arrangement, page info, and screenshots need the active section window and section resolver.
                     if (windows && step.WindowBinding != currentBinding)
                         throw new InvalidOperationException("Window transition for step was not verified; not sent.");
                     await ResolveRoot(timeout.Token).ConfigureAwait(false);
@@ -524,7 +525,7 @@ internal static class AutomationMacroRunner
                 MacroTrace.Error("step", "step.fail", MacroLocalCommands.Handles(original.Text) ? "Local block failed." : finalMessage, new { number, stage = MacroTrace.CurrentStage, status = outcome.Status.ToString(), outcome.Sent });
             results.Add(new(number, outcome.Status, finalMessage, outcome.Sent) { Value = outcome.Value, Method = outcome.Method, AlreadySatisfied = outcome.AlreadySatisfied, IdentityMismatch = outcome.IdentityMismatch, Observation = outcome.Observation });
             emit($"{label} • {number}/{definition.Steps.Count}: {finalMessage}");
-            // window.close: kaydetme sorusu yüzünden pencere kapanmadıysa sonuç Uncertain'dır ama başarısızlık değildir; sonraki adımlar çalışır.
+            // If window.close stays open on a save prompt, treat Uncertain as non-fatal so subsequent steps continue.
             bool softUncertain = outcome.Status == AutomationStatus.Uncertain && outcome.Sent && step.Kind == WindowsStepKind.SystemCommand && SystemCommandCall.TryParse(step.Text, out var closeCall, out _) && closeCall.Id == "window.close";
             if (outcome.Status is not (AutomationStatus.Verified or AutomationStatus.Dispatched) && !softUncertain)
                 return await FinishErrorAsync(new(outcome.Status, finalMessage, results) { IdentityMismatch = outcome.IdentityMismatch, Observation = outcome.Observation, StopReason = outcome.StopReason }).ConfigureAwait(false);

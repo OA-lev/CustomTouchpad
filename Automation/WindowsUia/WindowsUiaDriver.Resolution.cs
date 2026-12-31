@@ -17,9 +17,7 @@ namespace CustomTouchpad;
 
 public sealed partial class WindowsUiaDriver
 {
-    /// <summary>
-    /// ScrollItemPattern → 7 üst kat ScrollPattern → klasik Win32 (SysListView32 / ListBox / SysTreeView32) kaydırma yedeği.
-    /// </summary>
+    /// <summary>ScrollItemPattern -> up to 7 ancestor ScrollPatterns -> classic Win32 (SysListView32 / ListBox / SysTreeView32) scroll fallback.</summary>
     private bool TryScrollIntoViewWithFallback(AutomationElement element, WindowsWindowTarget target, CancellationToken token)
     {
         if (element.Patterns.ScrollItem.PatternOrDefault is { } scrollItem)
@@ -337,7 +335,7 @@ public sealed partial class WindowsUiaDriver
         bool anyIncomplete = !mainScan.Complete;
         Context context;
         // An unreadable tab is "not known yet", not a permanent failure: observe again within the step deadline.
-        // (The guard itself is too broad — it reads every selected tab in the window; redesign is DEVIR-REHBERI §18 step 4.)
+        // (The guard itself is too broad — it reads every selected tab in the window.)
         try { context = ScanContext(mainScan, target, main, token); }
         catch (WindowsOperationException ex) { MacroTrace.Limited("driver", "tab-context", "Could not read tab context.", error: ex); throw MacroTrace.Failure(new WindowsObservationUnknownException(ex.Message), "driver", "find-element"); }
         bool tabMismatch = false; IReadOnlyList<WindowsSelectorPart> mismatchTabs = Array.Empty<WindowsSelectorPart>();
@@ -432,7 +430,7 @@ public sealed partial class WindowsUiaDriver
         if (chosen.Count == 1 && anyIncomplete)
             MacroTrace.Info("driver", "scan.partial-unique", "UIA tree hit scan limit, but a unique target was found.", new { mainNodes = mainScan.Nodes.Count });
         if (chosen.Count == 0 && anyIncomplete && !tabMismatch)
-            throw MacroTrace.Failure(new WindowsOperationException("Application tree could not complete within limit; target not guessed from partial tree."), "driver", "find-element");
+            throw MacroTrace.Failure(new WindowsOperationException($"UI tree scan hit the limit before locating '{selector.ControlType}'; target could not be verified."), "driver", "find-element");
         if (funnelStage is "core-unique" or "tie-breaker")
             MacroTrace.Info("driver", "funnel." + funnelStage, "Flexible funnel matching verified target.", new { stage = funnelStage, coreCandidates = coreMatches.Count, selector.Web });
         int effectivePossible = chosen.Count == 1 ? 0 : possible;
@@ -450,9 +448,9 @@ public sealed partial class WindowsUiaDriver
         {
             // An old runtime id is never allowed to bypass duplicate semantic matches or changed ancestry/context.
             case WindowsObservation.SelectorState.Ambiguous:
-                throw MacroTrace.Failure(new WindowsOperationException("Selector matches multiple elements. Re-pick a more specific element; first match was not used."), "driver", "find-element");
+                throw MacroTrace.Failure(new WindowsOperationException($"Selector matches multiple elements ({chosen.Count}× {selector.ControlType}{(string.IsNullOrWhiteSpace(selector.Name) ? "" : $" '{selector.Name}'")}). Pick a more specific element or use CAPTURE SCREEN REGION."), "driver", "find-element");
             case WindowsObservation.SelectorState.Unknown:
-                throw MacroTrace.Failure(new WindowsObservationUnknownException($"{possible} potential candidates could not be read; target existence or uniqueness could not be verified."), "driver", "find-element");
+                throw MacroTrace.Failure(new WindowsObservationUnknownException($"{possible} candidate element(s) could not be read from the app's UIA tree; target uniqueness could not be verified."), "driver", "find-element");
             case WindowsObservation.SelectorState.Absent when tabMismatch:
                 throw MacroTrace.Failure(WindowsTabContext.Mismatch(Native.WindowText((IntPtr)target.Handle), mismatchTabs), "driver", "find-element");
         }
@@ -577,8 +575,9 @@ public sealed partial class WindowsUiaDriver
         var parentElements = new List<AutomationElement>();
         var walker = _automation.TreeWalkerFactory.GetRawViewWalker();
         string scopeId = RuntimeIdentity(_automation.FromHandle(scope));
-        if (scopeId.Length == 0 || RuntimeIdentity(element).Length == 0) throw MacroTrace.Failure(new WindowsOperationException("Element runtime ID could not be read; target not guessed."), "driver", "CaptureSelector");
-        bool atRoot = RuntimeIdentity(element) == scopeId;
+        if (scopeId.Length == 0) throw MacroTrace.Failure(new WindowsOperationException("Element window scope identity could not be read."), "driver", "CaptureSelector");
+        string rawId = Read(() => RuntimeIdentity(element), "");
+        bool atRoot = rawId.Length > 0 && rawId == scopeId;
         var parent = atRoot ? null : walker.GetParent(element);
         bool scopeReached = atRoot;
         var seen = new HashSet<string>();
@@ -595,11 +594,20 @@ public sealed partial class WindowsUiaDriver
             parent = walker.GetParent(parent);
         }
         if (!scopeReached) throw MacroTrace.Failure(new WindowsOperationException("Element window scope could not be verified or ancestor limit exceeded."), "driver", "CaptureSelector");
+        string fallbackPath = !string.IsNullOrEmpty(nodeKey)
+            ? nodeKey
+            : string.Join("/", parentElements.AsEnumerable().Reverse().Select(p =>
+            {
+                string pid = Read(() => RuntimeIdentity(p), "");
+                return pid.Length > 0 ? pid : SelectorType(p);
+            }).Append(part.ControlType + ":" + part.Name));
+        string elemId = EffectiveIdentity(element, fallbackPath);
+        if (elemId.Length == 0) throw MacroTrace.Failure(new WindowsOperationException("Element identity could not be read (no RuntimeId and ancestor path to the target window could not be verified)."), "driver", "CaptureSelector");
         var web = TryCaptureWebSelector(element, parentElements, target, scope, context, token, nodeKey, strictWeb);
         if (web != null) return web;
         if (ancestors.Count > 16) throw MacroTrace.Failure(new WindowsOperationException("Selector exceeds ancestor limit."), "driver", "CaptureSelector");
         ancestors.Reverse();
-        return new(RuntimeIdentity(element), part.AutomationId, part.ControlType, part.ClassName, part.Name) {
+        return new(elemId, part.AutomationId, part.ControlType, part.ClassName, part.Name) {
             FrameworkId = Read(() => element.Properties.FrameworkId.ValueOrDefault ?? "", ""),
             ScopeIsMain = IsMainScope(target, scope), ContentScope = ScopeOf(target, scope).Content, ScopeClassName = Native.ClassName(scope),
             ScopeName = IsMainScope(target, scope) ? "" : Native.WindowText(scope),
@@ -609,7 +617,7 @@ public sealed partial class WindowsUiaDriver
     }
 
     // strict: execution-time matching. A failed FrameworkId read must surface (→ Possible), not become "" and exclude
-    // a twin (Astra review #1). Inspection keeps the tolerant read.
+    // a twin. Inspection keeps the tolerant read.
     private WindowsElementSelector CaptureSelectorFromScan(Node node, Dictionary<string, Node> nodes,
         Dictionary<string, WindowsSelectorPart> parts, WindowsWindowTarget target, IntPtr scope, Context context, CancellationToken token, bool strict = false, WebCaptureCache? webCache = null, bool evidence = true)
     {
@@ -641,7 +649,11 @@ public sealed partial class WindowsUiaDriver
         }
         if (ancestors.Count > 16) throw MacroTrace.Failure(new WindowsOperationException("Selector exceeds ancestor limit."), "driver", "CaptureSelectorFromScan");
         ancestors.Reverse();
-        var selector = new WindowsElementSelector(node.RuntimeId, part.AutomationId, part.ControlType, part.ClassName, part.Name) {
+        string elemId = FallbackIdentity(
+            node.RuntimeId,
+            node.RuntimeId.Length > 0 ? IntPtr.Zero : Read(() => node.Element.Properties.NativeWindowHandle.ValueOrDefault, IntPtr.Zero),
+            node.Key);
+        var selector = new WindowsElementSelector(elemId, part.AutomationId, part.ControlType, part.ClassName, part.Name) {
             FrameworkId = framework,
             ScopeIsMain = IsMainScope(target, scope), ContentScope = ScopeOf(target, scope).Content, ScopeClassName = Native.ClassName(scope),
             ScopeName = IsMainScope(target, scope) ? "" : Native.WindowText(scope), Ancestors = ancestors,
@@ -674,15 +686,30 @@ public sealed partial class WindowsUiaDriver
         var walker = _automation.TreeWalkerFactory.GetRawViewWalker();
         var parent = walker.GetParent(element);
         if (parent == null) return selector;
-        var siblings = new List<(string Id, string Type, string Name)>();
+        bool isSyntheticPath = selector.RuntimeId.StartsWith("path:", StringComparison.Ordinal);
+        bool isSyntheticHwnd = selector.RuntimeId.StartsWith("hwnd:", StringComparison.Ordinal);
+        var targetBounds = isSyntheticPath ? Read(() => element.BoundingRectangle, Rectangle.Empty) : Rectangle.Empty;
+        var targetPart = isSyntheticPath ? Part(element) : default;
+        var siblings = new List<(string RawId, string EffectiveId, string Type, string Name, bool IsTarget)>();
         for (var child = walker.GetFirstChild(parent); child != null; child = walker.GetNextSibling(child)) {
             token.ThrowIfCancellationRequested();
             if (siblings.Count >= 512) throw new WindowsObservationUnknownException("Sibling limit exceeded; order could not be verified.");
-            siblings.Add((RuntimeIdentity(child), SelectorType(child), WindowsUiaProperties.Optional("Name", () => child.Properties.Name.ValueOrDefault ?? "", "")));
+            string rawId = Read(() => RuntimeIdentity(child), "");
+            string effId = rawId.Length > 0 ? rawId : EffectiveIdentity(child);
+            bool isTarget;
+            if (!isSyntheticPath && !isSyntheticHwnd)
+                isTarget = rawId.Length > 0 && rawId == selector.RuntimeId;
+            else if (isSyntheticHwnd)
+                isTarget = effId == selector.RuntimeId;
+            else
+                isTarget = Read(() => child.Equals(element), false)
+                    || (!targetBounds.IsEmpty && Read(() => child.BoundingRectangle, Rectangle.Empty) == targetBounds && Part(child) == targetPart);
+            siblings.Add((rawId, effId, SelectorType(child), WindowsUiaProperties.Optional("Name", () => child.Properties.Name.ValueOrDefault ?? "", ""), isTarget));
         }
-        int index = siblings.FindIndex(s => s.Id == selector.RuntimeId);
-        if (selector.RuntimeId.Length == 0 || index < 0 || siblings.Count(s => s.Id == selector.RuntimeId) != 1
-            || siblings.Any(s => s.Id.Length == 0) || siblings.Select(s => s.Id).Distinct().Count() != siblings.Count)
+        int index = siblings.FindIndex(s => s.IsTarget);
+        var nonEmptyRawIds = siblings.Where(s => s.RawId.Length > 0).Select(s => s.RawId).ToList();
+        if (selector.RuntimeId.Length == 0 || index < 0 || siblings.Count(s => s.IsTarget) != 1
+            || nonEmptyRawIds.Distinct(StringComparer.Ordinal).Count() != nonEmptyRawIds.Count)
             throw new WindowsObservationUnknownException("Sibling element identities could not be verified.");
         var handle = element.Properties.NativeWindowHandle.ValueOrDefault;
         int id = handle == IntPtr.Zero ? 0 : GetDlgCtrlID(handle);
@@ -810,7 +837,7 @@ public sealed partial class WindowsUiaDriver
             if (id.Length > 0)
             {
                 if (activePath.Contains(id)) { complete = false; return; }
-                if (!seen.Add(id)) return; // Farklı daldan gelen çift RuntimeId: ağacı eksik işaretlemeden atla.
+                if (!seen.Add(id)) return; // Duplicate RuntimeId from another branch: skip without marking the tree incomplete.
             }
             visited.Add(id);
             bool addedToPath = id.Length > 0 && activePath.Add(id);
@@ -844,7 +871,7 @@ public sealed partial class WindowsUiaDriver
             if (id.Length > 0)
             {
                 if (activePath.Contains(id)) { complete = false; return; }
-                if (!seen.Add(id)) return; // Farklı daldan gelen çift RuntimeId (örn. WinUI3 Paint): ağacı eksik işaretlemeden atla.
+                if (!seen.Add(id)) return; // Duplicate RuntimeId from another branch (e.g. WinUI3 Paint): skip without marking the tree incomplete.
             }
             nodes.Add(new(element, key, parent, depth, id));
             bool addedToPath = id.Length > 0 && activePath.Add(id);

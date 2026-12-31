@@ -95,13 +95,13 @@ public sealed partial class WindowsUiaDriver
         catch { return false; }
     }
 
-    private const int XRayMaxLayers = 14;
+    private const int RontgenMaxLayers = 14;
 
-    private static List<(HitTestRetargetResult Layer, XRayLayerScoreResult Score)> ScoreAndSortLayers(
+    private static List<(HitTestRetargetResult Layer, RontgenLayerScoreResult Score)> ScoreAndSortLayers(
         IReadOnlyList<HitTestRetargetResult> layers,
         Rectangle windowBounds)
     {
-        var scored = new List<(HitTestRetargetResult Layer, XRayLayerScoreResult Score, long Area, int OrigIdx)>(layers.Count);
+        var scored = new List<(HitTestRetargetResult Layer, RontgenLayerScoreResult Score, long Area, int OrigIdx)>(layers.Count);
         for (int i = 0; i < layers.Count; i++)
         {
             var snap = layers[i].Snapshot;
@@ -116,7 +116,7 @@ public sealed partial class WindowsUiaDriver
             bool isOpaque = HitTestIouRetargeter.IsOpaqueOverlayCandidate(snap, childCount: 0)
                 && !isInteractive && string.IsNullOrWhiteSpace(snap.Name);
 
-            var res = XRayLayerScorer.Score(new XRayLayerScoreInput(
+            var res = RontgenLayerScorer.Score(new RontgenLayerScoreInput(
                 Snapshot: snap,
                 WindowBounds: windowBounds,
                 HasInvoke: isButton || string.Equals(snap.ClassName, "AppBarButton", StringComparison.OrdinalIgnoreCase),
@@ -143,7 +143,7 @@ public sealed partial class WindowsUiaDriver
             return a.OrigIdx.CompareTo(b.OrigIdx);
         });
 
-        var result = new List<(HitTestRetargetResult, XRayLayerScoreResult)>(scored.Count);
+        var result = new List<(HitTestRetargetResult, RontgenLayerScoreResult)>(scored.Count);
         foreach (var item in scored)
             result.Add((item.Layer, item.Score));
         return result;
@@ -156,10 +156,14 @@ public sealed partial class WindowsUiaDriver
         if (main == IntPtr.Zero)
             throw new WindowsOperationException("No application window found to preview.");
         var target = CaptureTarget(main);
-        Rectangle winBounds = Win32SharedNative.GetWindowRect(main, out var wr)
+        IntPtr hitHwnd = Native.WindowFromPoint(new Native.NativePoint { X = point.X, Y = point.Y });
+        IntPtr scopeHandle = hitHwnd != IntPtr.Zero ? Win32SharedNative.GetAncestor(hitHwnd, 2) : IntPtr.Zero;
+        if (scopeHandle == IntPtr.Zero || WindowsWindowResolver.Resolve(scopeHandle) != main)
+            scopeHandle = main;
+        Rectangle winBounds = Win32SharedNative.GetWindowRect(scopeHandle, out var wr)
             ? Rectangle.FromLTRB(wr.Left, wr.Top, wr.Right, wr.Bottom)
             : Rectangle.Empty;
-        var rawLayers = HitTestIouRetargeter.ResolveLayersAtPoint(_automation, point, target.ProcessId, token, main, maxLayers: XRayMaxLayers);
+        var rawLayers = HitTestIouRetargeter.ResolveLayersAtPoint(_automation, point, target.ProcessId, token, scopeHandle, maxLayers: RontgenMaxLayers);
         if (rawLayers.Count > 0)
         {
             var sorted = ScoreAndSortLayers(rawLayers, winBounds);
@@ -175,7 +179,7 @@ public sealed partial class WindowsUiaDriver
                 string name = !string.IsNullOrEmpty(snap.Name) ? snap.Name : Read(() => el.Properties.Name.ValueOrDefault ?? "", "");
                 var bounds = !snap.Bounds.IsEmpty ? snap.Bounds : Read(() => el.BoundingRectangle, Rectangle.Empty);
                 var sel = new WindowsElementSelector(runtimeId, autoId, ctrlType, className, name);
-                string hint = XRayLayerScorer.FormatPreviewHint(sorted[i].Score, snap);
+                string hint = RontgenLayerScorer.FormatPreviewHint(sorted[i].Score, snap);
                 infos.Add(new WindowsElementInfo($"preview:{i}:{runtimeId}", null, i, name, ctrlType, sel, bounds, false, false, hint));
             }
             return new WindowsInspection(target, infos, "") { PointElement = infos[0] };
@@ -214,7 +218,7 @@ public sealed partial class WindowsUiaDriver
             Rectangle winBounds = Win32SharedNative.GetWindowRect(main, out var wr)
                 ? Rectangle.FromLTRB(wr.Left, wr.Top, wr.Right, wr.Bottom)
                 : Rectangle.Empty;
-            var rawLayers = HitTestIouRetargeter.ResolveLayersAtPoint(_automation, point, expectedPid, token, scopeHandle, maxLayers: XRayMaxLayers);
+            var rawLayers = HitTestIouRetargeter.ResolveLayersAtPoint(_automation, point, expectedPid, token, scopeHandle, maxLayers: RontgenMaxLayers);
             if (rawLayers.Count > 0)
             {
                 var sorted = ScoreAndSortLayers(rawLayers, winBounds);

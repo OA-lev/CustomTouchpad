@@ -46,7 +46,7 @@ public sealed class WindowsMacroService : IWindowsMacroService, IAsyncDisposable
     public string ElectronStorePath => _electronStore.Path;
     public IReadOnlyList<AutomationMacroDefinition> AutomationDefinitions => _store.Definitions.Select(AutomationMapping.FromWindows).Concat(_electronStore.Definitions).Concat(_systemStore.Definitions).ToArray();
     public IAutomationDriver WindowsDriver => _windowsDriver;
-    // blok-5: "makroyu çalıştır" adımı çağrılacak makroyu kütüphaneden (üç depo) kimliğiyle bulur.
+    // "Run macro" step resolves the callee by id from the library (three stores).
     private IMacroLibrary Library => new DelegateMacroLibrary(id => AutomationDefinitions.FirstOrDefault(d => d.Id == id));
 
     public WindowsMacroService(string path, Func<IWindowsDriver> factory, Func<bool> canRun)
@@ -459,7 +459,7 @@ public sealed class WindowsMacroService : IWindowsMacroService, IAsyncDisposable
                     lock (_sync) { _runActive = false; Monitor.PulseAll(_sync); }
                 }
             }
-            return Complete(await AutomationMacroRunner.ExecuteAsync(driver, copy, bypassAdmissionGate ? () => !Program.Exiting : _canRun, Emit, linked.Token, library: Library).ConfigureAwait(false));
+            return Complete(await AutomationMacroRunner.ExecuteAsync(driver, copy, bypassAdmissionGate ? () => !Program.Exiting : _canRun, Emit, linked.Token, library: Library, interactiveTest: bypassAdmissionGate).ConfigureAwait(false));
         }
         catch (OperationCanceledException) { return Result(AutomationStatus.Cancelled, "Macro cancelled before starting."); }
         catch (Exception ex) { MacroTrace.Error("run", "admission.fail", "Macro failed to start.", error: ex); return Result(AutomationStatus.Failed, "Macro failed to start: " + ex.Message); }

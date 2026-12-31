@@ -105,7 +105,7 @@ internal static class MacroBlockCatalog
         : step.Kind == WindowsStepKind.SystemCommand && SystemCommandCall.TryParse(step.Text, out var call, out _)
             ? ColorTranslator.FromHtml(call.Id.StartsWith("clipboard.", StringComparison.Ordinal) ? "#1F7F78" : call.Id.StartsWith("sound.", StringComparison.Ordinal) ? "#8C4FA0" : call.Id.StartsWith("wait.", StringComparison.Ordinal) ? "#8A6A1F" : "#2F6FB0")
             : ColorTranslator.FromHtml("#3F7F3F");
-    // Döngü ve süre grubu çerçevesi: Akış renginin açık tonu.
+    // Lighter tint of the Flow accent for loop/time group frames.
     internal static readonly Color GroupLight = ColorTranslator.FromHtml("#D3B1EC");
     internal static bool LoopGroup(WindowsStepKind kind) => kind is WindowsStepKind.LoopBegin or WindowsStepKind.LoopEnd or WindowsStepKind.TimeLimitBegin or WindowsStepKind.TimeLimitEnd;
     internal static string Icon(WindowsMacroStep step) => !step.Palette ? "▣" : step.Kind == WindowsStepKind.Delay ? "◷" : step.Kind == WindowsStepKind.SystemCommand ? "◉" : "↗";
@@ -162,7 +162,7 @@ internal static class MacroBlockCatalog
         or WindowsStepKind.SetText or WindowsStepKind.WaitForText or WindowsStepKind.SetRangeValue or WindowsStepKind.WaitForNewWindow
         || step.Kind == WindowsStepKind.SystemCommand && SystemCommandCall.TryParse(step.Text, out var call, out _) && SystemCommandRegistry.Find(call.Id)?.Params.Count > 0;
     private static bool TryTime(string text, out int seconds) { try { seconds = MacroTimeLimitSpec.Parse(text).seconds; return true; } catch (InvalidDataException) { seconds = 0; return false; } }
-    // "20'den", "5'ten", "100'den"; sayı değilse "değerinden". Türkçe okunuşa göre -den/-dan/-ten/-tan.
+    // Turkish ablative suffix matching numeric pronunciation (-den/-dan/-ten/-tan).
     internal static string Ablative(string arg) {
         string s = arg.Trim();
         if (s.Length == 0) return "değerinden";
@@ -173,7 +173,7 @@ internal static class MacroBlockCatalog
         else suffix = n == 0 ? "dan" : (n / 10 % 10) switch { 1 or 3 or 9 => "dan", 4 or 6 => "tan", 7 => "ten", _ => "den" };
         return s + "'" + suffix;
     }
-    // Yeni (blok-5) komutların kart parametresi; null = genel biçim.
+    // Card parameter summary override; null uses default formatting.
     internal static Func<string, string?> MacroNameLookup { get; set; } = _ => null;
     internal static string WindowLabel(SystemCommandCall call, string key) => call.Args.GetValueOrDefault(key + "Name", "") is { Length: > 0 } label ? label : call.Args.GetValueOrDefault(key, "ana") is "" or "ana" ? "main window" : "section window";
     internal static string? NewCommandParameter(SystemCommandCall call) {
@@ -233,7 +233,7 @@ internal static class MacroBlockCatalog
         var element = selected?.Element ?? new WindowsElementSelector("", "", "Window", draft.Target?.ClassName ?? "", draft.Target?.Title ?? "");
         if (spec.Kind == WindowsStepKind.FocusWindow) {
             var target = draft.Steps.Take(draft.SelectedIndex + 1).LastOrDefault(s => s.Kind == WindowsStepKind.WaitForNewWindow)?.NewWindow ?? draft.Target;
-            if (target == null) throw new InvalidOperationException("This step requires a target app; pick an element with AltGr first.");
+            if (target == null) throw new InvalidOperationException("A target app must be set before running this action. Ctrl + Click the app's title bar or any element inside it to bind the target app.");
             element = new WindowsElementSelector("", "", "Window", target.ClassName, target.Title) { ScopeClassName = target.ClassName };
         }
         string text = spec.Kind == WindowsStepKind.Delay ? "4000" : spec.Kind == WindowsStepKind.IfBegin ? System.Text.Json.JsonSerializer.Serialize(new MacroCondition("empty", MacroFlow.AvailableAt(draft.Steps, Math.Max(0, draft.SelectedIndex + 1)).FirstOrDefault(s => !MacroValues.Builtins.Contains(s)) ?? "pano")) : "";
@@ -301,7 +301,7 @@ internal static class MacroBlockCatalog
     }
 }
 
-// Parametre penceresinin dış bağımlılıkları: kütüphane makroları (kendisi hariç), pencere/ses ortamı. Testler sahte verir.
+// External dependencies for the parameter dialog (library macros excluding self, workspace/audio adapters).
 internal sealed record BlockFormEnvironment(IReadOnlyList<(string Value, string Label)> Macros, IWorkspace? Workspace = null, IWindowPlacement? Placement = null, Func<IReadOnlyList<string>>? Devices = null);
 internal sealed class BlockParameterForm : Form
 {
@@ -311,13 +311,13 @@ internal sealed class BlockParameterForm : Form
     private readonly Dictionary<string, Control> _inputs = new();
     private readonly WindowsMacroStep _step;
     private readonly SystemCommandInfo? _command;
-    // "ana" (ana pencere) + makronun pencere bölümleri; değer: "ana" ya da bölümün WindowBinding kimliği.
+    // "ana" (main window) plus section WindowBinding IDs.
     internal static List<(string Value, string Label)> SectionOptions(WindowsDraft? draft) {
         var list = new List<(string, string)> { ("ana", "Main window" + (draft?.Target is { } main && main.Title.Length > 0 ? " — " + main.Title : "")) };
         if (draft != null) foreach (var s in draft.Steps.Where(s => s.WindowSection && !string.IsNullOrEmpty(s.WindowBinding) && s.NewWindow != null)) list.Add((s.WindowBinding!, s.NewWindow!.Title));
         return list;
     }
-    // Kayıtlı makro seçilmediyse ana pencerenin ve bölüm pencerelerinin uygulamaları yerleşim listesinde önceden işaretlenir.
+    // Pre-check main and section window executables when no saved layout exists yet.
     internal static List<string> PreselectExes(WindowsDraft? draft) {
         var list = new List<string>(); if (draft == null) return list;
         if (draft.Target is { ExecutablePath.Length: > 0 } main) list.Add(main.ExecutablePath);

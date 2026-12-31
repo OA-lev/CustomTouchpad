@@ -6,14 +6,8 @@ using System.Windows.Forms;
 
 namespace CustomTouchpad;
 
-/// <summary>
-/// Dondurulmuş yakalama penceresi üzerinde kullanıcı seçim sonucunu taşır.
-/// </summary>
 public sealed record FreezeCaptureResult(CapturedFrame Frame, Rectangle LocalButtonRect, string Name, bool Censored, string? AppHint = null, AppWindowState? WindowState = null);
 
-/// <summary>
-/// Dondurulmuş yakalama penceresi üzerinde tek çizgiyle seçilen çubuk (slider) sonucunu taşır.
-/// </summary>
 public sealed record SliderTrackCaptureResult(
     CapturedFrame Frame,
     Point LocalStart,
@@ -24,9 +18,7 @@ public sealed record SliderTrackCaptureResult(
     double DpiScale,
     Point? LocalWakePoint);
 
-/// <summary>
-/// Yakalanan pencereyi veya masaüstünü dondurup üzerinde buton kutusu çizdirir; isteğe bağlı dış alan sansürü uygular.
-/// </summary>
+/// <summary>Freezes a captured window or desktop for drawing a button box, with optional outside-area redaction.</summary>
 public sealed class FreezeCaptureOverlayForm : Form
 {
     private readonly CapturedFrame _frame;
@@ -54,6 +46,8 @@ public sealed class FreezeCaptureOverlayForm : Form
     }
 
     private readonly bool _trackMode;
+    private readonly bool _clickPointMode;
+    private readonly Rectangle _anchorRect;
     private Point? _trackStart;
     private Point? _trackEnd;
     private Point? _trackWakePoint;
@@ -63,18 +57,28 @@ public sealed class FreezeCaptureOverlayForm : Form
     public Rectangle SelectedLocalRect => _selectedRect;
     public FreezeCaptureResult? Result { get; private set; }
     public SliderTrackCaptureResult? TrackResult { get; private set; }
+    public PointF? ClickOffsetRatio { get; private set; }
 
     private readonly bool _dark;
     private readonly float _dpiScale;
     private int S(int px) => (int)Math.Round(px * _dpiScale);
 
-    public FreezeCaptureOverlayForm(CapturedFrame frozenFrame, string? defaultName = null, bool trackMode = false)
+    public FreezeCaptureOverlayForm(
+        CapturedFrame frozenFrame,
+        string? defaultName = null,
+        bool trackMode = false,
+        bool clickPointMode = false,
+        Rectangle? anchorLocalRect = null)
     {
         _frame = frozenFrame ?? throw new ArgumentNullException(nameof(frozenFrame));
         _backdrop = frozenFrame.ToBitmap();
+        UiTheme.SetTheme(AyarlarYoneticisi.AktifAyarlar.tema);
         _dark = UiTheme.Dark;
         _dpiScale = Math.Max(1f, DeviceDpi / 96f);
-        _trackMode = trackMode;
+        _trackMode = trackMode && !clickPointMode;
+        _clickPointMode = clickPointMode;
+        var fullFrame = new Rectangle(0, 0, _frame.Width, _frame.Height);
+        _anchorRect = anchorLocalRect.HasValue ? Rectangle.Intersect(anchorLocalRect.Value, fullFrame) : fullFrame;
 
         AutoScaleMode = AutoScaleMode.None;
         FormBorderStyle = FormBorderStyle.None;
@@ -109,9 +113,13 @@ public sealed class FreezeCaptureOverlayForm : Form
 
         _hintLabel = new Label
         {
-            Text = _trackMode
-                ? "Drag along the slider track · Right-click: wake point"
-                : "Drag to select the button box",
+            Text = _clickPointMode
+                ? (string.IsNullOrWhiteSpace(defaultName)
+                    ? "Click the exact point to tap inside the box"
+                    : $"Click the exact point to tap inside \"{defaultName.Trim()}\"")
+                : _trackMode
+                    ? "Drag along the slider track · Right-click: wake point"
+                    : "Drag to select the button box",
             ForeColor = fg,
             AutoSize = true,
             MinimumSize = new Size(S(210), S(28)),
@@ -121,11 +129,12 @@ public sealed class FreezeCaptureOverlayForm : Form
 
         var nameLabel = new Label
         {
-            Text = "Ad:",
+            Text = "Name:",
             ForeColor = muted,
             AutoSize = true,
             MinimumSize = new Size(0, S(28)),
             TextAlign = ContentAlignment.MiddleLeft,
+            Visible = !_clickPointMode,
             Margin = new Padding(0, S(2), S(6), S(2))
         };
 
@@ -136,6 +145,7 @@ public sealed class FreezeCaptureOverlayForm : Form
             BackColor = inputBg,
             ForeColor = fg,
             BorderStyle = BorderStyle.FixedSingle,
+            Visible = !_clickPointMode,
             Margin = new Padding(0, S(3), S(12), S(2))
         };
 
@@ -146,17 +156,17 @@ public sealed class FreezeCaptureOverlayForm : Form
             Text = "Mask outer area",
             ForeColor = fg,
             Checked = false,
-            Visible = !_trackMode,
+            Visible = !_trackMode && !_clickPointMode,
             Margin = new Padding(0, S(2), S(14), S(2))
         };
         _censorCheck.CheckedChanged += (_, _) => InvalidateCanvas();
 
         _saveButton = new Button
         {
-            Width = S(96),
+            Width = _clickPointMode ? S(136) : S(96),
             Height = S(28),
-            Text = "Kaydet",
-            Enabled = false,
+            Text = _clickPointMode ? "Use center (Enter)" : "Save",
+            Enabled = _clickPointMode,
             FlatStyle = FlatStyle.Flat,
             BackColor = saveBg,
             ForeColor = saveFg,
@@ -342,6 +352,36 @@ public sealed class FreezeCaptureOverlayForm : Form
         };
     }
 
+    public static PointF? PickClickPoint(
+        CapturedFrame frozenFrame,
+        Rectangle anchorLocalRect,
+        string? templateName = null,
+        IWin32Window? owner = null)
+    {
+        ArgumentNullException.ThrowIfNull(frozenFrame);
+        using var overlay = new FreezeCaptureOverlayForm(
+            frozenFrame,
+            templateName,
+            trackMode: false,
+            clickPointMode: true,
+            anchorLocalRect: anchorLocalRect);
+        var dr = owner != null ? overlay.ShowDialog(owner) : overlay.ShowDialog();
+        if (dr != DialogResult.OK || !overlay.ClickOffsetRatio.HasValue)
+            return null;
+        return overlay.ClickOffsetRatio.Value;
+    }
+
+    internal static PointF ComputeClickOffsetRatio(Rectangle anchorRect, Point localClickPoint)
+    {
+        float rx = anchorRect.Width <= 1
+            ? 0.5f
+            : Math.Clamp((localClickPoint.X - anchorRect.X) / (float)(anchorRect.Width - 1), 0f, 1f);
+        float ry = anchorRect.Height <= 1
+            ? 0.5f
+            : Math.Clamp((localClickPoint.Y - anchorRect.Y) / (float)(anchorRect.Height - 1), 0f, 1f);
+        return new PointF(rx, ry);
+    }
+
     internal bool TryConfirmTrackSelection(Point start, Point end, string name, Point? wakePoint, out string error)
     {
         var p0 = ClampToFrame(start);
@@ -404,6 +444,13 @@ public sealed class FreezeCaptureOverlayForm : Form
 
     private void ConfirmFromUi()
     {
+        if (_clickPointMode)
+        {
+            ClickOffsetRatio = new PointF(0.5f, 0.5f);
+            DialogResult = DialogResult.OK;
+            Close();
+            return;
+        }
         if (_trackMode)
         {
             if (_trackStart.HasValue && _trackEnd.HasValue
@@ -428,6 +475,18 @@ public sealed class FreezeCaptureOverlayForm : Form
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
+        if (_clickPointMode)
+        {
+            if (e.Button != MouseButtons.Left || e.Y <= _toolbar.Bottom)
+                return;
+            var pt = ClampToFrame(e.Location);
+            if (!_anchorRect.Contains(pt))
+                return;
+            ClickOffsetRatio = ComputeClickOffsetRatio(_anchorRect, pt);
+            DialogResult = DialogResult.OK;
+            Close();
+            return;
+        }
         if (_trackMode)
         {
             if (e.Button == MouseButtons.Right)
@@ -461,6 +520,14 @@ public sealed class FreezeCaptureOverlayForm : Form
         base.OnMouseMove(e);
         _hoverPos = ClampToFrame(e.Location);
         _hasHover = e.Y > _toolbar.Bottom;
+        if (_clickPointMode)
+        {
+            Cursor = !_hasHover
+                ? Cursors.Default
+                : (_anchorRect.Contains(_hoverPos) ? Cursors.Cross : Cursors.No);
+            InvalidateCanvas();
+            return;
+        }
         if (_dragging)
         {
             if (_trackMode)
@@ -490,6 +557,8 @@ public sealed class FreezeCaptureOverlayForm : Form
     protected override void OnMouseUp(MouseEventArgs e)
     {
         base.OnMouseUp(e);
+        if (_clickPointMode)
+            return;
         if (!_dragging || e.Button != MouseButtons.Left)
             return;
         _dragging = false;
@@ -506,6 +575,28 @@ public sealed class FreezeCaptureOverlayForm : Form
     {
         var g = e.Graphics;
         g.DrawImageUnscaled(_backdrop, 0, 0);
+
+        if (_clickPointMode)
+        {
+            using var outerRegion = new Region(new Rectangle(0, 0, ClientSize.Width, ClientSize.Height));
+            if (_anchorRect.Width >= 1 && _anchorRect.Height >= 1)
+                outerRegion.Exclude(_anchorRect);
+            using (var dimBrush = new SolidBrush(Color.FromArgb(165, 0x0A, 0x0E, 0x16)))
+                g.FillRegion(dimBrush, outerRegion);
+
+            Color borderColor = _dark ? Color.FromArgb(255, 0x5B, 0xC0, 0xCC) : Color.FromArgb(255, 0x1B, 0x5A, 0x6E);
+            using (var borderPen = new Pen(borderColor, 2f))
+                g.DrawRectangle(borderPen, _anchorRect);
+
+            DrawAnchorCenterReference(g);
+            if (_hasHover && _anchorRect.Contains(_hoverPos))
+            {
+                DrawTargetReticle(g, _hoverPos);
+                DrawMagnifier(g);
+            }
+            base.OnPaint(e);
+            return;
+        }
 
         if (_trackMode)
         {
@@ -569,8 +660,7 @@ public sealed class FreezeCaptureOverlayForm : Form
             g.DrawLine(haloPen, p0, p1);
             g.DrawLine(linePen, p0, p1);
 
-            // Ara yüzde çentikleri (%25, %50, %75)
-            float dx = p1.X - p0.X;
+                float dx = p1.X - p0.X;
             float dy = p1.Y - p0.Y;
             float len = MathF.Sqrt(dx * dx + dy * dy);
             if (len >= 40f)
@@ -586,8 +676,7 @@ public sealed class FreezeCaptureOverlayForm : Form
                 }
             }
 
-            // Baş ve son uç işaretleri
-            int r = S(6);
+                int r = S(6);
             using var fillStart = new SolidBrush(Color.FromArgb(240, 0xF5, 0xF1, 0xE8));
             using var fillEnd = new SolidBrush(trackColor);
             using var ringPen = new Pen(Color.FromArgb(230, 18, 22, 28), 2f);
@@ -633,9 +722,9 @@ public sealed class FreezeCaptureOverlayForm : Form
 
     private void DrawMagnifier(Graphics g)
     {
-        const int sampleSize = 33; // 33x33 px kaynak alan -> merkez piksel tam ortada
+        const int sampleSize = 33; // 33x33 keeps the center pixel exact.
         const int halfSample = sampleSize / 2;
-        int zoomSize = S(sampleSize * 4); // 4x büyütme
+        int zoomSize = S(sampleSize * 4);
         int footerH = S(22);
         int totalH = zoomSize + footerH;
         int gap = S(22);
@@ -655,11 +744,10 @@ public sealed class FreezeCaptureOverlayForm : Form
         var lensRect = new Rectangle(lx, ly, zoomSize, zoomSize);
         var footerRect = new Rectangle(lx, ly + zoomSize, zoomSize, footerH);
 
-        // Gövde zemini (ekran dışı pikseller için nötr koyu mürekkep)
+        // Neutral fill for out-of-bounds pixels.
         using (var bg = new SolidBrush(Color.FromArgb(242, 18, 17, 16)))
             g.FillRectangle(bg, lx, ly, zoomSize, totalH);
 
-        // 4x keskin piksel görüntüsü
         var srcDesired = new Rectangle(_hoverPos.X - halfSample, _hoverPos.Y - halfSample, sampleSize, sampleSize);
         var frameBounds = new Rectangle(0, 0, _backdrop.Width, _backdrop.Height);
         var srcClipped = Rectangle.Intersect(srcDesired, frameBounds);
@@ -681,7 +769,6 @@ public sealed class FreezeCaptureOverlayForm : Form
             g.PixelOffsetMode = prevOffset;
         }
 
-        // Merkez artı ve 4x4 px safran piksel kutusu
         float cell = zoomSize / (float)sampleSize;
         float centerX = lx + halfSample * cell;
         float centerY = ly + halfSample * cell;
@@ -698,9 +785,13 @@ public sealed class FreezeCaptureOverlayForm : Form
         using (var pxPen = new Pen(Color.FromArgb(245, 242, 192, 87), 1.4f))
             g.DrawRectangle(pxPen, centerX, centerY, cell, cell);
 
-        // Alt bilgi şeridi (sürüklerken boyut, beklerken koordinat)
         string label;
-        if (_trackMode && _dragging && _trackStart.HasValue && _trackEnd.HasValue)
+        if (_clickPointMode && _anchorRect.Contains(_hoverPos))
+        {
+            var ratio = ComputeClickOffsetRatio(_anchorRect, _hoverPos);
+            label = $"{(int)Math.Round(ratio.X * 100)}%, {(int)Math.Round(ratio.Y * 100)}% · 4×";
+        }
+        else if (_trackMode && _dragging && _trackStart.HasValue && _trackEnd.HasValue)
         {
             int lenPx = (int)Math.Round(Math.Sqrt(Math.Pow(_trackEnd.Value.X - _trackStart.Value.X, 2) + Math.Pow(_trackEnd.Value.Y - _trackStart.Value.Y, 2)));
             string orient = Math.Abs(_trackEnd.Value.X - _trackStart.Value.X) >= Math.Abs(_trackEnd.Value.Y - _trackStart.Value.Y) ? "Horizontal" : "Vertical";
@@ -719,13 +810,57 @@ public sealed class FreezeCaptureOverlayForm : Form
         using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
             g.DrawString(label, fFont, fBrush, footerRect, sf);
 
-        // Çift-kontrast çerçeve
         using (var sepPen = new Pen(Color.FromArgb(75, 212, 163, 94), 1f))
             g.DrawLine(sepPen, lx, ly + zoomSize, lx + zoomSize, ly + zoomSize);
         using (var outerPen = new Pen(Color.FromArgb(235, 18, 17, 16), 2f))
             g.DrawRectangle(outerPen, lx - 1, ly - 1, zoomSize + 2, totalH + 2);
         using (var rimPen = new Pen(Color.FromArgb(225, 212, 163, 94), 1.4f))
             g.DrawRectangle(rimPen, lx, ly, zoomSize, totalH);
+    }
+
+    private void DrawAnchorCenterReference(Graphics g)
+    {
+        if (_anchorRect.Width < 12 || _anchorRect.Height < 12) return;
+        float cx = _anchorRect.X + (_anchorRect.Width - 1) * 0.5f;
+        float cy = _anchorRect.Y + (_anchorRect.Height - 1) * 0.5f;
+        int arm = S(5);
+        using var shadow = new Pen(Color.FromArgb(140, 14, 18, 24), 2f);
+        using var pen = new Pen(Color.FromArgb(150, 245, 242, 234), 1f);
+        g.DrawLine(shadow, cx - arm, cy, cx + arm, cy);
+        g.DrawLine(shadow, cx, cy - arm, cx, cy + arm);
+        g.DrawLine(pen, cx - arm, cy, cx + arm, cy);
+        g.DrawLine(pen, cx, cy - arm, cx, cy + arm);
+    }
+
+    private void DrawTargetReticle(Graphics g, Point center)
+    {
+        var prevSmooth = g.SmoothingMode;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        int r = S(10);
+        int tick = S(5);
+        int gap = S(3);
+        Color targetGold = Color.FromArgb(245, 0xF2, 0xC0, 0x57);
+
+        using (var halo = new Pen(Color.FromArgb(220, 12, 16, 22), 3.2f))
+        {
+            g.DrawEllipse(halo, center.X - r, center.Y - r, r * 2, r * 2);
+            g.DrawLine(halo, center.X - r - tick, center.Y, center.X - gap, center.Y);
+            g.DrawLine(halo, center.X + gap, center.Y, center.X + r + tick, center.Y);
+            g.DrawLine(halo, center.X, center.Y - r - tick, center.X, center.Y - gap);
+            g.DrawLine(halo, center.X, center.Y + gap, center.X, center.Y + r + tick);
+        }
+        using (var ring = new Pen(targetGold, 1.6f))
+        {
+            g.DrawEllipse(ring, center.X - r, center.Y - r, r * 2, r * 2);
+            g.DrawLine(ring, center.X - r - tick, center.Y, center.X - gap, center.Y);
+            g.DrawLine(ring, center.X + gap, center.Y, center.X + r + tick, center.Y);
+            g.DrawLine(ring, center.X, center.Y - r - tick, center.X, center.Y - gap);
+            g.DrawLine(ring, center.X, center.Y + gap, center.X, center.Y + r + tick);
+        }
+        using (var dot = new SolidBrush(targetGold))
+            g.FillEllipse(dot, center.X - 2, center.Y - 2, 4, 4);
+
+        g.SmoothingMode = prevSmooth;
     }
 
     protected override void Dispose(bool disposing)

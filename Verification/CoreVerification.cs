@@ -202,7 +202,7 @@ internal static partial class CoreVerification
             engine.Process(new PointF2D(100, 100), false, 750);
             Check(!events.Any(e => e.Phase == TouchContactPhase.Completed && e.Kind == TouchContactKind.Hold), "Hold not expected when TrainingMode=true");
 
-            // Bas-konuş uzun tutma: Bölge 6'da HoldArmed sonrası hem InactivityTimeoutMs (750) hem HoldMaxMs (2500) aşılınca iptal olmamalı
+            // Push-to-talk long hold in Zone 6 must not cancel after exceeding InactivityTimeoutMs (750) or HoldMaxMs (2500) once HoldArmed
             engine = new TouchContactEngine { IsLongHoldAllowed = r => r == 6 };
             events.Clear();
             armedCount = 0;
@@ -218,7 +218,7 @@ internal static partial class CoreVerification
             engine.Process(reg6Pt, false, 4100);
             Check(events.Any(e => e.Phase == TouchContactPhase.Completed && e.Kind == TouchContactKind.Hold), "Uzun bas-konuş kalkışta Completed/Hold vermeli");
 
-            // İzin verilmeyen bölgede (Bölge 1) uzun tutma hâlâ hold-too-long ile iptal olmalı
+            // Long hold in a disallowed zone (Zone 1) must still cancel as hold-too-long
             events.Clear();
             engine.Process(new PointF2D(100, 100), true, 5000);
             for (long t = 5100; t <= 8000; t += 100)
@@ -653,13 +653,13 @@ internal static partial class CoreVerification
             }
         });
         Case("multi_tap_three_and_four", () => {
-            var classifier = new MultiContactClassifier(); long b = 0; // monotonic clock across scenarios
+            var classifier = new MultiContactClassifier(); long b = 0;
             var recognized = new List<MultiFingerGesture>();
             var rejected = new List<string>();
             classifier.Recognized += g => recognized.Add(g);
             classifier.Rejected += r => rejected.Add(r);
 
-            // 3 parmak: t=0, 10, 20 iner, 150'de hepsi kalkar
+            // 3 fingers: down at t=0, 10, 20; all lift at 150
             classifier.Process(F((1, 500, 400, true, true)), b + 0);
             classifier.Process(F((1, 500, 400, true, true), (2, 600, 400, true, true)), b + 10);
             classifier.Process(F((1, 500, 400, true, true), (2, 600, 400, true, true), (3, 700, 400, true, true)), b + 20);
@@ -674,7 +674,7 @@ internal static partial class CoreVerification
             recognized.Clear(); b += 10000;
             rejected.Clear();
 
-            // 4 parmak: t=0, 10, 20, 30 iner, 150'de hepsi kalkar
+            // 4 fingers: down at t=0, 10, 20, 30; all lift at 150
             classifier.Process(F((1, 400, 400, true, true)), b + 0);
             classifier.Process(F((1, 400, 400, true, true), (2, 500, 400, true, true)), b + 10);
             classifier.Process(F((1, 400, 400, true, true), (2, 500, 400, true, true), (3, 600, 400, true, true)), b + 20);
@@ -688,14 +688,14 @@ internal static partial class CoreVerification
             Check(rejected.Count == 0, "Rejected çağrılmamalı (4 parmak)");
         });
         Case("multi_two_finger_silent", () => {
-            var classifier = new MultiContactClassifier(); long b = 0; // monotonic clock across scenarios
+            var classifier = new MultiContactClassifier(); long b = 0;
             int rec = 0, rej = 0;
             classifier.Recognized += _ => rec++;
             classifier.Rejected += _ => rej++;
 
             Check(classifier.LastMultiContactAt == long.MinValue, "başlangıç LastMultiContactAt MinValue olmalı");
 
-            // 2 parmak dokunuş
+            // 2-finger tap
             classifier.Process(F((1, 500, 400, true, true), (2, 600, 400, true, true)), b + 100);
             Check(classifier.IsTracking, "2 parmak inerken IsTracking true olmalı");
             Check(classifier.LastMultiContactAt == 100, "LastMultiContactAt 100 olmalı");
@@ -704,7 +704,7 @@ internal static partial class CoreVerification
             Check(rec == 0 && rej == 0, "2 parmak dokunuşta olay çağrılmamalı");
             Check(classifier.LastMultiContactAt == 100, "LastMultiContactAt kalkıştan sonra korunmalı");
 
-            // 2 parmak dikey kaydırma
+            // 2-finger vertical scroll
             classifier.Process(F((1, 500, 200, true, true), (2, 600, 200, true, true)), b + 300);
             Check(classifier.LastMultiContactAt == 300, "LastMultiContactAt 300 olmalı");
             classifier.Process(F((1, 500, 400, true, true), (2, 600, 400, true, true)), b + 350);
@@ -715,31 +715,31 @@ internal static partial class CoreVerification
         });
         Case("multi_swipe_directions", () => {
             MultiFingerGesture? last = null;
-            var classifier = new MultiContactClassifier(); long b = 0; // monotonic clock across scenarios
+            var classifier = new MultiContactClassifier(); long b = 0;
             classifier.Recognized += g => last = g;
 
-            // x +%20 (+300) -> Right
+            // x +20% (+300) -> Right
             last = null; b += 10000;
             classifier.Process(F((1, 400, 400, true, true), (2, 500, 400, true, true), (3, 600, 400, true, true)), b + 0);
             classifier.Process(F((1, 700, 400, true, true), (2, 800, 400, true, true), (3, 900, 400, true, true)), b + 300);
             classifier.Process(F(), b + 300);
             Check(last != null && last.Kind == MultiFingerKind.Swipe && last.Direction == SwipeDirection.Right && last.Fingers == 3, "Right swipe tanınmalı");
 
-            // x -%20 (-300) -> Left
+            // x -20% (-300) -> Left
             last = null; b += 10000;
             classifier.Process(F((1, 700, 400, true, true), (2, 800, 400, true, true), (3, 900, 400, true, true)), b + 0);
             classifier.Process(F((1, 400, 400, true, true), (2, 500, 400, true, true), (3, 600, 400, true, true)), b + 300);
             classifier.Process(F(), b + 300);
             Check(last != null && last.Kind == MultiFingerKind.Swipe && last.Direction == SwipeDirection.Left && last.Fingers == 3, "Left swipe tanınmalı");
 
-            // y -%20 (-180) -> Up
+            // y -20% (-180) -> Up
             last = null; b += 10000;
             classifier.Process(F((1, 500, 500, true, true), (2, 600, 500, true, true), (3, 700, 500, true, true)), b + 0);
             classifier.Process(F((1, 500, 320, true, true), (2, 600, 320, true, true), (3, 700, 320, true, true)), b + 300);
             classifier.Process(F(), b + 300);
             Check(last != null && last.Kind == MultiFingerKind.Swipe && last.Direction == SwipeDirection.Up && last.Fingers == 3, "Up swipe tanınmalı");
 
-            // y +%20 (+180) -> Down
+            // y +20% (+180) -> Down
             last = null; b += 10000;
             classifier.Process(F((1, 500, 320, true, true), (2, 600, 320, true, true), (3, 700, 320, true, true)), b + 0);
             classifier.Process(F((1, 500, 500, true, true), (2, 600, 500, true, true), (3, 700, 500, true, true)), b + 300);
@@ -747,13 +747,13 @@ internal static partial class CoreVerification
             Check(last != null && last.Kind == MultiFingerKind.Swipe && last.Direction == SwipeDirection.Down && last.Fingers == 3, "Down swipe tanınmalı");
         });
         Case("multi_rejections", () => {
-            var classifier = new MultiContactClassifier(); long b = 0; // monotonic clock across scenarios
+            var classifier = new MultiContactClassifier(); long b = 0;
             var recognized = new List<MultiFingerGesture>();
             var rejected = new List<string>();
             classifier.Recognized += g => recognized.Add(g);
             classifier.Rejected += r => rejected.Add(r);
 
-            // 1) palm (bir temas conf=false) -> Recognized yok, Rejected 1 kez
+            // Palm (one contact with conf=false) -> no Recognized, 1 Rejected
             classifier.Process(F((1, 400, 400, true, true), (2, 500, 400, true, true), (3, 600, 400, true, false)), b + 0);
             Check(recognized.Count == 0, "palm recognized olmamalı");
             Check(rejected.Count == 1 && rejected[0] == "Palm detected; multi-finger gesture ignored.", "palm reddi 1 kez çağrılmalı");
@@ -761,7 +761,7 @@ internal static partial class CoreVerification
             classifier.Process(F(), b + 100);
             Check(rejected.Count == 1, "kalkana kadar palm reddi tekrar çağrılmamalı");
 
-            // 2) geç parmak (3. parmak t=150) -> Rejected
+            // Late finger (3rd finger at t=150) -> Rejected
             recognized.Clear(); rejected.Clear(); b += 10000;
             classifier.Process(F((1, 400, 400, true, true), (2, 500, 400, true, true)), b + 0);
             classifier.Process(F((1, 400, 400, true, true), (2, 500, 400, true, true), (3, 600, 400, true, true)), b + 150);
@@ -769,14 +769,14 @@ internal static partial class CoreVerification
             Check(rejected.Count == 1 && rejected[0] == "Fingers did not touch down simultaneously.", "geç parmak reddi çağrılmalı");
             classifier.Process(F(), b + 200);
 
-            // 3) yavaş dokunuş (400 ms hareketsiz) -> Recognized yok
+            // Slow tap (400 ms stationary) -> no Recognized
             recognized.Clear(); rejected.Clear(); b += 10000;
             classifier.Process(F((1, 400, 400, true, true), (2, 500, 400, true, true), (3, 600, 400, true, true)), b + 0);
             classifier.Process(F(), b + 400);
             Check(recognized.Count == 0, "yavaş dokunuş recognized olmamalı");
             Check(rejected.Count == 1, "yavaş dokunuş reddedilmeli");
 
-            // 4) karma kaydırma + sıkıştırma (parmaklar sağa %25+ kayarken merkeze %50 büzülür) -> Recognized yok (ne Swipe ne Pinch)
+            // Mixed swipe + pinch (fingers drift right >25% while shrinking 50%) -> neither Swipe nor Pinch
             recognized.Clear(); rejected.Clear(); b += 10000;
             classifier.Process(F((1, 300, 400, true, true), (2, 500, 400, true, true), (3, 700, 400, true, true)), b + 0);
             classifier.Process(F((1, 750, 400, true, true), (2, 850, 400, true, true), (3, 950, 400, true, true)), b + 200);
@@ -784,7 +784,7 @@ internal static partial class CoreVerification
             Check(recognized.Count == 0, "karma kaydırma+sıkıştırma recognized olmamalı");
             Check(rejected.Count == 1, "karma kaydırma+sıkıştırma reddedilmeli");
 
-            // 5) kalkıştan sonra yeni parmak -> Rejected
+            // New finger after lift -> Rejected
             recognized.Clear(); rejected.Clear(); b += 10000;
             classifier.Process(F((1, 400, 400, true, true), (2, 500, 400, true, true), (3, 600, 400, true, true)), b + 0);
             classifier.Process(F((2, 500, 400, true, true), (3, 600, 400, true, true)), b + 50);
@@ -793,7 +793,7 @@ internal static partial class CoreVerification
             Check(rejected.Count == 1 && rejected[0] == "New finger touched down during gesture.", "kalkış sonrası parmak reddi çağrılmalı");
             classifier.Process(F(), b + 100);
 
-            // 6) 5 parmak -> Rejected
+            // 5 fingers -> Rejected
             recognized.Clear(); rejected.Clear(); b += 10000;
             classifier.Process(F((1, 300, 400, true, true), (2, 400, 400, true, true), (3, 500, 400, true, true), (4, 600, 400, true, true), (5, 700, 400, true, true)), b + 0);
             classifier.Process(F(), b + 100);
@@ -824,7 +824,7 @@ internal static partial class CoreVerification
             classifier.Recognized += _ => rec++;
             classifier.Rejected += _ => rej++;
 
-            // Tek parmak dokunuş
+            // Single-finger tap
             classifier.Process(F((1, 500, 400, true, true)), 0);
             Check(!classifier.IsTracking, "tek parmak IsTracking açmamalı");
             classifier.Process(F(), 100);
@@ -832,7 +832,7 @@ internal static partial class CoreVerification
             Check(!classifier.IsTracking, "kalkıştan sonra IsTracking false kalmalı");
             Check(classifier.LastMultiContactAt == long.MinValue, "tek parmakta LastMultiContactAt değişmemeli");
 
-            // Tek parmak hareket
+            // Single-finger move
             classifier.Process(F((1, 500, 400, true, true)), 200);
             classifier.Process(F((1, 800, 400, true, true)), 300);
             classifier.Process(F(), 350);
@@ -954,7 +954,7 @@ internal static partial class CoreVerification
                 }
                 Check(conflictThrew, "aynı tetik + koşul + öncelikte çakışma reddedilmeli");
 
-                // Yeni eğitilmiş jest Synchronize çağrılmadan adıyla gönderilse bile profil kimliğine (Id) çözümlenip bağlanmalı.
+                // A newly trained gesture passed by name before Synchronize must resolve to its profile Id and bind.
                 Check(SablonUretici.UcCizimiBirlestirVeKaydet("TAZE_JEST", new() { TrainingV(), TrainingV(), TrainingV() }),
                     "test jesti eklenemedi: " + SablonUretici.SonHata);
                 var saveGestureByName = JsonSerializer.Deserialize<JsonElement>($$"""
@@ -1315,7 +1315,7 @@ internal static partial class CoreVerification
             Directory.CreateDirectory(dir);
             try
             {
-                // Sentetik ekran karesi + icinde yuksek kontrastli buton PNG dosyasi hazirla
+                // Synthetic screen frame with a high-contrast button PNG
                 using var sceneBmp = new Bitmap(320, 200, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
                 using (var g = Graphics.FromImage(sceneBmp))
                 {
@@ -1373,7 +1373,7 @@ internal static partial class CoreVerification
                 Check(deleted.GetProperty("deleted").GetBoolean() && deleted.GetProperty("items").GetArrayLength() == 0,
                     "template.delete sablonu silmeli");
 
-                // BridgeRouter template.list yonlendirmesi dogrulamasi
+                // BridgeRouter template.list routing
                 var routed = router.HandleAsync(new BridgeRequest("req", "t1", "template.list", null)).GetAwaiter().GetResult();
                 Check(routed.Ok, "BridgeRouter template.list yonlendirmesini desteklemeli");
             }
@@ -1387,20 +1387,20 @@ internal static partial class CoreVerification
             TouchContactKind? kind = null;
             engine.Changed += c => { if (c.Phase == TouchContactPhase.Moved) kind = c.Kind; };
 
-            // Sag kenar 65f esigiyle yukari/asagi kaydirma algilanmali
+            // Right edge vertical swipe must trigger with 65f threshold
             engine.Process(new PointF2D(1420, 450), true, 0);
             engine.Process(new PointF2D(1420, 380), true, 40);
             Check(kind == TouchContactKind.RightEdge, $"sag kenar kaydirma RightEdge olmali (gelen={kind})");
             engine.Process(new PointF2D(1420, 380), false, 80);
 
-            // Sol kenar 65f esigiyle algilanmali
+            // Left edge swipe must trigger with 65f threshold
             kind = null;
             engine.Process(new PointF2D(60, 450), true, 200);
             engine.Process(new PointF2D(60, 380), true, 240);
             Check(kind == TouchContactKind.LeftEdge, $"sol kenar kaydirma LeftEdge olmali (gelen={kind})");
             engine.Process(new PointF2D(60, 380), false, 280);
 
-            // Alt kenar 65f esigiyle algilanmali
+            // Bottom edge swipe must trigger with 65f threshold
             kind = null;
             engine.Process(new PointF2D(700, 840), true, 400);
             engine.Process(new PointF2D(775, 840), true, 440);
@@ -1438,20 +1438,20 @@ internal static partial class CoreVerification
             TouchContactKind? kind = null;
             engine.Changed += e => { if (e.Phase == TouchContactPhase.Completed) kind = e.Kind; };
 
-            // Orta üst şeritte yatay kaydırma -> TopEdge
+            // Horizontal swipe along top-center strip -> TopEdge
             engine.Process(new PointF2D(750, 40), true, 0);
             engine.Process(new PointF2D(900, 40), true, 40);
             engine.Process(new PointF2D(900, 40), false, 80);
             Check(kind == TouchContactKind.TopEdge, $"üst kenar yatay kaydırma TopEdge olmalı (gelen={kind})");
 
-            // Üst-sol köşeden başlayan yatay hareket TopEdge olmamalı (CornerTap koruması)
+            // Horizontal move starting at top-left corner must not trigger TopEdge (CornerTap guard)
             kind = null;
             engine.Process(new PointF2D(30, 30), true, 200);
             engine.Process(new PointF2D(180, 30), true, 240);
             engine.Process(new PointF2D(180, 30), false, 280);
             Check(kind != TouchContactKind.TopEdge, $"üst köşe TopEdge olmamalı (gelen={kind})");
 
-            // Orta üst kenardan aşağı çekiş dikey çizim olarak kalmalı
+            // Pulling down from top-center edge must remain a vertical drawing stroke
             kind = null;
             engine.Process(new PointF2D(750, 40), true, 400);
             engine.Process(new PointF2D(750, 170), true, 440);
@@ -1510,17 +1510,17 @@ internal static partial class CoreVerification
                 store.Write("ThreeFingerSlideEnabled", 1);
                 store.Write("FourFingerSlideEnabled", 1);
                 store.Write("TwoFingerTapEnabled", 1);
-                // ZoomStatus yok (null), PanEnabled=1 olsun
+                // ZoomStatus absent (null), PanEnabled=1
                 store.Write("PanEnabled", 1);
 
                 var session = new TouchpadPreferenceSession(store, journal);
 
-                // 1) İzinli olmayan anahtar reddedilmeli ve hiç yazma olmamalı
+                // Disallowed key must be rejected with zero writes
                 Check(!session.Apply(new[] { "ZoomStatus", "BadKey" }, out _), "izinli olmayan anahtar reddedilmeli");
                 Check(!File.Exists(journal) && store.Read("PanEnabled") == 1 && store.Read("ZoomStatus") == null,
                     "reddedilen Apply hiçbir şey yazmamalı");
 
-                // 2) Seçili 3 anahtara uygulanmalı, diğerlerine dokunmamalı
+                // Apply only to the 3 selected keys; leave others untouched
                 Check(session.Apply(new[] { "ThreeFingerSlideEnabled", "ZoomStatus", "PanEnabled" }, out string applyErr),
                     "granüler Apply başarılı olmalı: " + applyErr);
                 Check(store.Read("ThreeFingerSlideEnabled") == 0 && store.Read("ZoomStatus") == 0 && store.Read("PanEnabled") == 0,
@@ -1528,7 +1528,7 @@ internal static partial class CoreVerification
                 Check(store.Read("FourFingerSlideEnabled") == 1 && store.Read("TwoFingerTapEnabled") == 1,
                     "seçilmeyen anahtarlara dokunulmamalı");
 
-                // 3) Kullanıcı sonradan PanEnabled=1 değiştirirse Restore ona dokunmamalı, diğer ikisini eski hâline döndürmeli
+                // If the user later changes PanEnabled=1, Restore must skip it and revert the other two
                 store.Write("PanEnabled", 1);
                 Check(session.Restore(out string restErr), "Restore başarılı olmalı: " + restErr);
                 Check(store.Read("ThreeFingerSlideEnabled") == 1, "ThreeFingerSlideEnabled eski değerine (1) dönmeli");
@@ -1536,7 +1536,7 @@ internal static partial class CoreVerification
                 Check(store.Read("PanEnabled") == 1, "kullanıcının değiştirdiği PanEnabled korunmalı");
                 Check(!File.Exists(journal), "günlük dosyası silinmeli");
 
-                // 4) BuildKeysForSettings doğrulaması
+                // BuildKeysForSettings
                 var model = new JsonVeriModeli
                 {
                     bloke_jestleri = false,
@@ -1548,7 +1548,7 @@ internal static partial class CoreVerification
                 Check(keys.Count == 2 && keys.Contains("ZoomStatus") && keys.Contains("TwoFingerTapEnabled"),
                     "BuildKeysForSettings yalnız seçili 2-parmak anahtarlarını döndürmeli");
 
-                // 5) Yalıtılmış ayar kayıt/yükleme (kopru doğrulaması bozulmadan)
+                // Isolated settings save/load without breaking bridge validation
                 string settingsPath = Path.Combine(dir, "ayarlar.json");
                 AyarlarYoneticisi.Yapilandir(settingsPath);
                 AyarlarYoneticisi.Yukle();
@@ -1572,7 +1572,7 @@ internal static partial class CoreVerification
         Case("web_settings_form_suspend_picker_preserves_state", () => {
             using var form = new WebSettingsForm(new BridgeRouter(), () => { });
             form.WindowState = FormWindowState.Maximized;
-            // Secici aktif degilken gereksiz suspend(false) cagrisi Maximized durumu bozmamali
+            // Redundant suspend(false) when picker is inactive must not break Maximized state
             form.SuspendForElementPicker(false);
             Check(form.WindowState == FormWindowState.Maximized, "secici aktif degilken WindowState degismemeli");
             form.SuspendForElementPicker(true);
@@ -1613,19 +1613,19 @@ internal static partial class CoreVerification
             var engine = new TouchContactEngine { IsRegionDisabled = r => r == 1 || r == 4 };
             engine.Changed += e => events.Add(e);
 
-            // Kapali bolge 1 (kenar disi) dokunus -> hic Started/Completed uretmemeli
+            // Touch in disabled Zone 1 (outside edge) must emit no Started/Completed events
             engine.Process(new PointF2D(250, 200), true, 0);
             engine.Process(new PointF2D(250, 200), false, 40);
             Check(events.Count == 0, "kapali bolgede dokunus hic olay uretmemeli");
 
-            // Kapali bolge 1'den bolge 2'ye surukleme -> Drawing baslamamali
+            // Drag from disabled Zone 1 into Zone 2 must not start Drawing
             engine.Process(new PointF2D(250, 200), true, 100);
             engine.Process(new PointF2D(750, 200), true, 130);
             engine.Process(new PointF2D(750, 200), false, 160);
             Check(events.All(e => e.Kind != TouchContactKind.Drawing && e.Phase != TouchContactPhase.Completed),
                 "kapali bolgeden cizim baslamamali");
 
-            // Acik bolge 2'den baslayip kapali bolge 1'e gecis -> cizim serbest olmali
+            // Drag starting in enabled Zone 2 and entering disabled Zone 1 stays allowed
             events.Clear();
             engine.Process(new PointF2D(750, 200), true, 200);
             engine.Process(new PointF2D(550, 200), true, 215);
@@ -1634,14 +1634,14 @@ internal static partial class CoreVerification
             Check(events.Any(e => e.Phase == TouchContactPhase.Completed && e.Kind == TouchContactKind.Drawing),
                 "acik bolgeden baslayan cizim kapali bolgeye girebilmeli");
 
-            // Kapali bolge 1 sol kenar seridinde dikey surukleme -> LeftEdge calismali
+            // Vertical drag inside left edge strip of disabled Zone 1 must still trigger LeftEdge
             events.Clear();
             engine.Process(new PointF2D(30, 200), true, 300);
             engine.Process(new PointF2D(30, 140), true, 330);
             Check(events.Any(e => e.Kind == TouchContactKind.LeftEdge), "kapali bolgedeki kenar kaydirma calismali");
             engine.Process(new PointF2D(30, 140), false, 360);
 
-            // Kapali bolge 1 sol kenar seridinde yalniz kisa dokunus -> Tap olmamali
+            // Short tap inside left edge strip of disabled Zone 1 must not emit Tap
             events.Clear();
             engine.Process(new PointF2D(30, 200), true, 400);
             engine.Process(new PointF2D(30, 200), false, 440);
@@ -1651,7 +1651,7 @@ internal static partial class CoreVerification
             var engine = new TouchContactEngine();
             TouchContactKind? movedKind = null;
             engine.Changed += e => { if (e.Phase == TouchContactPhase.Moved) movedKind = e.Kind; };
-            // Hafif capraz baslangic: dx=30, dy=-45 (toplam ~54 >= 40) -> LeftEdge aktif olmali, Drawing degil
+            // Slightly diagonal start (dx=30, dy=-45, length ~54 >= 40) must select LeftEdge, not Drawing
             engine.Process(new PointF2D(40, 500), true, 0);
             engine.Process(new PointF2D(70, 455), true, 30);
             Check(movedKind == TouchContactKind.LeftEdge, $"hafif capraz kenar kaydirma LeftEdge olmali (gelen={movedKind})");
@@ -1883,7 +1883,7 @@ internal static partial class CoreVerification
                 }
             }
 
-            // AntiFatigueGate: min aralik altinda red, hizli tekrarda zayiflama, soguma sonrasi toparlanma
+            // AntiFatigueGate: reject below min interval, decay on rapid repeat, recover after cooldown
             var gate = new AntiFatigueGate();
             Check(gate.TryAcquire(1000, 40, out float s0) && Math.Abs(s0 - 1f) < 0.001f, "ilk tetikleme tam kazanc vermeli");
             Check(!gate.TryAcquire(1020, 40, out _), "min aralik (40 ms) alti reddedilmeli");
@@ -1905,7 +1905,7 @@ internal static partial class CoreVerification
             var uRes = v2.Recognize(SynthU(tiltDeg: -5f, scaleX: 1.05f));
             Check(uRes.Accepted && uRes.Name == "U", $"Gecerli U taninmali (got {uRes.Name}, accepted={uRes.Accepted}, reason={uRes.Reason})");
 
-            // Tek basina sadece V egitilse bile kocaman/yayvan U reddedilmeli ve sola bakan V asla kabul edilmemeli
+            // Even with only V trained, a wide/flat U and a left-facing V must be rejected
             var vOnly = GestureRecognizerV2.Compile(templates.Where(t => t.Name == "V").ToList());
             var uAgainstV = vOnly.Recognize(SynthU(tiltDeg: 0f, scaleX: 1.25f));
             Check(!uAgainstV.Accepted, $"Kocaman U, V olarak taninmamali (score={uAgainstV.Score:F2}, reason={uAgainstV.Reason})");
@@ -1980,7 +1980,7 @@ internal static partial class CoreVerification
             Check(v2.ClassCount == 15, "15 sinif derlenmeli");
 
             var query = RotatePoints(SynthV(2f, 0.5f), 0f);
-            _ = v2.Recognize(query); // JIT warmup
+            _ = v2.Recognize(query);
             var sw = System.Diagnostics.Stopwatch.StartNew();
             for (int r = 0; r < 20; r++) _ = v2.Recognize(query);
             sw.Stop();
@@ -1993,14 +1993,14 @@ internal static partial class CoreVerification
             classifier.Recognized += g => recognized.Add(g);
 
             long b = 0;
-            // 3 parmak 550 ms hareketsiz basili tutma
+            // 3-finger 550 ms stationary hold
             classifier.Process(F((1, 400, 400, true, true), (2, 500, 400, true, true), (3, 600, 400, true, true)), b);
             classifier.Process(F(), b + 550);
             Check(recognized.Count == 1 && recognized[0].Kind == MultiFingerKind.Hold && recognized[0].Fingers == 3,
                 "3 parmak 550ms basili tutma Hold olmali");
             Check(TriggerRef.MultiHold(3).IsValid, "TriggerRef.MultiHold(3) gecerli olmali");
 
-            // 4 parmak 600 ms hareketsiz basili tutma
+            // 4-finger 600 ms stationary hold
             recognized.Clear(); b += 5000;
             classifier.Process(F((1, 350, 400, true, true), (2, 450, 400, true, true), (3, 550, 400, true, true), (4, 650, 400, true, true)), b);
             classifier.Process(F(), b + 600);
@@ -2008,7 +2008,7 @@ internal static partial class CoreVerification
                 "4 parmak 600ms basili tutma Hold olmali");
             Check(TriggerRef.MultiHold(4).IsValid, "TriggerRef.MultiHold(4) gecerli olmali");
 
-            // TouchpadMapAdapter uzerinden MultiHold bag kaydetme
+            // Save MultiHold binding via TouchpadMapAdapter
             string dir = Path.Combine(Path.GetTempPath(), "ct-mhold-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(dir);
             try
@@ -2171,7 +2171,7 @@ internal static partial class CoreVerification
             Check(TargetKeyboard.IsCompatibleReadback("selam", "selam", "Selam"), "büyük/küçük harf uyumlu olmalı");
             Check(!TargetKeyboard.IsCompatibleReadback("abc", "abc", "xyz"), "gerçek yazım uyuşmazlığı reddedilmeli");
 
-            // Bug #0 regression: DestructiveGuard must safely read 32bpp bitmaps via signed stride row-by-row copy.
+            // DestructiveGuard must safely read 32bpp bitmaps via signed-stride row-by-row copy.
             using (var redBmp = new System.Drawing.Bitmap(16, 16, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
             {
                 using (var g = System.Drawing.Graphics.FromImage(redBmp))
@@ -2234,7 +2234,7 @@ internal static partial class CoreVerification
             Check(!WindowsCalibration.Candidates(WindowsExpectedEffect.Action, new[] { WindowsActionMethod.Invoke }).Contains(WindowsActionMethod.ElementCenterClick),
                 "Sunulmayan yöntemlerde ElementCenterClick listeye eklenmemeli");
 
-            // Dinamik web düğmesi (ör. Spotify '+'): Expand sabitli adım Expand sunmadığında Invoke/ElementCenterClick'e düşmeli
+            // Dynamic web button (e.g. Spotify '+'): Expand-pinned step falls back to Invoke/ElementCenterClick when Expand is absent
             var expandFallbackProvider = new WindowsActionProvider { AllowSoftPinFallback = true };
             bool invokedFallback = false;
             expandFallbackProvider.Send[WindowsActionMethod.Invoke] = () => invokedFallback = true;
@@ -2383,7 +2383,7 @@ internal static partial class CoreVerification
                 n => n.Type,
                 n => n.HasId,
                 n => n.HasAction,
-                n => !ReferenceEquals(n, namedPanel), // 72x1000 büyük panel kapsam dışı reddedilir
+                n => !ReferenceEquals(n, namedPanel), // Large 72x1000 panel rejected as out of scope
                 n => n.Type == "Document");
             Check(ReferenceEquals(stayedAtLeaf, unnamedIconInPanel), "İsimsiz yaprak koca Group kapsayıcısına tırmanmamalı, en altta kalmalı");
 
@@ -2395,7 +2395,7 @@ internal static partial class CoreVerification
                 n => n.Type,
                 n => n.HasId,
                 n => n.HasAction,
-                _ => true, // 48x48 küçük Group düğmesi kapsam içinde kabul edilir
+                _ => true, // Small 48x48 Group button accepted within scope
                 n => n.Type == "Document");
             Check(ReferenceEquals(promotedToSmallGroup, smallGroupBtn), "İsimsiz ikon küçük boyutlu isimli Group düğmesine (ör. Discord 48x48) tırmanabilmeli");
 
@@ -2468,13 +2468,13 @@ internal static partial class CoreVerification
             Check(WindowsSelectorMatching.ContextScore(sel, twinA) > WindowsSelectorMatching.ContextScore(sel, twinB),
                 "ARIA Role / HelpText / Landmark bağlam skoru eşitlik bozmalı");
 
-            // Geriye uyumlu JSON (ARIA boşsa yazılmamalı)
+            // Backward-compatible JSON: omit empty ARIA fields
             var plainSel = new WindowsElementSelector("1.2", "", "Button", "", "Tamam");
             string plainJson = System.Text.Json.JsonSerializer.Serialize(plainSel);
             Check(!plainJson.Contains("AriaRole", StringComparison.Ordinal) && !plainJson.Contains("LandmarkType", StringComparison.Ordinal),
                 "Boş ARIA alanları mevcut JSON biçimini değiştirmemeli");
 
-            // Örtülü Chromium penceresinde RenderChildren boşken fallbackDocumentWake çalışmalı
+            // On an occluded Chromium window with empty RenderChildren, fallbackDocumentWake must run
             bool fallbackCalled = false;
             int docReads = 0;
             ChromiumAccessibility.Wake((IntPtr)1, "Chrome_WidgetWin_1", new FakeEmptyChromiumNative(),
@@ -2533,18 +2533,18 @@ internal static partial class CoreVerification
             Check(dwell.ShouldQuery(new Point(49, 100), (IntPtr)20), "Reset sonrası 2. tik tekrar tetiklenmeli");
         });
         Case("faz_3_unified_target_corner_masked_ncc_and_badge_immunity", () => {
-            // 3 farklı 48x48 sunucu ikonlu sentetik Discord kenar çubuğu (Bench 8A doğrulaması)
+            // Synthetic Discord sidebar with 3 distinct 48x48 server icons
             using var cleanBmp = new Bitmap(120, 260, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
             using (var g = Graphics.FromImage(cleanBmp))
             {
                 g.Clear(Color.FromArgb(30, 31, 34));
-                // Sunucu 1 (y=20): Mavi daire + yatay şerit
+                // Server 1 (y=20): blue circle + horizontal bar
                 using (var b1 = new SolidBrush(Color.FromArgb(88, 101, 242))) g.FillEllipse(b1, 16, 20, 48, 48);
                 using (var w = new SolidBrush(Color.White)) g.FillRectangle(w, 24, 40, 32, 8);
-                // Sunucu 2 (y=96): Yeşil daire + dikey şerit + çapraz işaret
+                // Server 2 (y=96): green circle + vertical bar + diagonal cross
                 using (var b2 = new SolidBrush(Color.FromArgb(35, 165, 90))) g.FillEllipse(b2, 16, 96, 48, 48);
                 using (var w = new SolidBrush(Color.White)) { g.FillRectangle(w, 36, 104, 8, 32); g.FillRectangle(w, 24, 114, 14, 12); }
-                // Sunucu 3 (y=172): Turuncu daire + iç kare
+                // Server 3 (y=172): orange circle + inner square
                 using (var b3 = new SolidBrush(Color.FromArgb(240, 178, 50))) g.FillEllipse(b3, 16, 172, 48, 48);
                 using (var w = new SolidBrush(Color.White)) g.FillRectangle(w, 30, 186, 20, 20);
             }
@@ -2563,7 +2563,7 @@ internal static partial class CoreVerification
             var mod2Sel = new WindowsElementSelector("", "", "Group", "", "") { Web = true, UnifiedTarget = packet };
             Check(WindowsRecording.IdentityError(mod2Sel) == null, "Mod 2 hibrit görsel paketli isimsiz Group kayda kabul edilmeli");
 
-            // Şimdi Sunucu 2'nin sağ-alt köşesine parlak kırmızı "99+" bildirim rozeti çiz
+            // Draw a bright red "99+" badge on Server 2's bottom-right corner
             using var badgedBmp = (Bitmap)cleanBmp.Clone();
             using (var g = Graphics.FromImage(badgedBmp))
             {
@@ -2579,7 +2579,7 @@ internal static partial class CoreVerification
                 $"Rozetli hedef doğru sunucuya (140,220) tıklamalı, gelen=({hit.ClickPoint.X},{hit.ClickPoint.Y})");
             Check(hit.Score >= 0.90, $"Köşe-Maskeli NCC skoru yüksek olmalı (gelen={hit.Score:F3})");
 
-            // Self-healing imza listesi en fazla 4 imza tutmalı ve tekrarları elemeli
+            // Self-healing signature list caps at 4 entries and deduplicates
             var healed = packet;
             for (int i = 0; i < 6; i++)
                 healed = UnifiedTargetRouter.RecordSelfHealedSignature(healed, new WindowsElementSelector("", "", "Button", "", "Durum-" + i));
@@ -2611,18 +2611,18 @@ internal static partial class CoreVerification
                 && f2.IsCompleteFrame && f2.ContactCount == 4 && f2.Contacts.Count == 4 && !asm.IsPending,
                 "Aynı ScanTime ile gelen devam raporu 4 temaslı tam çerçeve yayınlamalı");
 
-            // Farklı ScanTime geldiğinde yarım çerçeve temiz sıfırlanmalı
+            // A new ScanTime must cleanly reset any partial frame
             Check(asm.TryAccumulate(dev, part1, contactCount: 4, slotCount: 2, scanTime: 6000, false, false, false, out _, out _), "Yeni ScanTime hibrit çerçeve başlatılabilmeli");
             Check(asm.TryAccumulate(dev, part2, contactCount: 0, slotCount: 2, scanTime: 6100, false, false, false, out var fStale, out _)
                 && !fStale.IsCompleteFrame && !asm.IsPending,
                 "Farklı ScanTime devam raporu yarım çerçeveyi sıfırlamalı");
 
-            // 24 ms Temas Karantinası
+            // 24 ms contact quarantine
             var q = new TouchpadContactQuarantine(24);
             q.BeginFrame(); Check(q.ObserveAndIsQuarantined(7, 1000), "t=0 ms yeni parmak karantinada olmalı"); q.EndFrame();
             q.BeginFrame(); Check(q.ObserveAndIsQuarantined(7, 1016), "t=16 ms parmak hâlâ karantinada olmalı"); q.EndFrame();
             q.BeginFrame(); Check(!q.ObserveAndIsQuarantined(7, 1024), "t=24 ms parmak karantinadan çıkmalı"); q.EndFrame();
-            q.BeginFrame(); q.EndFrame(); // parmak kalktı
+            q.BeginFrame(); q.EndFrame(); // Finger lifted
             q.BeginFrame(); Check(q.ObserveAndIsQuarantined(7, 1050), "Kalkıp yeniden inen parmak tekrar karantinaya girmeli"); q.EndFrame();
         });
         Case("faz_5_vk_d8_modifier_cleanse_layout", () => {
@@ -2669,7 +2669,7 @@ internal static partial class CoreVerification
             Check(KnownMediaAppMatcher.MatchesGsmtcApp("ytmusic_pwa", "Chrome._crx_cinhimbnkkae"), "YouTube Music PWA eşleşmeli");
             Check(KnownMediaAppMatcher.ResolveCoreAudioProcessNames("ytmusic_pwa").Contains("chrome"), "YT Music PWA CoreAudio chrome sürecine çözülmeli");
 
-            // 2. MediaSessionResolver skorlaması: Çalan Spotify, rastgele Chrome videosunu yenmeli
+            // MediaSessionResolver scoring: playing Spotify beats an arbitrary Chrome video
             int spotifyPlaying = MediaSessionResolver.ScoreSession("Spotify.exe", isPlaying: true, isMusicType: true, isMru: false);
             int chromeVideo = MediaSessionResolver.ScoreSession("chrome.exe", isPlaying: true, isMusicType: false, isMru: false);
             int pausedMruSpotify = MediaSessionResolver.ScoreSession("Spotify.exe", isPlaying: false, isMusicType: true, isMru: true);
@@ -2677,7 +2677,7 @@ internal static partial class CoreVerification
             Check(spotifyPlaying > chromeVideo, "Çalan müzik (Spotify) rastgele tarayıcı videosundan yüksek puan almalı");
             Check(pausedMruSpotify > pausedChrome, "Duraklatılmış MRU müzik oturumu rastgele duraklatılmış sekmeden yüksek puan almalı");
 
-            // 3. ComputeSeekTarget: LastUpdatedTime farkı eklenip [Start, End] içine kırpılmalı
+            // ComputeSeekTarget adds elapsed LastUpdatedTime and clamps to [Start, End]
             var t0 = new DateTimeOffset(2026, 12, 6, 12, 0, 0, TimeSpan.Zero);
             var seekPos = MediaSessionResolver.ComputeSeekTarget(
                 TimeSpan.FromSeconds(30), TimeSpan.Zero, TimeSpan.FromSeconds(180),
@@ -2688,7 +2688,7 @@ internal static partial class CoreVerification
                 t0, t0, isPlaying: false, TimeSpan.FromSeconds(20));
             Check(Math.Abs(clamped.TotalSeconds - 180.0) < 0.01, "Sarma üst sınıra (180 sn) kırpılmalı");
 
-            // 4. SafeAudioDuckingStore: kullanıcı sesi elle değiştirmediyse geri al, değiştirdiyse patlatma!
+            // SafeAudioDuckingStore: revert only if the user did not manually change volume
             var duck = new SafeAudioDuckingStore();
             duck.SaveDuck("spotify", originalVolume: 0.80f, targetDuckVolume: 0.15f);
             Check(duck.IsDucked("spotify"), "Duck durumu kaydedilmeli");
@@ -2701,14 +2701,14 @@ internal static partial class CoreVerification
             Check(!r2.ShouldRestore && r2.ClearedManualOverride && !duck.IsDucked("spotify"),
                 "Kullanıcı sesi elle %45 yaptıysa geri yüklemede %85 patlatılmamalı, sadece duck temizlenmeli");
 
-            // 5. BlueprintMediaProvider 5 komutu çakışmasız sunmalı
+            // BlueprintMediaProvider exposes 5 commands without collisions
             var bp = new BlueprintMediaProvider();
             Check(bp.Commands.Count == 5, "BlueprintMediaProvider 5 komut sunmalı");
             Check(!bp.Commands.Select(c => c.Id).Intersect(new MediaSystemProvider().Commands.Select(c => c.Id)).Any(),
                 "BlueprintMediaProvider komutları MediaSystemProvider ile çakışmamalı");
         });
         Case("dilim_t2_blueprint_catalog_compiler_and_adapter_install_uninstall", () => {
-            // 1. Tüm 23 taslak geçerli System makrosu olarak derlenmeli
+            // All 23 blueprints must compile as valid System macros
             Check(BlueprintCatalog.Packs.Count == 3 && BlueprintCatalog.Blueprints.Count == 23,
                 $"3 paket / 23 taslak bekleniyor (gelen={BlueprintCatalog.Packs.Count}/{BlueprintCatalog.Blueprints.Count})");
             foreach (var bp in BlueprintCatalog.Blueprints)
@@ -2724,7 +2724,7 @@ internal static partial class CoreVerification
                     Check(compiled.ExecutionPolicy == ExecutionPolicy.ForegroundForbidden, $"{bp.Id} ForegroundForbidden olmalı");
             }
 
-            // 2. Çakışan tetikleyicide alternatif boş tetikleyici bulunmalı
+            // Conflicting trigger picks an unused alternative trigger
             var occupiedTrigger = TriggerRef.Corner(4);
             var fakeBindings = new List<BindingDefinition>
             {
@@ -2740,7 +2740,7 @@ internal static partial class CoreVerification
             var alt = BlueprintCatalog.FindAlternativeFreeTrigger(occupiedTrigger, fakeBindings);
             Check(alt != null && alt != occupiedTrigger, "Dolu tetikleyici için farklı alternatif bulunmalı");
 
-            // 3. Yalıtılmış dizinde BlueprintAdapter: list -> install -> conflict alternative -> uninstallPack
+            // Isolated BlueprintAdapter flow: list -> install -> conflict alternative -> uninstallPack
             string dir = Path.Combine(Path.GetTempPath(), "ct-blueprint-t2-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(dir);
             try
@@ -2764,20 +2764,20 @@ internal static partial class CoreVerification
                 Check(service.AutomationDefinitions.Any(a => a.Id == "bp-music-duck_toggle" && a.Target.Technology == AutomationTechnology.System),
                     "Derlenen taslak System deposuna kaydedilmeli");
 
-                // Aynı tetikleyiciye ikinci taslak kurarken alternative modu farklı tetikleyici seçmeli
+                // Installing a second blueprint on an occupied trigger in alternative mode picks a different trigger
                 var inst2 = JsonSerializer.SerializeToElement(adapter.HandleAsync("blueprint.install",
                     JsonSerializer.Deserialize<JsonElement>("""{"blueprintId":"music.play_pause","conflictMode":"alternative","trigger":{"kind":"RegionTap","region":1,"count":2}}""")).GetAwaiter().GetResult());
                 Check(!inst2.GetProperty("skipped").GetBoolean(), "Çakışan tetikleyici alternative moduyla kurulmalı");
                 Check(inst2.GetProperty("triggerLabel").GetString() != inst1.GetProperty("triggerLabel").GetString(),
                     "Alternative modu çakışmayan başka tetikleyici atamalı");
 
-                // Paket kurulumu (opsiyonel olmayan 6 müzik taslağı)
+                // Pack install (6 non-optional music blueprints)
                 var packRes = JsonSerializer.SerializeToElement(adapter.HandleAsync("blueprint.installPack",
                     JsonSerializer.Deserialize<JsonElement>("""{"packId":"pack.background_music","conflictMode":"alternative"}""")).GetAwaiter().GetResult());
                 Check(packRes.GetProperty("installedCount").GetInt32() == 6,
                     $"Müzik paketi 6 çekirdek taslağı kurmalı (gelen={packRes.GetProperty("installedCount").GetInt32()})");
 
-                // Paketi kaldır
+                // Uninstall pack
                 var uninstPack = JsonSerializer.SerializeToElement(adapter.HandleAsync("blueprint.uninstallPack",
                     JsonSerializer.Deserialize<JsonElement>("""{"packId":"pack.background_music"}""")).GetAwaiter().GetResult());
                 Check(uninstPack.GetProperty("removedCount").GetInt32() >= 6, "uninstallPack tüm kurulu müzik taslaklarını kaldırmalı");
@@ -2795,7 +2795,7 @@ internal static partial class CoreVerification
             try { SystemCommandRegistry.Register(new BlueprintMediaProvider()); } catch (InvalidOperationException) { }
             try { SystemCommandRegistry.Register(new ContextActionProvider(_ => Task.FromResult(new AutomationActionResult(AutomationStatus.Verified, "ok")))); } catch (InvalidOperationException) { }
 
-            // #01 + #10: All 23 blueprints compile, pass SystemCommandRegistry.Validate, AutomationMacroStore.Validate, IsReady, and preserve trigger kind.
+            // All 23 blueprints compile, pass SystemCommandRegistry.Validate, AutomationMacroStore.Validate, IsReady, and preserve trigger kind.
             foreach (var bp in BlueprintCatalog.Blueprints)
             {
                 var compiled = BlueprintCatalog.CompileAutomation(bp);
@@ -2813,7 +2813,7 @@ internal static partial class CoreVerification
                 Check(trig.Kind == bp.RecommendedTrigger.Kind, $"Blueprint '{bp.Id}' trigger kind mismatch: expected {bp.RecommendedTrigger.Kind}, got {trig.Kind}.");
             }
 
-            // #10: RegionClick maps to Click(6, Left), not Tap; unsupported kind throws NotSupportedException.
+            // RegionClick maps to Click(6, Left), not Tap; unsupported kind throws NotSupportedException.
             var ctxBp = BlueprintCatalog.FindBlueprint("win.custom_context_menu")!;
             var ctxTrig = ctxBp.RecommendedTrigger.ToTriggerRef();
             Check(ctxTrig == TriggerRef.Click(6, RegionButton.Left) && ctxTrig != TriggerRef.Tap(6, 1), "Custom context menu must map to physical RegionClick(6, Left).");
@@ -2825,14 +2825,14 @@ internal static partial class CoreVerification
             catch (NotSupportedException) { threwUnsupported = true; }
             Check(threwUnsupported, "Unsupported BlueprintTriggerPreset kind must throw NotSupportedException.");
 
-            // #01: Legacy overlay.show size='orta' validates compatibly; invalid size='devasa' rejected; custom 'çok büyük' preserved.
+            // Legacy overlay.show size='orta' validates compatibly; invalid size='devasa' rejected; custom 'çok büyük' preserved.
             Check(SystemCommandRegistry.Validate(new SystemCommandCall("overlay.show", new() { ["text"] = "Hi", ["seconds"] = "2", ["size"] = "orta", ["position"] = "alt" })) == null,
                 "Legacy overlay.show size='orta' must be accepted compatibly.");
             Check(SystemCommandRegistry.Validate(new SystemCommandCall("overlay.show", new() { ["text"] = "Hi", ["seconds"] = "2", ["size"] = "devasa", ["position"] = "alt" })) != null,
                 "Invalid overlay.show size='devasa' must still be rejected.");
             Check(MacroBlock5B.NormalizeOverlaySize("çok büyük") == "çok büyük", "Custom overlay size 'çok büyük' must be preserved.");
 
-            // #08 + #09: Skip leaves .system.json untouched; reinstall without overrides keeps custom params; manual edits are not overwritten.
+            // Skip leaves .system.json untouched; reinstall without overrides keeps custom params; manual edits are not overwritten.
             string dir = Path.Combine(Path.GetTempPath(), "ct-1b-bp-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(dir);
             try
@@ -2864,7 +2864,7 @@ internal static partial class CoreVerification
                 Check(savedDuck.Steps.Count == 1 && savedDuck.Steps[0].Text.Contains("\"level\":\"25\"") && savedDuck.Steps[0].Text.Contains("\"app\":\"spotify\""),
                     "Re-installing pack without overrides must preserve customized blueprint parameters.");
 
-                // #09: conflictMode='skip' on occupied trigger must NOT modify .system.json bytes.
+                // conflictMode='skip' on an occupied trigger must not modify .system.json bytes.
                 string systemJsonPath = settingsPath + ".system.json";
                 byte[] beforeSkip = File.ReadAllBytes(systemJsonPath);
                 var skipRes = JsonSerializer.SerializeToElement(adapter.HandleAsync("blueprint.install", JsonSerializer.Deserialize<JsonElement>(
@@ -2873,7 +2873,7 @@ internal static partial class CoreVerification
                 Check(beforeSkip.SequenceEqual(File.ReadAllBytes(systemJsonPath)), "Skipped blueprint install must not write to .system.json.");
                 Check(!service.AutomationDefinitions.Any(a => a.Id == "bp-win-touchpad_wake"), "Skipped blueprint must not be created in store.");
 
-                // #08: Manual edit on saved blueprint must not be silently overwritten on reinstall.
+                // Manual edit on a saved blueprint must not be silently overwritten on reinstall.
                 var edited = AutomationMapping.Copy(savedDuck);
                 edited.Steps.Add(new AutomationStep(WindowsStepKind.SystemCommand, null,
                     new SystemCommandCall("overlay.show", new() { ["text"] = "Custom Note", ["seconds"] = "1", ["size"] = "küçük", ["position"] = "alt" }).ToJson())
@@ -2941,7 +2941,7 @@ internal static partial class CoreVerification
 
                 var editor = new MacroEditorAdapter(() => service, () => store, (_, _) => { });
 
-                // #02: Rename and save without touching scope must NOT overwrite any binding condition, priority, or enabled flag.
+                // Rename and save without touching scope must not overwrite any binding condition, priority, or enabled flag.
                 editor.HandleAsync("macro.openDraft", JsonSerializer.Deserialize<JsonElement>("""{"id":"m-scope"}""")).GetAwaiter().GetResult();
                 editor.HandleAsync("macro.mutateDraft", JsonSerializer.Deserialize<JsonElement>("""{"op":"setName","name":"Renamed Macro"}""")).GetAwaiter().GetResult();
                 bool duplicateBlocked = false;
@@ -2963,7 +2963,7 @@ internal static partial class CoreVerification
                 Check(bGlob.ContextCondition.Kind == ContextKind.Global && bGlob.Priority == 1 && bGlob.Enabled,
                     "Renaming macro must preserve Global binding condition, priority, and enabled flag.");
 
-                // #02: setScope with applyToBindings=false updates DefaultCondition only.
+                // setScope with applyToBindings=false updates DefaultCondition only.
                 editor.HandleAsync("macro.mutateDraft", JsonSerializer.Deserialize<JsonElement>(
                     """{"op":"setScope","kind":"ForegroundApplication","application":{"kind":"ExecutablePath","value":"C:\\Apps\\Notepad.exe"},"applyToBindings":false}""")).GetAwaiter().GetResult();
                 editor.HandleAsync("macro.saveDraft", default).GetAwaiter().GetResult();
@@ -2974,7 +2974,7 @@ internal static partial class CoreVerification
                     && doc2.Bindings.Single(b => b.Id == "b-glob").ContextCondition.Kind == ContextKind.Global,
                     "applyToBindings=false must leave existing bindings untouched.");
 
-                // #02: Explicit setScope (default applyToBindings=true) still bulk-updates all bindings for that macro.
+                // Explicit setScope (default applyToBindings=true) still bulk-updates all bindings for that macro.
                 editor.HandleAsync("macro.mutateDraft", JsonSerializer.Deserialize<JsonElement>(
                     """{"op":"setScope","kind":"ForegroundApplication","application":{"kind":"ExecutablePath","value":"C:\\Apps\\Code.exe"}}""")).GetAwaiter().GetResult();
                 editor.HandleAsync("macro.saveDraft", default).GetAwaiter().GetResult();
@@ -2984,7 +2984,7 @@ internal static partial class CoreVerification
                 Check(doc3.Bindings.Single(b => b.Id == "b-other").ContextCondition.Kind == ContextKind.Global,
                     "Bulk scope update must not touch unrelated bindings.");
 
-                // #03: MigrateMacroReference preserves bindings, group assignment, DefaultCondition, and never merges same-named m-other.
+                // MigrateMacroReference preserves bindings, group assignment, DefaultCondition, and never merges same-named m-other.
                 store.SaveMacroGroup(new MacroGroup { Id = "grp-work", Name = "Work" });
                 store.AssignMacroGroup(refA.Id, "grp-work");
                 bool migrated = store.MigrateMacroReference(ProfileMacroKind.System, "m-scope", ProfileMacroKind.Windows, "m-scope", "Renamed Macro");
@@ -3001,7 +3001,7 @@ internal static partial class CoreVerification
                 Check(doc4.Bindings.Single(b => b.Id == "b-other").MacroId == refOther.Id,
                     "Same-named independent macro binding must never be merged during migration.");
 
-                // #03 rollback on second write failure: caller providing shared_rb to callee cannot be deleted from System store during System->Windows save.
+                // Rollback on second write failure: caller providing shared_rb to callee cannot be deleted from System store during System->Windows save.
                 var caller = new AutomationMacroDefinition
                 {
                     Id = "m-caller-rb", Name = "CallerRB", ExecutionPolicy = ExecutionPolicy.ForegroundForbidden,
@@ -3114,7 +3114,7 @@ internal static partial class CoreVerification
                 "Alt+Oem3 must resolve to VK_OEM_3 (0xC0) with Alt modifier only.");
         });
         Case("subwave_2a_ptt_identity_and_hybrid_layout_fix04_06_07", () => {
-            // #07: IsPushToTalkHoldBinding resolves through ProfileMacroReference.StoreId and respects foreground context.
+            // IsPushToTalkHoldBinding resolves through ProfileMacroReference.StoreId and respects foreground context.
             string pttStoreId = BlueprintCatalog.CompiledMacroId("win.dictation_ptt");
             var pttRef = new ProfileMacroReference(ProfileStore.StableId("macro:System:" + pttStoreId), ProfileMacroKind.System, pttStoreId, "Dictation PTT");
             var otherRef = new ProfileMacroReference(ProfileStore.StableId("macro:System:other-hold"), ProfileMacroKind.System, "other-hold", "Other Hold");
@@ -3135,9 +3135,9 @@ internal static partial class CoreVerification
             Check(!WindowsMacroRuntime.IsPushToTalkHoldBinding(doc, 6, ctxAppA), "When AppA overrides Hold(6) with another macro, PTT must return false.");
             Check(WindowsMacroRuntime.IsPushToTalkHoldBinding(doc, 6, ctxAppB), "When AppB falls through to Global PTT Hold(6), PTT must return true.");
 
-            // #06: Hybrid thick blocks stay separate from thin outer slide rails.
+            // Hybrid thick blocks stay separate from thin outer slide rails.
             var wideLeftLayout = new HybridFrameLayout { LeftWidthPct = 24.0, RightWidthPct = 15.0, TopHeightPct = 22.0 };
-            var pt = new PointF2D(200f, 500f); // x=13.3% -> Center under default 15%? No, inside custom 24% thick block
+            var pt = new PointF2D(200f, 500f); // x=13.3%: inside custom 24% thick block (outside default 15%)
             Check(HybridFrameEngine.ClassifyPoint(pt, wideLeftLayout) == HybridZoneId.LeftRail, "Sanity: point must be LeftRail under wide-left layout.");
 
             TouchContactEvent? blockEdgeEvent = null;
@@ -3155,7 +3155,7 @@ internal static partial class CoreVerification
             railEngine.Process(new PointF2D(37.5f, 400f), true, 1050);
             Check(railEdgeEvent != null, "Sliding vertically inside the thin left rail (x=2.5%) MUST emit LeftEdge.");
 
-            // #04: Confirm CanvasInput.CancelContact clears _pendingEdgeTap and _pendingEdgeTapDeadline.
+            // Confirm CanvasInput.CancelContact clears _pendingEdgeTap and _pendingEdgeTapDeadline.
             string canvasSourcePath = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "CanvasInput.cs");
             if (!File.Exists(canvasSourcePath))
                 canvasSourcePath = Path.GetFullPath("CanvasInput.cs");
@@ -3343,14 +3343,14 @@ internal static partial class CoreVerification
             mc.Recognized += g => recognized.Add(g);
             mc.Rejected += r => rejected.Add(r);
 
-            // 1) 2 parmak büzme
+            // 2-finger pinch in
             mc.Process(F((1, 300, 450, true, true), (2, 1200, 450, true, true)), 100);
             mc.Process(F((1, 600, 450, true, true), (2, 900, 450, true, true)), 260);
             mc.Process(F(), 300);
             Check(recognized.Count == 1 && recognized[0].Kind == MultiFingerKind.Pinch && recognized[0].Fingers == 2,
                 "2 parmak büzme algılanmalı");
 
-            // 2) 2 parmak açma
+            // 2-finger pinch out
             recognized.Clear();
             mc.Process(F((1, 600, 450, true, true), (2, 900, 450, true, true)), 400);
             mc.Process(F((1, 300, 450, true, true), (2, 1200, 450, true, true)), 560);
@@ -3358,7 +3358,7 @@ internal static partial class CoreVerification
             Check(recognized.Count == 1 && recognized[0].Kind == MultiFingerKind.Spread && recognized[0].Fingers == 2,
                 "2 parmak açma algılanmalı");
 
-            // 3) 2 parmak normal paralel kaydırma -> tamamen sessiz
+            // 2-finger parallel scroll stays silent
             recognized.Clear();
             rejected.Clear();
             mc.Process(F((1, 600, 300, true, true), (2, 900, 300, true, true)), 700);
@@ -3367,7 +3367,7 @@ internal static partial class CoreVerification
             Check(recognized.Count == 0 && rejected.Count == 0,
                 "2 parmak paralel kaydırma sessiz kalmalı");
 
-            // 4) 3 parmak büzme ve açma
+            // 3-finger pinch in and out
             recognized.Clear();
             mc.Process(F((1, 300, 300, true, true), (2, 1200, 300, true, true), (3, 750, 750, true, true)), 1000);
             mc.Process(F((1, 650, 400, true, true), (2, 850, 400, true, true), (3, 750, 550, true, true)), 1180);
@@ -3382,12 +3382,12 @@ internal static partial class CoreVerification
             Check(recognized.Count == 1 && recognized[0].Kind == MultiFingerKind.Spread && recognized[0].Fingers == 3,
                 "3 parmak açma algılanmalı");
 
-            // 5) TriggerRef doğrulaması
+            // TriggerRef validation
             foreach (int f in new[] { 2, 3, 4 })
                 Check(TriggerRef.MultiPinch(f).IsValid && TriggerRef.MultiSpread(f).IsValid, $"{f} parmak büz/aç geçerli olmalı");
             Check(!TriggerRef.MultiPinch(1).IsValid && !TriggerRef.MultiSpread(5).IsValid, "1 ve 5 parmak büz/aç geçersiz olmalı");
 
-            // 6) OsSystemProvider.TryResolveDesktopSwitchDelta doğrulaması
+            // OsSystemProvider.TryResolveDesktopSwitchDelta
             var g1 = Guid.NewGuid().ToByteArray();
             var g2 = Guid.NewGuid().ToByteArray();
             var g3 = Guid.NewGuid().ToByteArray();
@@ -3416,27 +3416,27 @@ internal static partial class CoreVerification
                 if (e.Phase == TouchContactPhase.Completed) completedKind = e.Kind;
             };
 
-            // 1) Bağlı köşe (Sol-Üst) içinde merkeze ~45° çekiş -> CornerPull
+            // Pull ~45 deg from bound corner (Top-Left) toward center -> CornerPull
             engine.Process(new PointF2D(30, 30), true, 0);
             engine.Process(new PointF2D(145, 115), true, 75);
             engine.Process(new PointF2D(260, 200), true, 150);
             engine.Process(new PointF2D(260, 200), false, 160);
             Check(completedKind == TouchContactKind.CornerPull, $"Sol-üst köşe çapraz çekiş CornerPull olmalı (gelen={completedKind})");
 
-            // 2) Aynı köşede aşağı dikey kaydırma -> LeftEdge (çakışma yok)
+            // Vertical swipe from same corner -> LeftEdge (no conflict)
             completedKind = null;
             engine.Process(new PointF2D(30, 30), true, 300);
             engine.Process(new PointF2D(30, 220), true, 360);
             engine.Process(new PointF2D(30, 220), false, 380);
             Check(completedKind == TouchContactKind.LeftEdge, $"Köşeden dikey kaydırma LeftEdge kalmalı (gelen={completedKind})");
 
-            // 3) Aynı köşede hareketsiz dokunuş -> Tap (CornerTap korunur)
+            // Stationary tap in same corner -> Tap (CornerTap preserved)
             completedKind = null;
             engine.Process(new PointF2D(30, 30), true, 500);
             engine.Process(new PointF2D(30, 30), false, 600);
             Check(completedKind == TouchContactKind.Tap, $"Köşede sabit dokunuş Tap kalmalı (gelen={completedKind})");
 
-            // 4) Bağlı olmayan köşede (Sağ-Üst = 2) çapraz çekiş -> CornerPull OLMAMALI
+            // Diagonal pull from unbound corner (Top-Right = 2) must not emit CornerPull
             completedKind = null;
             engine.Process(new PointF2D(1470, 30), true, 800);
             engine.Process(new PointF2D(1355, 115), true, 875);
@@ -3444,7 +3444,7 @@ internal static partial class CoreVerification
             engine.Process(new PointF2D(1240, 200), false, 960);
             Check(completedKind != TouchContactKind.CornerPull, $"Bağlı olmayan köşe CornerPull olmamalı (gelen={completedKind})");
 
-            // 5) TriggerRef doğrulaması
+            // TriggerRef validation
             for (int c = 1; c <= 4; c++)
                 Check(TriggerRef.CornerPull(c).IsValid, $"CornerPull({c}) geçerli olmalı");
             Check(!TriggerRef.CornerPull(0).IsValid && !TriggerRef.CornerPull(5).IsValid, "CornerPull 0 ve 5 geçersiz olmalı");
@@ -3453,37 +3453,37 @@ internal static partial class CoreVerification
             var fake = new FakeThreeFingerMouseOutput();
             var drag = new ThreeFingerDragEngine(fake);
 
-            // 1) 3 parmak iniş + hareket -> LeftDown 1 kez, MoveBy pozitif delta
+            // 3-finger down + move -> LeftDown once, MoveBy positive delta
             drag.Process(F((1, 400, 400, true, true), (2, 500, 400, true, true), (3, 600, 400, true, true)), 100);
             Check(!drag.IsButtonHeld && fake.DownCount == 0, "Eşik öncesi basılı olmamalı");
             drag.Process(F((1, 430, 410, true, true), (2, 530, 410, true, true), (3, 630, 410, true, true)), 120);
             Check(drag.IsButtonHeld && fake.DownCount == 1 && fake.UpCount == 0, "Eşik aşılınca LeftDown 1 kez çağrılmalı");
             Check(fake.TotalDx == 30 && fake.TotalDy == 10, $"Delta (+30,+10) bekleniyor (gelen={fake.TotalDx},{fake.TotalDy})");
 
-            // 2) 3 parmak kalkış (Locking) -> 200 ms sonra hala IsButtonHeld=true
+            // 3-finger lift (Locking) -> IsButtonHeld stays true after 200 ms
             drag.Process(F(), 200);
             drag.Tick(400);
             Check(drag.IsButtonHeld && fake.UpCount == 0, "200 ms Locking penceresinde sol tuş bırakılmamalı");
 
-            // 3) 250 ms içinde tekrar 3 parmak iniş + hareket -> LeftDown tekrar çağrılmaz, devam eder
+            // Re-landing 3 fingers within 250 ms continues drag without another LeftDown
             drag.Process(F((1, 300, 300, true, true), (2, 400, 300, true, true), (3, 500, 300, true, true)), 450);
             drag.Process(F((1, 320, 315, true, true), (2, 420, 315, true, true), (3, 520, 315, true, true)), 470);
             Check(fake.DownCount == 1 && drag.IsButtonHeld && fake.TotalDx == 50 && fake.TotalDy == 25,
                 "Locking sonrası ikinci inişte LeftDown yinelenmeden sürükleme devam etmeli");
 
-            // 4) Kalkış + 450 ms Tick -> LeftUp 1 kez
+            // Lift + 450 ms Tick -> LeftUp once
             drag.Process(F(), 500);
             drag.Tick(950);
             Check(!drag.IsButtonHeld && fake.UpCount == 1, "Locking süresi dolunca LeftUp çağrılmalı");
 
-            // 5) Sürükleme ortasında avuç (conf=false) -> anında LeftUp
+            // Palm (conf=false) mid-drag -> immediate LeftUp
             drag.Process(F((1, 400, 400, true, true), (2, 500, 400, true, true), (3, 600, 400, true, true)), 1100);
             drag.Process(F((1, 430, 400, true, true), (2, 530, 400, true, true), (3, 630, 400, true, true)), 1120);
             Check(drag.IsButtonHeld && fake.DownCount == 2, "İkinci sürükleme başlamalı");
             drag.Process(F((1, 440, 400, true, false), (2, 540, 400, true, true), (3, 640, 400, true, true)), 1140);
             Check(!drag.IsButtonHeld && fake.UpCount == 2, "Avuç algılanınca anında LeftUp yapılmalı");
 
-            // 6) Yalıtılmış ayar kayıt/yükleme (uc_parmak_modu = ThreeFingerDrag)
+            // Isolated settings save/load (uc_parmak_modu = ThreeFingerDrag)
             var dir = Path.Combine(Path.GetTempPath(), "ct_3drag_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(dir);
             string prevSettings = AyarlarYoneticisi.DosyaYolu;
@@ -3510,7 +3510,7 @@ internal static partial class CoreVerification
             var det = new TipTapDetector();
             det.Recognized += d => events.Add(d);
 
-            // 1) Çapa 60 ms sabit, 2. parmak sağa hızlı dokunuş -> Right
+            // Anchor held 60 ms + quick tap of 2nd finger on right -> Right
             det.Process(F((1, 500, 500, true, true)), 100);
             det.Process(F((1, 505, 502, true, true), (2, 700, 500, true, true)), 170);
             det.Process(F((1, 505, 502, true, true), (2, 704, 502, true, true)), 220);
@@ -3518,14 +3518,14 @@ internal static partial class CoreVerification
             Check(events.Count == 1 && events[0] == SwipeDirection.Right,
                 $"Sağ TipTap algılanmalı (count={events.Count}, got={(events.Count > 0 ? events[0].ToString() : "none")})");
 
-            // 2) Aynı çapa dururken sola hızlı ardışık dokunuş -> Left
+            // Rapid consecutive left tap while same anchor stays down -> Left
             det.Process(F((1, 506, 502, true, true), (3, 300, 500, true, true)), 340);
             det.Process(F((1, 506, 502, true, true)), 420);
             Check(events.Count == 2 && events[1] == SwipeDirection.Left,
                 $"Ardışık sol TipTap algılanmalı (count={events.Count})");
             det.Process(F(), 460);
 
-            // 3) Eşzamanlı 2 parmak inişi (lead < 50 ms) -> TipTap DEĞİL
+            // Simultaneous 2-finger touchdown (lead < 50 ms) is not TipTap
             events.Clear();
             det.Process(F((1, 400, 500, true, true)), 500);
             det.Process(F((1, 400, 500, true, true), (2, 650, 500, true, true)), 520);
@@ -3533,15 +3533,15 @@ internal static partial class CoreVerification
             det.Process(F(), 620);
             Check(events.Count == 0, "Eşzamanlı 2 parmak dokunuşu TipTap sayılmamalı");
 
-            // 4) Paralel kaydırma (çapa %3.5 üstü hareket) -> TipTap DEĞİL
+            // Parallel scroll (anchor moves >3.5%) is not TipTap
             det.Process(F((1, 500, 500, true, true)), 700);
-            det.Process(F((1, 500, 620, true, true)), 770); // 120/1000 = %12 hareket
+            det.Process(F((1, 500, 620, true, true)), 770); // 120/1000 = 12% movement
             det.Process(F((1, 500, 620, true, true), (2, 700, 620, true, true)), 800);
             det.Process(F((1, 500, 620, true, true)), 860);
             det.Process(F(), 900);
             Check(events.Count == 0, "Çapa parmak kayarken TipTap sayılmamalı");
 
-            // 5) 3. parmak veya avuç inerse -> iptal
+            // 3rd finger or palm cancels
             det.Process(F((1, 500, 500, true, true)), 1000);
             det.Process(F((1, 500, 500, true, true), (2, 700, 500, true, true)), 1070);
             det.Process(F((1, 500, 500, true, true), (2, 700, 500, true, true), (3, 850, 500, true, true)), 1110);
@@ -3555,7 +3555,7 @@ internal static partial class CoreVerification
             det.Process(F(), 1460);
             Check(events.Count == 0, "Avuç algılanınca TipTap iptal edilmeli");
 
-            // 6) TriggerRef doğrulaması
+            // TriggerRef validation
             Check(TriggerRef.TipTap(SwipeDirection.Left).IsValid && TriggerRef.TipTap(SwipeDirection.Right).IsValid,
                 "TipTap sol/sağ TriggerRef geçerli olmalı");
             Check(!new TriggerRef(TriggerKind.TipTap, Direction: SwipeDirection.Up, Fingers: 2).IsValid,
@@ -3658,7 +3658,7 @@ internal static partial class CoreVerification
                 Check(reportJson.Contains("Focus mismatch", StringComparison.Ordinal), "Odak uyuşmazlığı ipucu üretilmeli");
                 Check(reportJson.Contains("WindowMissing", StringComparison.Ordinal), "IdentityMismatch kaydedilmeli");
 
-                // 4 paket oluştur, maxRetained=2 ile en yeni 2 paket kalmalı
+                // Create 4 bundles; maxRetained=2 keeps only the 2 newest
                 MacroFailureBundle.CaptureCore(tempRoot, macro, TriggerRef.Tap(3, 1), run, provider, t0.AddSeconds(1), maxRetained: 2, selfElevatedOverride: false);
                 MacroFailureBundle.CaptureCore(tempRoot, macro, TriggerRef.Tap(3, 1), run, provider, t0.AddSeconds(2), maxRetained: 2, selfElevatedOverride: false);
                 MacroFailureBundle.CaptureCore(tempRoot, macro, TriggerRef.Tap(3, 1), run, provider, t0.AddSeconds(3), maxRetained: 2, selfElevatedOverride: false);
@@ -3735,7 +3735,7 @@ internal static partial class CoreVerification
             };
             Check(WindowsRunWindowState.HasVisualOrOcrStep(ocrDef), "screen.readText adımı görsel/OCR olarak algılanmalı");
 
-            // 1) Simge durumunda + arka planda: alpha -> odak iade -> minimize -> restore alpha
+            // Minimized + background: alpha -> restore focus -> minimize -> restore alpha
             var minNative = new FakeGhostRunNative { Foreground = (IntPtr)1000, IsTargetMinimized = true, PrevZOrder = (IntPtr)999 };
             using (var ws = new WindowsRunWindowState(true, minNative, monitor: false, ghostForeground: true))
             {
@@ -3747,7 +3747,7 @@ internal static partial class CoreVerification
             Check(minNative.Calls.SequenceEqual(new[] { "setAlpha", "returnFocus", "minimize", "restoreAlpha" }),
                 "Sıra: setAlpha -> returnFocus -> minimize -> restoreAlpha olmalı; bulunan: " + string.Join(",", minNative.Calls));
 
-            // 2) Arka pencerede (simge değil): alpha -> odak iade -> Z-sıra iade -> restore alpha
+            // Background (not minimized): alpha -> restore focus -> restore Z-order -> restore alpha
             var behindNative = new FakeGhostRunNative { Foreground = (IntPtr)1000, IsTargetMinimized = false, PrevZOrder = (IntPtr)777 };
             using (var ws = new WindowsRunWindowState(true, behindNative, monitor: false, ghostForeground: true))
             {
@@ -3757,7 +3757,7 @@ internal static partial class CoreVerification
             Check(behindNative.Calls.SequenceEqual(new[] { "setAlpha", "returnFocus", "zorder:777", "restoreAlpha" }),
                 "Sıra: setAlpha -> returnFocus -> zorder:777 -> restoreAlpha olmalı; bulunan: " + string.Join(",", behindNative.Calls));
 
-            // 3) Zaten öndeki pencere: hayalet mod devreye girmemeli
+            // Already-foreground window must not activate ghost mode
             var fgNative = new FakeGhostRunNative { Foreground = (IntPtr)2000, IsTargetMinimized = false };
             using (var ws = new WindowsRunWindowState(true, fgNative, monitor: false, ghostForeground: true))
             {
@@ -3765,7 +3765,7 @@ internal static partial class CoreVerification
             }
             Check(fgNative.Calls.Count == 0, "Zaten öndeki pencerede hayalet opaklık uygulanmamalı");
 
-            // 4) Kullanıcı koşu ortasında başka pencereye geçse bile opaklık mutlaka geri verilmeli
+            // Opacity must be restored even if the user switches windows mid-run
             var switchNative = new FakeGhostRunNative { Foreground = (IntPtr)1000, IsTargetMinimized = false };
             using (var ws = new WindowsRunWindowState(true, switchNative, monitor: false, ghostForeground: true))
             {
@@ -3779,7 +3779,7 @@ internal static partial class CoreVerification
         Case("micro_handoff_human_yield_chromium_drain_and_cursor_restore", () => {
             var chromeTarget = new WindowsWindowTarget(2000, 501, 0, @"C:\Apps\Spotify.exe", "Chrome_WidgetWin_1", "Spotify");
 
-            // 1) Human-Yield: ilk 2 kontrolde fare basılı -> 2 kez Sleep(15), 3. kontrolde biter.
+            // Human-Yield: mouse held on first 2 checks -> 2x Sleep(15), exits on 3rd check.
             var yieldNative = new FakeMicroHandoffNative { DragChecksBeforeRelease = 2, Foreground = (IntPtr)1000 };
             using (var ws = new WindowsRunWindowState(true, yieldNative, monitor: false))
             {
@@ -3788,7 +3788,7 @@ internal static partial class CoreVerification
             Check(yieldNative.SleepCalls.SequenceEqual(new[] { 15, 15 }),
                 "Human-Yield tam 2 kez Sleep(15) çağırmalı; bulunan: " + string.Join(",", yieldNative.SleepCalls));
 
-            // 2) Chromium + ElementCenterClick: drain Sleep -> SetCursorPos -> ReturnFocus -> Minimize
+            // Chromium + ElementCenterClick: drain Sleep -> SetCursorPos -> ReturnFocus -> Minimize
             var clickNative = new FakeMicroHandoffNative { Foreground = (IntPtr)1000, IsTargetMinimized = true, CursorX = 123, CursorY = 456 };
             using (var ws = new WindowsRunWindowState(true, clickNative, monitor: false))
             {
@@ -3806,7 +3806,7 @@ internal static partial class CoreVerification
             Check(drainIdx >= 0 && cursorIdx > drainIdx && focusIdx > cursorIdx && minIdx > focusIdx,
                 "Sıra sleep(IPC) -> setCursor -> returnFocus -> minimize olmalı; bulunan: " + string.Join(",", clickNative.Events));
 
-            // 3) Saf UIA Invoke sonrası imlece dokunulmamalı
+            // Pure UIA Invoke must not touch the cursor
             var invokeNative = new FakeMicroHandoffNative { Foreground = (IntPtr)1000, IsTargetMinimized = false, CursorX = 50, CursorY = 60 };
             using (var ws = new WindowsRunWindowState(true, invokeNative, monitor: false))
             {
@@ -3901,12 +3901,12 @@ internal static partial class CoreVerification
                 return ms.ToArray();
             }
 
-            // Mod 2 isimsiz ikon (Group) engellenmemeli
+            // Mode 2 unnamed icon (Group) must not be blocked
             Check(!WindowsUiaDriver.ShouldBlockUnifiedVisualTarget(
                 UnifiedTargetMode.ContainerScopedVisual, "", null, "", null, null, "", "Group", false, false, null, out _),
                 "Mod 2 isimsiz Group ikonu engellenmemeli");
 
-            // Mod 2/3 kayıtlı zararsız buton kayıp canlıda yıkıcı düğmeye gelirse engellenmeli
+            // Mode 2/3 must block when a harmless recorded button resolves to a destructive live button
             Check(WindowsUiaDriver.ShouldBlockUnifiedVisualTarget(
                 UnifiedTargetMode.ContainerScopedVisual, "Beğen", null, "SIGN OUT", null, null, "", "Button", false, false, null, out string reason1)
                 && reason1.StartsWith("shifted-keyword:", StringComparison.Ordinal),
@@ -3916,12 +3916,12 @@ internal static partial class CoreVerification
                 && reason2.StartsWith("shifted-keyword:", StringComparison.Ordinal),
                 $"Kaymış Sil hedefi engellenmeli; reason={reason2}");
 
-            // Kullanıcının bilerek kaydettiği 'Kaydet' düğmesi Mod 2/3'te engellenmemeli
+            // An intentionally recorded 'Kaydet' button must not be blocked in Mode 2/3
             Check(!WindowsUiaDriver.ShouldBlockUnifiedVisualTarget(
                 UnifiedTargetMode.ContainerScopedVisual, "Kaydet", null, "Kaydet", null, null, "", "Button", false, false, null, out _),
                 "Bilerek kaydedilmiş 'Kaydet' düğmesi engellenmemeli");
 
-            // UiaPrimaryWithShadow otomatik yedekte DELETE veya kırmızı şablon engellenmeli
+            // UiaPrimaryWithShadow fallback must block DELETE or red templates
             Check(WindowsUiaDriver.ShouldBlockUnifiedVisualTarget(
                 UnifiedTargetMode.UiaPrimaryWithShadow, "DELETE", null, "DELETE", null, null, "", "Button", false, false, null, out string reason3)
                 && reason3.StartsWith("keyword:", StringComparison.Ordinal),
@@ -3948,7 +3948,7 @@ internal static partial class CoreVerification
                 Program.SetAutoEnableForTest(false);
                 Program.HybridEngine.Reset();
 
-                // P1-2: StatusChange HybridEngine'i sıfırlamamalı; Suspend sıfırlamalı
+                // StatusChange must not reset HybridEngine; Suspend must reset it
                 Program.HybridEngine.ObserveFrame(DevFrame(dev, (1, 100, 100, true, true)), _ => HybridZoneMode.Aktif, 100);
                 Check(Program.HybridEngine.BirthPositionCount > 0, "ObserveFrame sonrası BirthPositionCount > 0 olmalı");
                 Check(!Program.ApplyPowerModeChange(PowerModes.StatusChange) && Program.HybridEngine.BirthPositionCount > 0,
@@ -3958,7 +3958,7 @@ internal static partial class CoreVerification
                     && Program.HybridEngine.State == HybridSessionState.Idle,
                     "Suspend HybridEngine durumunu sıfırlamalı");
 
-                // P1-3a: Cihaz seçili + 3 parmak sürükleme aktifken DeviceRemoved -> ForceRelease
+                // DeviceRemoved while device selected and 3-finger drag active -> ForceRelease
                 Program.AcceptReport(DevFrame(dev, (1, 400, 400, true, true)));
                 drag.Process(DevFrame(dev, (1, 400, 400, true, true), (2, 500, 400, true, true), (3, 600, 400, true, true)), 200);
                 drag.Process(DevFrame(dev, (1, 440, 410, true, true), (2, 540, 410, true, true), (3, 640, 410, true, true)), 220);
@@ -3966,7 +3966,7 @@ internal static partial class CoreVerification
                 Program.HandleDeviceRemovedForTest(dev);
                 Check(!drag.IsButtonHeld && fake.UpCount == 1, "DeviceRemoved sol tuşu bırakmalı");
 
-                // P1-3b: OnboardingPassiveMode erken dönüşünde ForceRelease
+                // Early return in OnboardingPassiveMode calls ForceRelease
                 drag.Process(DevFrame(dev, (1, 400, 400, true, true), (2, 500, 400, true, true), (3, 600, 400, true, true)), 300);
                 drag.Process(DevFrame(dev, (1, 440, 410, true, true), (2, 540, 410, true, true), (3, 640, 410, true, true)), 320);
                 Check(drag.IsButtonHeld && fake.DownCount == 2 && fake.UpCount == 1, "İkinci sürükleme başlamalı");
@@ -3974,7 +3974,7 @@ internal static partial class CoreVerification
                 Program.AcceptReport(DevFrame(dev, (1, 450, 410, true, true)));
                 Check(!drag.IsButtonHeld && fake.UpCount == 2, "OnboardingPassiveMode erken dönüşü sol tuşu bırakmalı");
 
-                // P1-3c: ThreeFingerDragActive false iken sürükleme aktifse AcceptReport ForceRelease çağırmalı
+                // AcceptReport calls ForceRelease if drag is active while ThreeFingerDragActive is false
                 Program.OnboardingPassiveMode = false;
                 drag.Process(DevFrame(dev, (1, 400, 400, true, true), (2, 500, 400, true, true), (3, 600, 400, true, true)), 400);
                 drag.Process(DevFrame(dev, (1, 440, 410, true, true), (2, 540, 410, true, true), (3, 640, 410, true, true)), 420);
@@ -3998,7 +3998,7 @@ internal static partial class CoreVerification
             long t = 2000;
             canvas.InputClock = () => t;
 
-            // 1) Hold -> Drawing geçişinde _pttHoldRegion ve _holdDispatchedRegion temizlenmeli
+            // Hold -> Drawing transition clears _pttHoldRegion and _holdDispatchedRegion
             canvas.ProcessExternalTouch(750, 450, true);
             canvas.SeedHoldStateForTest(6, 2);
             t += 20;
@@ -4008,7 +4008,7 @@ internal static partial class CoreVerification
             t += 20;
             canvas.ProcessExternalTouch(950, 450, false);
 
-            // 2) Hold -> LeftEdge geçişinde temizlenmeli
+            // Hold -> LeftEdge transition clears them too
             t += 50;
             canvas.ProcessExternalTouch(40, 500, true);
             canvas.SeedHoldStateForTest(1, 1);
@@ -4019,7 +4019,7 @@ internal static partial class CoreVerification
             t += 20;
             canvas.ProcessExternalTouch(40, 430, false);
 
-            // 3) Temas yokken CancelContact bayat hold durumunu temizlemeli
+            // CancelContact with no active contact clears stale hold state
             canvas.SeedHoldStateForTest(3, 3);
             canvas.CancelContact("test");
             Check(canvas.PttHoldRegionForTest == 0 && canvas.HoldDispatchedRegionForTest == 0,
@@ -4149,7 +4149,7 @@ internal static partial class CoreVerification
             using var canvas = new CanvasForm(false);
             canvas.ResetAudioEdgeStateForTest();
 
-            // 1) Başarısız yazım _lastSentAudioEdgeInt değerini güncellememeli
+            // Failed write must not update _lastSentAudioEdgeInt
             var failDone = new System.Threading.ManualResetEventSlim(false);
             var attempts = new System.Collections.Concurrent.ConcurrentQueue<int>();
             canvas.AudioEdgeWriterForTest = (_, _, _, pct) =>
@@ -4164,7 +4164,7 @@ internal static partial class CoreVerification
                 && canvas.LastSentAudioEdgeIntForTest == -1,
                 $"Başarısız yazım sonrası _lastSentAudioEdgeInt -1 kalmalı; gelen={canvas.LastSentAudioEdgeIntForTest}");
 
-            // 2) İlk yazım sürerken gelen son hedef (trailing) kuyruktan yazılmalı
+            // Trailing target received during an in-flight write must flush from queue
             canvas.ResetAudioEdgeStateForTest();
             var enteredFirst = new System.Threading.ManualResetEventSlim(false);
             var releaseFirst = new System.Threading.ManualResetEventSlim(false);
@@ -4318,7 +4318,7 @@ internal static partial class CoreVerification
             var origin = new Point(100, 100);
             var targetPt = new Point(500, 300);
 
-            // 1) Hareket sırasında iptal -> 0 basma, 0 bırakma, imleç geri yüklenir
+            // Cancel during move -> 0 down, 0 up, cursor restored
             using (var cts = new CancellationTokenSource())
             {
                 var moves = new List<Point>();
@@ -4339,7 +4339,7 @@ internal static partial class CoreVerification
                     $"Cancel during move must produce 0 presses and restore cursor; threw={threw}, downs={downs}, ups={ups}, moves={moves.Count}");
             }
 
-            // 2) Hareket sırasında hedef örtülür/değişir -> 0 basma, 0 bırakma, imleç geri yüklenir
+            // Target obscured/changed during move -> 0 down, 0 up, cursor restored
             using (var cts = new CancellationTokenSource())
             {
                 var moves = new List<Point>();
@@ -4360,7 +4360,7 @@ internal static partial class CoreVerification
                     $"Failed prePressCheck must produce 0 presses and restore cursor; threw={threw}, downs={downs}, ups={ups}, moves={moves.Count}");
             }
 
-            // 3) Basma sonrasında iptal -> 1 basma, 1 bırakma, imleç geri yüklenir
+            // Cancel after down -> 1 down, 1 up, cursor restored
             using (var cts = new CancellationTokenSource())
             {
                 var moves = new List<Point>();
@@ -4391,7 +4391,7 @@ internal static partial class CoreVerification
             var macroA = new ProfileMacroReference("mA", ProfileMacroKind.System, "storeA", "Macro A");
             var macroG = new ProfileMacroReference("mG", ProfileMacroKind.System, "storeG", "Macro Global");
 
-            // 1) App A'ya özel bağ: A -> RunBoundMacro, B -> RunDynamicBar (NoMatch), Unknown -> Suppress
+            // App-A-specific binding: A -> RunBoundMacro, B -> RunDynamicBar (NoMatch), Unknown -> Suppress
             var docAppA = new ProfileDocument {
                 MigrationComplete = true,
                 Macros = new List<ProfileMacroReference> { macroA },
@@ -4415,7 +4415,7 @@ internal static partial class CoreVerification
             Check(CanvasForm.DecideDynamicBarDispatch(resUnknown) == CanvasForm.DynamicBarDispatchDecision.Suppress,
                 $"Bilinmeyen bağlamda Dynamic Bar bastırılmalı; got={resUnknown.Kind}");
 
-            // 2) Genel bağ -> RunBoundMacro
+            // Global binding -> RunBoundMacro
             var docGlobal = new ProfileDocument {
                 MigrationComplete = true,
                 Macros = new List<ProfileMacroReference> { macroG },
@@ -4433,7 +4433,7 @@ internal static partial class CoreVerification
             Check(resG.Kind == BindingResolutionKind.Selected && CanvasForm.DecideDynamicBarDispatch(resG) == CanvasForm.DynamicBarDispatchDecision.RunBoundMacro,
                 $"Genel bağ seçilmeli; got={resG.Kind}");
 
-            // 3) Ambiguous / InvalidProfile / ContextUnknown -> Suppress
+            // Ambiguous / InvalidProfile / ContextUnknown -> Suppress
             Check(CanvasForm.DecideDynamicBarDispatch(new BindingResolution(BindingResolutionKind.Ambiguous, "conflict")) == CanvasForm.DynamicBarDispatchDecision.Suppress,
                 "Ambiguous bastırılmalı.");
             Check(CanvasForm.DecideDynamicBarDispatch(new BindingResolution(BindingResolutionKind.InvalidProfile, "io error")) == CanvasForm.DynamicBarDispatchDecision.Suppress,
@@ -4441,7 +4441,7 @@ internal static partial class CoreVerification
             Check(CanvasForm.DecideDynamicBarDispatch(new BindingResolution(BindingResolutionKind.ContextUnknown, "unknown")) == CanvasForm.DynamicBarDispatchDecision.Suppress,
                 "ContextUnknown bastırılmalı.");
 
-            // 4) P1.1: DynamicBarResolver SMTC kararları ve yedek tuş kombinasyonları
+            // DynamicBarResolver SMTC decisions and fallback key combos
             var chromeIdle = DynamicBarResolver.ResolveForExecutable(@"C:\Program Files\Google\Chrome\Application\chrome.exe", hasActivePlayingBrowserSession: false);
             Check(chromeIdle.Kind == DynamicBarActionKind.BrowserTab, $"Oynatım yokken Chrome BrowserTab olmalı; got={chromeIdle.Kind}");
             var chromeIdleR = DynamicBarResolver.ResolveFallbackKeyCombo(chromeIdle.Kind, "chrome.exe", SwipeDirection.Right);
@@ -4504,7 +4504,7 @@ internal static partial class CoreVerification
             Check(gTimeout == 0, "800 ms sonrası yeniden çekiş 1x'e sıfırlamalı.");
         });
         Case("subwave_3a_edge_cooldown_drop_and_perceptual_audio_curve_p1", () => {
-            // P1.2: Cooldown sırasında mesafe birikmemeli ve eşik sonrasında temiz tetiklemeli
+            // Distance must not accumulate during cooldown; clean trigger after cooldown expires
             double dist = 0;
             Check(!CanvasForm.StepEdgeDiscreteDistance(ref dist, 100, 1000, 0, 240, 140, out _), "100 < 140 tetiklememeli.");
             Check(CanvasForm.StepEdgeDiscreteDistance(ref dist, 45, 1050, 0, 240, 140, out int sign1) && sign1 == 1 && dist == 0,
@@ -4517,7 +4517,7 @@ internal static partial class CoreVerification
             Check(CanvasForm.StepEdgeDiscreteDistance(ref dist, 120, 1350, lastTick, 240, 140, out int sign2) && sign2 == 1 && dist == 0,
                 "Cooldown sonrası yeni tam hareket tetiklemeli.");
 
-            // P1.3: Algısal (karesel) ses eğrisi
+            // Perceptual (quadratic) volume curve
             Check(Math.Abs(MediaSystemProvider.PerceptualPercentToScalar(0) - 0f) < 1e-6f, "0% -> 0.0");
             Check(Math.Abs(MediaSystemProvider.PerceptualPercentToScalar(20) - 0.04f) < 1e-6f, "20% -> 0.04");
             Check(Math.Abs(MediaSystemProvider.PerceptualPercentToScalar(50) - 0.25f) < 1e-6f, "50% -> 0.25");
@@ -4560,19 +4560,33 @@ internal static partial class CoreVerification
             Check(wPeak.CoreRadius > w0.CoreRadius && Math.Abs(wSettled.CoreRadius - w0.CoreRadius) < 1e-4f,
                 $"Merkez çekirdek nabız yapıp tabana dönmeli; r0={w0.CoreRadius}, peak={wPeak.CoreRadius}, settled={wSettled.CoreRadius}");
         });
-        Case("p2_45_xray_layer_popup_scales_size_and_hittest_by_dpi", () => {
-            var s100 = XRayLayerPopupForm.ComputePopupSize(4, 1.0f);
-            var s150 = XRayLayerPopupForm.ComputePopupSize(4, 1.5f);
-            var s200 = XRayLayerPopupForm.ComputePopupSize(4, 2.0f);
+        Case("p2_45_rontgen_layer_popup_scales_size_and_hittest_by_dpi", () => {
+            var s100 = RontgenLayerPopupForm.ComputePopupSize(4, 1.0f);
+            var s150 = RontgenLayerPopupForm.ComputePopupSize(4, 1.5f);
+            var s200 = RontgenLayerPopupForm.ComputePopupSize(4, 2.0f);
             Check(s200.Width == s100.Width * 2 && s200.Height == s100.Height * 2,
                 $"%200 DPI boyutu %100'ün 2 katı olmalı; s100={s100}, s200={s200}");
             Check(s150.Width > s100.Width && s150.Height > s100.Height && s150.Width < s200.Width,
                 $"%150 DPI boyutu ara ölçekte olmalı; s150={s150}");
 
-            // %150 DPI: Header=48, Row=69
-            Check(XRayLayerPopupForm.HitTestRowAt(20, 4, 0, 1.5f) == -1, "Başlık alanı -1 dönmeli");
-            Check(XRayLayerPopupForm.HitTestRowAt(48 + 10, 4, 0, 1.5f) == 0, "İlk satır içi 0 dönmeli");
-            Check(XRayLayerPopupForm.HitTestRowAt(48 + 69 + 10, 4, 0, 1.5f) == 1, "İkinci satır içi 1 dönmeli");
+            // 150% DPI: Header=48, Row=69
+            Check(RontgenLayerPopupForm.HitTestRowAt(20, 4, 0, 1.5f) == -1, "Başlık alanı -1 dönmeli");
+            Check(RontgenLayerPopupForm.HitTestRowAt(48 + 10, 4, 0, 1.5f) == 0, "İlk satır içi 0 dönmeli");
+            Check(RontgenLayerPopupForm.HitTestRowAt(48 + 69 + 10, 4, 0, 1.5f) == 1, "İkinci satır içi 1 dönmeli");
+
+            var blindPane = new WindowsElementInfo("preview:0", null, 0, "", "Pane", new WindowsElementSelector("42.1", "", "Pane", "SALTMPSUBFRAME", ""), new Rectangle(0, 0, 220, 270), false, false, "");
+            var namedPane = blindPane with { Name = "Sidebar" };
+            var button = new WindowsElementInfo("preview:0", null, 0, "Help", "Button", new WindowsElementSelector("42.2", "", "Button", "", "Help"), new Rectangle(0, 0, 60, 24), true, false, "");
+            Check(RontgenLayerPopupForm.IsBlindEmptySurface(new[] { blindPane }), "Unnamed single Pane must trigger blind banner");
+            Check(!RontgenLayerPopupForm.IsBlindEmptySurface(new[] { namedPane }), "Named Pane must not trigger blind banner");
+            Check(!RontgenLayerPopupForm.IsBlindEmptySurface(new[] { button }), "Button must not trigger blind banner");
+            Check(!RontgenLayerPopupForm.IsBlindEmptySurface(new[] { blindPane, button }), "Multi-layer list must not trigger blind banner");
+            Check(RontgenLayerPopupForm.ComputePopupSize(1, 1.0f, true).Height > RontgenLayerPopupForm.ComputePopupSize(1, 1.0f, false).Height, "Blind banner must increase popup height");
+
+            Check(PickerMiniHudForm.TruncateMiddle("Short window") == "Short window", "Short title must stay unchanged");
+            string longTitle = "Mikrobiyoloji s20) Subkutanöz Mikozlar - kopya2.docx — LibreOffice Writer";
+            string truncated = PickerMiniHudForm.TruncateMiddle(longTitle, 30, 15);
+            Check(truncated == longTitle[..30] + "..." + longTitle[^15..], $"Unexpected middle truncation: {truncated}");
         });
         Case("fake_invoke_detector_structural_masked_visual_and_provider_fallback", () => {
             var baseSnap = new InvokeStructuralSnapshot(true, "Bitti", false, false, 0, 0, false, "", (IntPtr)100, 10, 1);
@@ -4582,7 +4596,7 @@ internal static partial class CoreVerification
             Check(FakeInvokeDetector.DetectStructuralChange(baseSnap, baseSnap with { VisibleWindowCount = 2 }).Confirmed, "VisibleWindowCount değişimi doğrulanmalı");
             Check(FakeInvokeDetector.DetectStructuralChange(baseSnap, baseSnap with { ToggleState = 1 }).Confirmed, "ToggleState değişimi doğrulanmalı");
 
-            // 100 piksel: ilk 10 piksel hareketli (pre0=20, pre1=60 -> |40|>12) maskelenmeli; post'ta aynı 10 piksel değişse de Confirmed=false
+            // 100 px: first 10 px move (pre0=20, pre1=60 -> |40|>12) and must be masked; same 10 px changing post-action stays Confirmed=false
             byte[] pre0 = Enumerable.Repeat((byte)50, 100).ToArray();
             byte[] pre1 = Enumerable.Repeat((byte)50, 100).ToArray();
             byte[] post = Enumerable.Repeat((byte)50, 100).ToArray();
@@ -4590,12 +4604,12 @@ internal static partial class CoreVerification
             var maskedRes = FakeInvokeDetector.DetectMaskedVisualChange(pre0, pre1, post, 0.08);
             Check(!maskedRes.Confirmed, $"Hareketli bölge maskelenmeli; sonuç={maskedRes}");
 
-            // Statik alandan 10 piksel değişirse (10/90 = %11.1 >= %8) Confirmed=true
+            // Changing 10 px in the static area (10/90 = 11.1% >= 8%) yields Confirmed=true
             for (int i = 10; i < 20; i++) post[i] = 120;
             var visRes = FakeInvokeDetector.DetectMaskedVisualChange(pre0, pre1, post, 0.08);
             Check(visRes.Confirmed && visRes.ChangedRatio >= 0.08, $"Statik bölgedeki %10+ değişim doğrulanmalı; sonuç={visRes}");
 
-            // Provider fallback entegrasyonu
+            // Provider fallback integration
             var step = new WindowsMacroStep(WindowsStepKind.InvokeElement, new WindowsElementSelector("", "", "Button", "", "Bitti"), "");
             int invokeCount = 0, fallbackCount = 0;
             var safeProvider = new WindowsActionProvider
@@ -4642,7 +4656,7 @@ internal static partial class CoreVerification
         Case("adaptive_selector_bayesian_shrinkage_margin_and_cross_modal", () => {
             var toolBar = new WindowsSelectorPart("", "ToolBar", "", "Araçlar");
 
-            // 1) Bayesian tavan testi (ikon-only buton: AutomationId="" ve Name="" -> W_A=35, S_eff<=73.0)
+            // Bayesian ceiling for icon-only button (AutomationId="" and Name="" -> W_A=35, S_eff<=73.0)
             var iconExpected = new WindowsElementSelector("", "", "Button", "", "")
             {
                 PreviousSiblingName = "Ara",
@@ -4663,7 +4677,7 @@ internal static partial class CoreVerification
             Check(!iconUiaOnly.Accepted && iconUiaOnly.Reason == "below-threshold",
                 $"İkon-only buton tek başına UIA ile reddedilmeli; bulunan: {iconUiaOnly}");
 
-            // 2) Çapraz-modalite kilidi: NCC >= 0.88 kabul, 0.70 red
+            // Cross-modality lock: accept NCC >= 0.88, reject 0.70
             var iconBoostedOk = AdaptiveSelectorScorer.SelectBestAdaptive(
                 iconExpected,
                 new[] { ("btn", iconCandidate, (NormalizedRect?)null) },
@@ -4677,7 +4691,7 @@ internal static partial class CoreVerification
                 verifyVisualNcc: _ => 0.70);
             Check(!iconBoostedLow.Accepted, $"NCC=0.70 reddedilmeli; bulunan: {iconBoostedLow}");
 
-            // 3) Ölçekten bağımsız marj kapısı (fail-closed): "Kaydet" vs "Farklı Kaydet"
+            // Scale-independent margin gate (fail-closed): "Kaydet" vs "Farklı Kaydet"
             var saveExpected = new WindowsElementSelector("", "", "Button", "", "Kaydet")
             {
                 Ancestors = new List<WindowsSelectorPart> { toolBar }
@@ -4700,7 +4714,7 @@ internal static partial class CoreVerification
             Check(!narrowResult.Accepted && narrowResult.Reason == "margin-too-narrow",
                 $"Benzer iki adayda marj kapısı durmalı; bulunan: {narrowResult}");
 
-            // 4) Skip-Level Ancestors + sessiz güncelleme kurtarma
+            // Skip-level ancestors + silent update recovery
             var playlistExpected = new WindowsElementSelector("", "", "Button", "", "Çalma listesine ekle")
             {
                 Ancestors = new List<WindowsSelectorPart> { toolBar }
@@ -4729,18 +4743,18 @@ internal static partial class CoreVerification
 
             var candidates = new List<CachedUiaSnapshot>
             {
-                Snap(10, "Button", "Gizli", new Rectangle(100, 100, 100, 40), offscreen: true, rid: "0"), // 0: offscreen elenmeli
-                Snap(10, "Group", "", new Rectangle(149, 119, 2, 2), rid: "1"), // 1: 4px² mikro elenmeli
-                Snap(10, "Pane", "Viewport", new Rectangle(0, 0, 980, 760), rid: "2"), // 2: %90 tam-ekran kabuk elenmeli
-                Snap(10, "Pane", "", new Rectangle(80, 80, 300, 200), rid: "3"), // 3: boş Pane elenmeli
-                Snap(10, "Group", "", new Rectangle(80, 80, 280, 180), rid: "4"), // 4: boş Group elenmeli
-                Snap(10, "Custom", "", new Rectangle(90, 90, 260, 160), rid: "5"), // 5: boş Custom elenmeli
-                Snap(10, "Group", "Sarmal1", new Rectangle(100, 100, 100, 40), rid: "6"), // 6: IoU>0.90 (Button kazanmalı)
-                Snap(10, "Group", "Sarmal2", new Rectangle(101, 101, 99, 39), rid: "7"), // 7: IoU>0.90 (Button kazanmalı)
-                Snap(10, "Button", "Gönder", new Rectangle(100, 100, 100, 40), rid: "8"), // 8: Kazanan [0] Button
-                Snap(10, "Text", "Gönder", new Rectangle(130, 110, 40, 20), rid: "9"), // 9: İç küçük Text (<%70) [1]
-                Snap(10, "ListItem", "Satır", new Rectangle(60, 90, 350, 70), rid: "10"), // 10: Yapısal birim [2]
-                Snap(10, "ToolBar", "Araçlar", new Rectangle(20, 60, 500, 120), rid: "11"), // 11: Anlamsal bölge [3]
+                Snap(10, "Button", "Gizli", new Rectangle(100, 100, 100, 40), offscreen: true, rid: "0"), // 0: offscreen filtered out
+                Snap(10, "Group", "", new Rectangle(149, 119, 2, 2), rid: "1"), // 1: 4 px² micro element filtered out
+                Snap(10, "Pane", "Viewport", new Rectangle(0, 0, 980, 760), rid: "2"), // 2: 90% fullscreen shell filtered out
+                Snap(10, "Pane", "", new Rectangle(80, 80, 300, 200), rid: "3"), // 3: empty Pane filtered out
+                Snap(10, "Group", "", new Rectangle(80, 80, 280, 180), rid: "4"), // 4: empty Group filtered out
+                Snap(10, "Custom", "", new Rectangle(90, 90, 260, 160), rid: "5"), // 5: empty Custom filtered out
+                Snap(10, "Group", "Sarmal1", new Rectangle(100, 100, 100, 40), rid: "6"), // 6: IoU>0.90 (Button wins)
+                Snap(10, "Group", "Sarmal2", new Rectangle(101, 101, 99, 39), rid: "7"), // 7: IoU>0.90 (Button wins)
+                Snap(10, "Button", "Gönder", new Rectangle(100, 100, 100, 40), rid: "8"), // 8: winner [0] Button
+                Snap(10, "Text", "Gönder", new Rectangle(130, 110, 40, 20), rid: "9"), // 9: inner small Text (<70%) [1]
+                Snap(10, "ListItem", "Satır", new Rectangle(60, 90, 350, 70), rid: "10"), // 10: structural unit [2]
+                Snap(10, "ToolBar", "Araçlar", new Rectangle(20, 60, 500, 120), rid: "11"), // 11: semantic region [3]
             };
 
             var peeled = HitTestIouRetargeter.SelectPeeledLayerIndices(candidates, pt, win, expectedProcessId: 10, maxLayers: 5);
@@ -4749,13 +4763,13 @@ internal static partial class CoreVerification
                 $"Sıralama [8 Button, 9 Text, 10 ListItem, 11 ToolBar] olmalı; bulunan: {string.Join(",", peeled)}");
         });
         Case("builtin_touchpad_test_return_previous_and_radial_custom_shortcut", () => {
-            // 1) window.returnPrevious blok kataloğu ve MacroBlock5C desteği
+            // window.returnPrevious block catalog and MacroBlock5C support
             Check(MacroBlockCatalog.All.Any(b => b.Command == "window.returnPrevious"),
                 "MacroBlockCatalog içinde window.returnPrevious bulunmalı");
             Check(MacroBlock5C.Handles("window.returnPrevious"),
                 "MacroBlock5C.Handles('window.returnPrevious') true olmalı");
 
-            // 2) Yerleşik silinemez Touchpad Testi makrosu
+            // Built-in non-deletable Touchpad Test macro
             string tmpDir = Path.Combine(Path.GetTempPath(), "ct_builtin_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(tmpDir);
             try
@@ -4763,7 +4777,7 @@ internal static partial class CoreVerification
                 string storePath = Path.Combine(tmpDir, "ayarlar.json.windows.json");
                 using var service = new WindowsMacroService(storePath, () => new FazS4FakeDriver(), () => false);
                 service.EnsureBuiltInTouchpadTestMacro();
-                service.EnsureBuiltInTouchpadTestMacro(); // idempotent
+                service.EnsureBuiltInTouchpadTestMacro();
                 var testMacro = service.AutomationDefinitions.SingleOrDefault(d => d.Id == WindowsMacroService.BuiltInTouchpadTestId);
                 Check(testMacro != null && testMacro.Name == "Touchpad Test", "Touchpad Test makrosu oluşturulmalı");
                 Check(testMacro!.Steps.Count == 1
@@ -4852,7 +4866,7 @@ internal static partial class CoreVerification
                     }
                     Check(pillW >= 72 && pillH == 48 && pillDark && pillDot, "Sağ alt 'Test' rozeti koyu zemin ve yeşil nokta içermeli");
 
-                    // b001 regression: extended edge modes persist cleanly without violating kopru.cs ValidMode.
+                    // Extended edge modes must persist without violating kopru.cs ValidMode.
                     var edgeModel = new JsonVeriModeli();
                     foreach (var ext in new[] { "AppAudio", "MicVolume", "AppSlider" })
                     {
@@ -4887,7 +4901,7 @@ internal static partial class CoreVerification
                 try { Directory.Delete(tmpDir, true); } catch { }
             }
 
-            // 3) Halka menü özel kısayol ayrıştırma ve preset uyumluluğu
+            // Radial menu custom shortcut parsing and preset compatibility
             Check(RadialMenuTriggerPolicy.ResolveTrigger("ctrl+q") == "Ctrl+Q", "ctrl+q -> Ctrl+Q");
             Check(RadialMenuTriggerPolicy.TryGetKeyboardTrigger("ctrl+q", out int vkQ, out bool cQ, out bool aQ, out bool sQ)
                 && vkQ == 0x51 && cQ && !aQ && !sQ, "ctrl+q flags");
@@ -4897,7 +4911,7 @@ internal static partial class CoreVerification
             Check(RadialMenuTriggerPolicy.ResolveTrigger("a") == RadialMenuTriggerPolicy.Off, "Yalın harf reddedilmeli");
             Check(RadialMenuTriggerPolicy.ResolveTrigger("Alt+Oem3") == "Alt+Oem3", "Alt+Oem3 preseti korunmalı");
 
-            // 4) Anlaşılır sağ alt hata bildirim metinleri
+            // User-facing bottom-right error toast messages
             Check(StatusFormatter.FormatFriendlyError("beğen", new(AutomationStatus.Failed, "Öğe bulunamadı", Array.Empty<AutomationStepResult>()))
                 .Contains("not found on screen"), "Öğe bulunamadı açıklaması");
             Check(StatusFormatter.FormatFriendlyError("beğen", new(AutomationStatus.Failed, "Seçici birden fazla öğeyle eşleşiyor.", Array.Empty<AutomationStepResult>()))
@@ -5890,8 +5904,8 @@ internal static partial class CoreVerification
                 "Two-finger PTP lift with ContactCount=2 and TipSwitch=0 must stay Idle and untainted");
         });
         Case("paket1_bugfix_regressions_return_previous_parse_trigger_readtext_and_guard", () => {
-            // 1) window.returnPrevious yönlendirme düzeltmesi: MacroBlock4B.NeedsWindow dışında kalmalı,
-            //    MacroBlock5C.Execute doğrudan çağrıldığında reddetmeli, çalıştırıcı gerçek ReturnFocus çağırmalı.
+            // window.returnPrevious routing: exclude from MacroBlock4B.NeedsWindow, reject direct MacroBlock5C.Execute,
+            // and invoke real ReturnFocus from the runner.
             Check(!MacroBlock4B.NeedsWindow("window.returnPrevious"), "window.returnPrevious MacroBlock4B.NeedsWindow dışında kalmalı");
             Check(MacroBlock5C.Handles("window.returnPrevious"), "MacroBlock5C.Handles('window.returnPrevious') true kalmalı");
 
@@ -5929,7 +5943,7 @@ internal static partial class CoreVerification
             Check(resNoFg.Status == AutomationStatus.Verified && !fakeNoFg.Calls.Contains("returnFocus") && resNoFg.Steps[0].Message == "No previous window to return to.",
                 $"Önceki pencere yokken ReturnFocus çağrılmamalı: status={resNoFg.Status}, msg={resNoFg.Steps[0].Message}");
 
-            // 2) Ortak BridgeJsonHelpers.ParseTrigger ve BlueprintAdapter tetikleyici doğrulaması
+            // Shared BridgeJsonHelpers.ParseTrigger and BlueprintAdapter trigger validation
             Check(BridgeJsonHelpers.ParseTrigger(JsonSerializer.Deserialize<JsonElement>("""{"kind":"MultiPinch","fingers":3}""")) == TriggerRef.MultiPinch(3),
                 "MultiPinch ayrıştırılmalı");
             Check(BridgeJsonHelpers.ParseTrigger(JsonSerializer.Deserialize<JsonElement>("""{"kind":"MultiSpread","fingers":4}""")) == TriggerRef.MultiSpread(4),
@@ -5979,7 +5993,7 @@ internal static partial class CoreVerification
                 try { Directory.Delete(bpDir, true); } catch { }
             }
 
-            // 3) file.readText fallback varken OperationCanceledException yutmamalı
+            // file.readText must not swallow OperationCanceledException when a fallback exists
             var (fallbackText, usedFallback) = MacroBlock6C.ReadTextWithFallbackAsync(
                 "olmayan.txt", "yedek", CancellationToken.None,
                 (_, _, _) => Task.FromException<string>(new IOException("kilitli"))).GetAwaiter().GetResult();
@@ -5998,7 +6012,7 @@ internal static partial class CoreVerification
             }
             Check(cancelPropagated, "file.readText fallback varken OperationCanceledException yutmamalı");
 
-            // 4) DestructiveGuard bozuk PNG baytlarında fail-closed olmalı; null/boş 0.0 kalmalı
+            // DestructiveGuard fails closed on corrupt PNG bytes; null/empty stays 0.0
             Check(DestructiveGuard.ComputeSaturatedRedRatio(null) == 0.0, "null PNG için oran 0.0 kalmalı");
             Check(DestructiveGuard.ComputeSaturatedRedRatio(Array.Empty<byte>()) == 0.0, "boş PNG için oran 0.0 kalmalı");
             byte[] corruptPng = { 1, 2, 3, 4, 5 };
@@ -6008,7 +6022,7 @@ internal static partial class CoreVerification
                 $"Bozuk PNG güvenlik kapısında Blocked olmalı; bulunan={corruptRisk}");
         });
         Case("paket3_shadow_fallback_squirrel_caption_and_failure_bundle_diagnostics", () => {
-            // 1) WindowsUiaDriver.ShouldFallbackToShadowVisual
+            // WindowsUiaDriver.ShouldFallbackToShadowVisual
             using var canceledCts = new CancellationTokenSource();
             canceledCts.Cancel();
             Check(WindowsUiaDriver.ShouldFallbackToShadowVisual(new WindowsOperationException("yok") { ElementAbsent = true }, CancellationToken.None),
@@ -6026,7 +6040,7 @@ internal static partial class CoreVerification
             Check(!WindowsUiaDriver.ShouldFallbackToShadowVisual(new WindowsOperationException("Gönderilmiş olabilir", mayHaveChangedApplication: true), CancellationToken.None),
                 "MayHaveChangedApplication ShadowVisual yedeğine düşmemeli");
 
-            // 2) WindowsWindowDiscovery.TryParseSquirrelAppFolder
+            // WindowsWindowDiscovery.TryParseSquirrelAppFolder
             Check(WindowsWindowDiscovery.TryParseSquirrelAppFolder("app-1.0.9015", out var v1) && v1 == new Version(1, 0, 9015),
                 "app-1.0.9015 Squirrel klasörü olarak tanınmalı");
             Check(WindowsWindowDiscovery.TryParseSquirrelAppFolder("app-2.1.0-beta", out var v2) && v2 == new Version(2, 1, 0),
@@ -6034,7 +6048,7 @@ internal static partial class CoreVerification
             Check(!WindowsWindowDiscovery.TryParseSquirrelAppFolder("Application", out _),
                 "Application Squirrel klasörü olmamalı");
 
-            // 3) MacroFailureBundle.CaptureCore yakalama hatasını primaryHint sırasını bozmadan diagnosticHints içine eklemeli
+            // MacroFailureBundle.CaptureCore appends capture error to diagnosticHints without reordering primaryHint
             string tempRoot = Path.Combine(Path.GetTempPath(), "ct-paket3-fb-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(tempRoot);
             try
@@ -6073,49 +6087,49 @@ internal static partial class CoreVerification
                 try { Directory.Delete(tempRoot, true); } catch { }
             }
         });
-        Case("xray_scorer_ranks_button_over_text_wrapper_and_offscreen", () => {
+        Case("rontgen_scorer_ranks_button_over_text_wrapper_and_offscreen", () => {
             var win = new Rectangle(0, 0, 1280, 720);
             static CachedUiaSnapshot Snap(string ct, string name, string autoId, string cls, Rectangle bounds, bool offscreen = false, string aria = "")
                 => new(100, 50000, ct, name, autoId, cls, "Chrome", bounds, offscreen, aria, "", "", "", 0, "1.2");
 
-            var btn = XRayLayerScorer.Score(new XRayLayerScoreInput(
+            var btn = RontgenLayerScorer.Score(new RontgenLayerScoreInput(
                 Snap("Button", "Clear Events", "clear-btn", "btn", new Rectangle(100, 100, 120, 36), aria: "button"),
                 win, HasInvoke: true, IsFakeInvoke: false, HasToggle: false, HasRangeValue: false,
                 HasValue: false, HasText: false, HasExpandCollapse: false, HasSelectionItem: false,
                 IsReadOnly: false, IsOpaqueOverlay: false));
 
-            var text = XRayLayerScorer.Score(new XRayLayerScoreInput(
+            var text = RontgenLayerScorer.Score(new RontgenLayerScoreInput(
                 Snap("Text", "Clear Events", "", "", new Rectangle(108, 108, 100, 20)),
                 win, HasInvoke: false, IsFakeInvoke: false, HasToggle: false, HasRangeValue: false,
                 HasValue: false, HasText: false, HasExpandCollapse: false, HasSelectionItem: false,
                 IsReadOnly: true, IsOpaqueOverlay: false));
 
-            var wrapper = XRayLayerScorer.Score(new XRayLayerScoreInput(
+            var wrapper = RontgenLayerScorer.Score(new RontgenLayerScoreInput(
                 Snap("Pane", "", "", "", new Rectangle(0, 0, 1200, 680)),
                 win, HasInvoke: false, IsFakeInvoke: false, HasToggle: false, HasRangeValue: false,
                 HasValue: false, HasText: false, HasExpandCollapse: false, HasSelectionItem: false,
                 IsReadOnly: true, IsOpaqueOverlay: false));
 
-            var offscreen = XRayLayerScorer.Score(new XRayLayerScoreInput(
+            var offscreen = RontgenLayerScorer.Score(new RontgenLayerScoreInput(
                 Snap("Button", "Hidden", "", "", new Rectangle(0, 0, 0, 0), offscreen: true),
                 win, HasInvoke: true, IsFakeInvoke: false, HasToggle: false, HasRangeValue: false,
                 HasValue: false, HasText: false, HasExpandCollapse: false, HasSelectionItem: false,
                 IsReadOnly: false, IsOpaqueOverlay: false));
 
-            Check(btn.Bucket == XRayLayerBucket.Functional && btn.Score >= 80, $"Button yüksek puan almalı: {btn.Score}");
+            Check(btn.Bucket == RontgenLayerBucket.Functional && btn.Score >= 80, $"Button yüksek puan almalı: {btn.Score}");
             Check(btn.Score > text.Score && text.Score > wrapper.Score && wrapper.Score >= offscreen.Score,
                 $"Sıra hatalı: btn={btn.Score}, text={text.Score}, wrapper={wrapper.Score}, off={offscreen.Score}");
-            Check(offscreen.Bucket == XRayLayerBucket.Infrastructure, $"Offscreen Infrastructure olmalı: {offscreen.Bucket}");
+            Check(offscreen.Bucket == RontgenLayerBucket.Infrastructure, $"Offscreen Infrastructure olmalı: {offscreen.Bucket}");
         });
-        Case("xray_scorer_fake_invoke_never_beats_real_button", () => {
+        Case("rontgen_scorer_fake_invoke_never_beats_real_button", () => {
             var win = new Rectangle(0, 0, 1280, 720);
-            var fakeGroup = XRayLayerScorer.Score(new XRayLayerScoreInput(
+            var fakeGroup = RontgenLayerScorer.Score(new RontgenLayerScoreInput(
                 new CachedUiaSnapshot(100, 50026, "Group", "Save", "", "", "Chrome", new Rectangle(100, 100, 100, 36), false, "", "", "", "", 0, "1.3"),
                 win, HasInvoke: true, IsFakeInvoke: true, HasToggle: false, HasRangeValue: false,
                 HasValue: false, HasText: false, HasExpandCollapse: false, HasSelectionItem: false,
                 IsReadOnly: true, IsOpaqueOverlay: false));
 
-            var realBtn = XRayLayerScorer.Score(new XRayLayerScoreInput(
+            var realBtn = RontgenLayerScorer.Score(new RontgenLayerScoreInput(
                 new CachedUiaSnapshot(100, 50000, "Button", "Save", "", "", "Chrome", new Rectangle(100, 100, 100, 36), false, "button", "", "", "", 0, "1.4"),
                 win, HasInvoke: true, IsFakeInvoke: false, HasToggle: false, HasRangeValue: false,
                 HasValue: false, HasText: false, HasExpandCollapse: false, HasSelectionItem: false,
@@ -6124,32 +6138,32 @@ internal static partial class CoreVerification
             Check(fakeGroup.Badges.Contains("Fake Invoke"), "FakeInvoke rozeti olmalı.");
             Check(realBtn.Score > fakeGroup.Score, $"Gerçek Button FakeInvoke Group'u geçmeli: btn={realBtn.Score}, fake={fakeGroup.Score}");
         });
-        Case("xray_scorer_richedit_document_is_functional_editor", () => {
+        Case("rontgen_scorer_richedit_document_is_functional_editor", () => {
             var win = new Rectangle(0, 0, 1280, 720);
-            var doc = XRayLayerScorer.Score(new XRayLayerScoreInput(
+            var doc = RontgenLayerScorer.Score(new RontgenLayerScoreInput(
                 new CachedUiaSnapshot(200, 50030, "Document", "Text editor", "", "RichEditD2DPT", "Win32", new Rectangle(20, 80, 600, 400), false, "", "", "", "", 0, "2.1"),
                 win, HasInvoke: false, IsFakeInvoke: false, HasToggle: false, HasRangeValue: false,
                 HasValue: true, HasText: true, HasExpandCollapse: false, HasSelectionItem: false,
                 IsReadOnly: false, IsOpaqueOverlay: false));
 
-            Check(doc.RoleLabel == "Editor" && doc.Score >= 60 && doc.Bucket == XRayLayerBucket.Functional,
+            Check(doc.RoleLabel == "Editor" && doc.Score >= 60 && doc.Bucket == RontgenLayerBucket.Functional,
                 $"RichEditD2DPT Editor >= 60 olmalı: score={doc.Score}, role={doc.RoleLabel}");
         });
-        Case("xray_scorer_unstable_web_id_penalized_and_opaque_overlay_demoted", () => {
+        Case("rontgen_scorer_unstable_web_id_penalized_and_opaque_overlay_demoted", () => {
             var win = new Rectangle(0, 0, 1280, 720);
-            var durable = XRayLayerScorer.Score(new XRayLayerScoreInput(
+            var durable = RontgenLayerScorer.Score(new RontgenLayerScoreInput(
                 new CachedUiaSnapshot(100, 50000, "Button", "OK", "confirm-btn", "", "Chrome", new Rectangle(100, 100, 90, 34), false, "", "", "", "", 0, "3.1"),
                 win, HasInvoke: true, IsFakeInvoke: false, HasToggle: false, HasRangeValue: false,
                 HasValue: false, HasText: false, HasExpandCollapse: false, HasSelectionItem: false,
                 IsReadOnly: false, IsOpaqueOverlay: false));
 
-            var unstable = XRayLayerScorer.Score(new XRayLayerScoreInput(
+            var unstable = RontgenLayerScorer.Score(new RontgenLayerScoreInput(
                 new CachedUiaSnapshot(100, 50000, "Button", "OK", "react-aria-984312345", "", "Chrome", new Rectangle(100, 100, 90, 34), false, "", "", "", "", 0, "3.2"),
                 win, HasInvoke: true, IsFakeInvoke: false, HasToggle: false, HasRangeValue: false,
                 HasValue: false, HasText: false, HasExpandCollapse: false, HasSelectionItem: false,
                 IsReadOnly: false, IsOpaqueOverlay: false));
 
-            var overlay = XRayLayerScorer.Score(new XRayLayerScoreInput(
+            var overlay = RontgenLayerScorer.Score(new RontgenLayerScoreInput(
                 new CachedUiaSnapshot(100, 50033, "Pane", "", "", "", "Chrome", new Rectangle(0, 0, 500, 400), false, "", "", "", "", 0, "3.3"),
                 win, HasInvoke: false, IsFakeInvoke: false, HasToggle: false, HasRangeValue: false,
                 HasValue: false, HasText: false, HasExpandCollapse: false, HasSelectionItem: false,
@@ -6157,7 +6171,7 @@ internal static partial class CoreVerification
 
             Check(durable.Score > unstable.Score, $"Kalıcı ID kırılgan ID'yi geçmeli: durable={durable.Score}, unstable={unstable.Score}");
             Check(unstable.Badges.Contains("Fragile ID"), "Kırılgan ID rozeti olmalı.");
-            Check(overlay.Bucket == XRayLayerBucket.Infrastructure, $"Opak overlay Infrastructure olmalı: {overlay.Score}");
+            Check(overlay.Bucket == RontgenLayerBucket.Infrastructure, $"Opak overlay Infrastructure olmalı: {overlay.Score}");
         });
         Case("paketB_missing_delay_warning_and_long_delay_hint", () => {
             var emptySel = new WindowsElementSelector("", "", "", "", "");
@@ -6214,7 +6228,6 @@ internal static partial class CoreVerification
             Console.WriteLine($"{label,-26} | kare={n,3} | ort={avg,5:F2} ms | p95={p95,5:F2} ms | max={max,5:F2} ms | GC={kbPerFrame,5:F2} KB/kare");
         }
 
-        // JIT warmup
         var warmupG = new EbruGestureEngine();
         warmupG.BeginStroke(80, 70, 0, false);
         warmupG.MoveTo(220, 140, 16);
@@ -6351,7 +6364,7 @@ internal static partial class CoreVerification
         var v2 = GestureRecognizerV2.Compile(templates);
         compileSw.Stop();
 
-        _ = v2.Recognize(SynthV(0f, 0.5f)); // JIT warmup
+        _ = v2.Recognize(SynthV(0f, 0.5f));
 
         var positives = new (string Expected, List<PointF2D> Pts)[]
         {
@@ -6441,7 +6454,7 @@ internal static partial class CoreVerification
             pts.Add(new PointF2D(p1.Item1 + (p2.Item1 - p1.Item1) * t, p1.Item2 + (p2.Item2 - p1.Item2) * t, 0));
         }
         if (addLiftOffHook)
-            pts.Add(new PointF2D(246f, 68f, 0)); // Keskin >90 derece %3-4 kalkis cengeli
+            pts.Add(new PointF2D(246f, 68f, 0)); // Sharp >90 deg 3-4% lift-off hook
         return RotatePoints(pts, tiltDeg);
     }
 
@@ -6776,7 +6789,6 @@ internal static partial class CoreVerification
             Check(store.Snapshot().Bindings.Any(b => b.Id == binding.Id) && !store.AvailableGestures(AyarlarYoneticisi.KopyaAl()).Contains(gesture.Id), "UI deletion silently deleted binding");
             store.DeleteBinding(binding.Id); tabs.SelectedIndex = 1;
         });
-        // "ui_legacy_shortcut_is_read_only_and_preserves_source" kaldırıldı (28 ekim 2026): Eski kısayollar sayfası kullanıcı kararıyla kaldırıldı, eski kayıtlar silindi.
         Case("ui_cursor_training_confirmation_releases", () => {
             tabs.SelectedIndex = 0;
             canvas.EgitimModunuBaslat("UI_CURSOR");
@@ -6826,7 +6838,6 @@ internal static partial class CoreVerification
             Check(!cursorCapture.IsCaptured, "disabled setting captured");
             canvas.ProcessExternalTouch(500, 200, false); toggle.Checked = true;
         });
-        // "ui_legacy_delete_disabled_preserves_source" kaldırıldı (28 ekim 2026): Eski kısayollar sayfası kullanıcı kararıyla kaldırıldı, eski kayıtlar silindi.
         Case("ui_trace_first_touch_blank_and_initial_curve_has_no_chord", () => {
             canvas.EgitimiIptalEt(); canvas.ProcessExternalTouch(0, 0, false);
             uiTime += 10; canvas.ProcessExternalTouch(600, 180, true);

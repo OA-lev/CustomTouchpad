@@ -71,8 +71,7 @@ internal sealed partial class MacroEditorAdapter
         _pickTracker.Reset();
         _pickerStatusText = null;
         _pickerStatusError = false;
-        _pendingCapturedTemplateId = null;
-        _pendingCapturedTemplateName = null;
+        ClearPendingCapturedArea();
         ClearPreviewState();
 
         RunOnUiThread(() =>
@@ -92,8 +91,8 @@ internal sealed partial class MacroEditorAdapter
     private void CancelPickerInternal()
     {
         _pendingAmbiguousPick = null;
-        _pendingCapturedTemplateId = null;
-        _pendingCapturedTemplateName = null;
+        _isPickingElement = false;
+        ClearPendingCapturedArea();
         if (_draft.Steps.Count == 0 && _draft.Target != null)
         {
             _draft.ClearTargetIfEmpty();
@@ -145,8 +144,8 @@ internal sealed partial class MacroEditorAdapter
                 int selIdx = _hoverLayerIndex;
                 RunOnUiThread(() =>
                 {
-                    _xrayPopup ??= new XRayLayerPopupForm();
-                    _xrayPopup.ShowLayers(
+                    _rontgenPopup ??= new RontgenLayerPopupForm();
+                    _rontgenPopup.ShowLayers(
                         pt,
                         layers,
                         selIdx,
@@ -155,7 +154,7 @@ internal sealed partial class MacroEditorAdapter
                             _hoverLayerIndex = pickedIdx;
                             _ = HandlePointPickedAsync(win, pt);
                         },
-                        () => UnfreezeXRay());
+                        () => UnfreezeRontgen());
                 });
             }
         };
@@ -195,19 +194,19 @@ internal sealed partial class MacroEditorAdapter
         return picker;
     }
 
-    private void UnfreezeXRay()
+    private void UnfreezeRontgen()
     {
         _frozenInspection = null;
         _frozenPoint = null;
         _frozenWindow = IntPtr.Zero;
-        RunOnUiThread(() => _xrayPopup?.HidePopup());
+        RunOnUiThread(() => _rontgenPopup?.HidePopup());
     }
 
     private void ResetMenuPreview()
     {
         _menuHoverInspection = null;
         _hoverLayerIndex = 0;
-        UnfreezeXRay();
+        UnfreezeRontgen();
     }
 
     private WindowsInspection? MenuPreviewAt(IntPtr window, Point point)
@@ -233,7 +232,7 @@ internal sealed partial class MacroEditorAdapter
         _hoverInspection = null;
         _menuHoverInspection = null;
         _hoverLayerIndex = 0;
-        UnfreezeXRay();
+        UnfreezeRontgen();
     }
 
     private async void HandlePointPreviewRequested(IntPtr window, Point point)
@@ -271,7 +270,7 @@ internal sealed partial class MacroEditorAdapter
         catch (OperationCanceledException) when (cts.IsCancellationRequested) { }
         catch
         {
-            // Önizleme hatası ana seçimi engellemez.
+            // Preview failure must not block the pick.
         }
         finally
         {
@@ -306,7 +305,7 @@ internal sealed partial class MacroEditorAdapter
                 pickPoint = _frozenPoint.Value;
                 int pickIdx = Math.Clamp(_hoverLayerIndex, 0, _frozenInspection.Elements.Count - 1);
                 string? pickRid = _frozenInspection.Elements[pickIdx].Selector.RuntimeId;
-                UnfreezeXRay();
+                UnfreezeRontgen();
                 WindowsUiaDriver.SetPendingPickLayer(pickIdx, pickRid);
             }
             else if (_hoverLayerIndex > 0 && _hoverInspection != null && _hoverLayerIndex < _hoverInspection.Elements.Count)
@@ -319,7 +318,17 @@ internal sealed partial class MacroEditorAdapter
                 WindowsUiaDriver.SetPendingPickLayer(-1, null);
             }
             _hoverLayerIndex = 0;
-            var inspection = await service.InspectPointAsync(pickWindow, pickPoint, CancellationToken.None);
+            _isPickingElement = true;
+            RunOnUiThread(() => SyncPickerHud("Picking element..."));
+            WindowsInspection inspection;
+            try
+            {
+                inspection = await service.InspectPointAsync(pickWindow, pickPoint, CancellationToken.None);
+            }
+            finally
+            {
+                _isPickingElement = false;
+            }
             var element = inspection.PointElement
                 ?? inspection.Elements.Where(e => e.Bounds.Contains(pickPoint)).OrderByDescending(e => e.Depth).FirstOrDefault()
                 ?? throw new InvalidOperationException("No selectable element found at this point.");

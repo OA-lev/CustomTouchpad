@@ -9,11 +9,11 @@ using System.Windows.Forms;
 namespace CustomTouchpad;
 
 /// <summary>
-/// Non-activating, topmost X-Ray layer popup shown when scrolling the mouse wheel
+/// Non-activating, topmost Rontgen layer popup shown when scrolling the mouse wheel
 /// during element picking. Uses WS_EX_NOACTIVATE + WM_MOUSEACTIVATE=MA_NOACTIVATE
 /// so transient menus and popups stay open while browsing or clicking a layer.
 /// </summary>
-internal sealed class XRayLayerPopupForm : Form
+internal sealed class RontgenLayerPopupForm : Form
 {
     private const int WsExNoActivate = 0x08000000;
     private const int WsExToolWindow = 0x00000080;
@@ -25,18 +25,28 @@ internal sealed class XRayLayerPopupForm : Form
     private const int RowHeight = 46;
     private const int MaxVisibleRows = 8;
     private const int PopupWidth = 396;
+    private const int BlindBannerHeight = 72;
     private const int FooterHeight = 24;
 
     private float DpiScale => Math.Clamp(DeviceDpi / 96f, 1.0f, 3.0f);
     private int S(int px) => ScalePx(px, DpiScale);
     private static int ScalePx(int px, float dpiScale) => Math.Max(1, (int)Math.Round(px * Math.Clamp(dpiScale, 1.0f, 3.0f)));
 
-    internal static Size ComputePopupSize(int visibleRows, float dpiScale)
+    internal static bool IsBlindEmptySurface(IReadOnlyList<WindowsElementInfo> layers)
+    {
+        if (layers == null || layers.Count != 1) return false;
+        var only = layers[0];
+        if (only.ControlType is not ("Pane" or "Window" or "Menu" or "Custom")) return false;
+        return string.IsNullOrWhiteSpace(only.Name) && string.IsNullOrWhiteSpace(only.Selector.AutomationId);
+    }
+
+    internal static Size ComputePopupSize(int visibleRows, float dpiScale, bool showBlindBanner = false)
     {
         int rows = Math.Clamp(visibleRows, 1, MaxVisibleRows);
+        int bannerH = showBlindBanner ? ScalePx(BlindBannerHeight, dpiScale) : 0;
         return new Size(
             ScalePx(PopupWidth, dpiScale),
-            ScalePx(HeaderHeight, dpiScale) + rows * ScalePx(RowHeight, dpiScale) + ScalePx(FooterHeight, dpiScale));
+            ScalePx(HeaderHeight, dpiScale) + rows * ScalePx(RowHeight, dpiScale) + bannerH + ScalePx(FooterHeight, dpiScale));
     }
 
     internal static int HitTestRowAt(int y, int totalCount, int scrollOffset, float dpiScale)
@@ -54,6 +64,8 @@ internal sealed class XRayLayerPopupForm : Form
     private readonly Font _rowTitleFont = new("Segoe UI", 8.75f, FontStyle.Bold);
     private readonly Font _rowMetaFont = new("Segoe UI", 7.75f, FontStyle.Regular);
     private readonly Font _scoreFont = new("Segoe UI", 8.0f, FontStyle.Bold);
+    private readonly Font _blindTitleFont = new("Segoe UI", 10.5f, FontStyle.Bold);
+    private readonly Font _blindBodyFont = new("Segoe UI", 8.5f, FontStyle.Regular);
 
     private IReadOnlyList<WindowsElementInfo> _layers = Array.Empty<WindowsElementInfo>();
     private int _selectedIndex;
@@ -84,8 +96,9 @@ internal sealed class XRayLayerPopupForm : Form
         base.WndProc(ref m);
     }
 
-    public XRayLayerPopupForm()
+    public RontgenLayerPopupForm()
     {
+        UiTheme.SetTheme(AyarlarYoneticisi.AktifAyarlar.tema);
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
         TopMost = true;
@@ -119,6 +132,7 @@ internal sealed class XRayLayerPopupForm : Form
             return;
         }
 
+        UiTheme.SetTheme(AyarlarYoneticisi.AktifAyarlar.tema);
         _layers = layers;
         _selectedIndex = Math.Clamp(selectedIndex, 0, layers.Count - 1);
         _onPickIndex = onPickIndex;
@@ -131,7 +145,8 @@ internal sealed class XRayLayerPopupForm : Form
         _scrollOffset = Math.Clamp(_scrollOffset, 0, Math.Max(0, layers.Count - MaxVisibleRows));
 
         int visibleCount = Math.Min(MaxVisibleRows, layers.Count);
-        Size targetSize = ComputePopupSize(visibleCount, DpiScale);
+        bool blind = IsBlindEmptySurface(layers);
+        Size targetSize = ComputePopupSize(visibleCount, DpiScale, blind);
         if (Size != targetSize)
             Size = targetSize;
 
@@ -231,7 +246,7 @@ internal sealed class XRayLayerPopupForm : Form
         }
 
         using (var hdrText = new SolidBrush(fg))
-            g.DrawString($"X-Ray Layers (Locked · {_layers.Count})", _headerFont, hdrText, new PointF(S(10), S(8)));
+            g.DrawString($"Rontgen Layers (Locked · {_layers.Count})", _headerFont, hdrText, new PointF(S(10), S(8)));
         using (var escBrush = new SolidBrush(muted))
         using (var sfRight = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center })
             g.DrawString("Esc / R-Click: Unlock", _rowMetaFont, escBrush, new RectangleF(0, 0, Width - S(10), headerH), sfRight);
@@ -263,7 +278,7 @@ internal sealed class XRayLayerPopupForm : Form
                 g.DrawLine(sepPen, S(8), ry, Width - S(8), ry);
             }
 
-            int score = XRayLayerScorer.ParseScore(el.Method, -1);
+            int score = RontgenLayerScorer.ParseScore(el.Method, -1);
             Color dotColor = score >= 55 ? green : score >= 25 ? amber : gray;
             using (var dotBrush = new SolidBrush(dotColor))
                 g.FillEllipse(dotBrush, S(11), ry + S(11), S(8), S(8));
@@ -300,6 +315,25 @@ internal sealed class XRayLayerPopupForm : Form
                 g.DrawString(meta, _rowMetaFont, metaBrush, new RectangleF(S(52), ry + S(24), Math.Max(10, Width - S(62)), S(16)), sfMeta);
         }
 
+        if (IsBlindEmptySurface(_layers))
+        {
+            int by = headerH + visibleCount * rowH + S(6);
+            int bh = S(BlindBannerHeight) - S(12);
+            var bannerRect = new Rectangle(S(8), by, Width - S(16), bh);
+            Color bannerBg = dark ? Color.FromArgb(0x2D, 0x24, 0x14) : Color.FromArgb(0xFD, 0xF3, 0xDF);
+            Color bannerBorder = dark ? Color.FromArgb(0xD9, 0xA4, 0x41) : Color.FromArgb(0xB7, 0x79, 0x1F);
+            Color bannerTitle = dark ? Color.FromArgb(0xFF, 0xF3, 0xD6) : Color.FromArgb(0x5B, 0x37, 0x06);
+            Color bannerBody = dark ? Color.FromArgb(0xDD, 0xD4, 0xC2) : Color.FromArgb(0x4A, 0x3E, 0x2D);
+            using (var bBg = new SolidBrush(bannerBg))
+                g.FillRectangle(bBg, bannerRect);
+            using (var bPen = new Pen(bannerBorder, 1.5f))
+                g.DrawRectangle(bPen, bannerRect);
+            using (var tBrush = new SolidBrush(bannerTitle))
+                g.DrawString("0 UIA elements exposed here", _blindTitleFont, tBrush, new RectangleF(bannerRect.X + S(10), bannerRect.Y + S(6), bannerRect.Width - S(20), S(20)));
+            using (var dBrush = new SolidBrush(bannerBody))
+                g.DrawString("App draws this popup without accessibility items. Use CAPTURE SCREEN REGION or arrow keys / Enter.", _blindBodyFont, dBrush, new RectangleF(bannerRect.X + S(10), bannerRect.Y + S(28), bannerRect.Width - S(20), bh - S(32)));
+        }
+
         int fy = Height - footerH;
         using (var sepPen = new Pen(border, 1))
             g.DrawLine(sepPen, 0, fy, Width, fy);
@@ -321,6 +355,8 @@ internal sealed class XRayLayerPopupForm : Form
             _rowTitleFont.Dispose();
             _rowMetaFont.Dispose();
             _scoreFont.Dispose();
+            _blindTitleFont.Dispose();
+            _blindBodyFont.Dispose();
         }
         base.Dispose(disposing);
     }

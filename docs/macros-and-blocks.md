@@ -10,7 +10,7 @@ CustomTouchpad macros are assembled visually in **Macros** (Block Macro Editor) 
 Use **Pick element (Ctrl+Click)** (`Ctrl + Click`) on a button, input box, or control in a target window to record it. Instead of blindly clicking screen coordinates, CustomTouchpad verifies the window and control first:
 
 - Uses **UI Automation 3** when the app exposes reliable control metadata.
-- **X-Ray Layer Picker (mouse wheel):** Scrolling the mouse wheel while hovering freezes the hit-test stack (up to 14 layers) inside a non-activating (`WS_EX_NOACTIVATE`) popup so transient menus stay open. Layers are ranked deterministically (`0–100`) by real interactivity, selector durability, and geometry (with `Fake Invoke` excluded and offscreen layers pinned to the bottom), and clicking a row picks that exact `RuntimeId`.
+- **Rontgen Layer Picker (mouse wheel):** Scrolling the mouse wheel while hovering freezes the hit-test stack (up to 14 layers) inside a non-activating (`WS_EX_NOACTIVATE`) popup so transient menus stay open. Layers are ranked deterministically (`0–100`) by real interactivity, selector durability, and geometry (with `Fake Invoke` excluded and offscreen layers pinned to the bottom), and clicking a row picks that exact `RuntimeId`.
 - For nameless toolbar or sidebar icons (common in Discord, browsers, and Electron apps), recording falls back to **container-scoped visual matching** inside that window region.
 - If the target window is missing, obscured, or changed beyond recognition, the macro stops and asks instead of clicking the wrong button.
 
