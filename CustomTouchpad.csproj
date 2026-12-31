@@ -17,13 +17,13 @@
     <Compile Remove="web-ui\**" />
     <None Remove="web-ui\**" />
     <Content Remove="web-ui\**" />
-    <EmbeddedResource Include="ElectronDomRuntime.js" LogicalName="CustomTouchpad.Electron.DomRuntime.js" />
+    <EmbeddedResource Include="src\Automation\Electron\ElectronDomRuntime.js" LogicalName="CustomTouchpad.Electron.DomRuntime.js" />
     <EmbeddedResource Include="assets\icons\app.ico" LogicalName="CustomTouchpad.Icons.app.ico" />
     <EmbeddedResource Include="assets\icons\tray-command.ico" LogicalName="CustomTouchpad.Icons.tray-command.ico" />
     <EmbeddedResource Include="assets\icons\tray-diagnostic.ico" LogicalName="CustomTouchpad.Icons.tray-diagnostic.ico" />
     <EmbeddedResource Include="assets\icons\tray-paused.ico" LogicalName="CustomTouchpad.Icons.tray-paused.ico" />
-    <None Update="ElectronFixture.html" CopyToOutputDirectory="PreserveNewest" TargetPath="electron-fixture\index.html" />
-    <None Update="ElectronFrameFixture.html" CopyToOutputDirectory="PreserveNewest" TargetPath="electron-fixture\frame.html" />
+    <None Update="src\Automation\Electron\ElectronFixture.html" CopyToOutputDirectory="PreserveNewest" TargetPath="electron-fixture\index.html" />
+    <None Update="src\Automation\Electron\ElectronFrameFixture.html" CopyToOutputDirectory="PreserveNewest" TargetPath="electron-fixture\frame.html" />
     <None Update="wwwroot\**\*" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="FlaUI.UIA3" Version="5.0.0" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />

@@ -71,7 +71,7 @@ function Invoke-Gate {
 try {
     # 1. Static ConfigureAwait(false) gate in UI layers
     Invoke-Gate "static_configure_await_gate" {
-        $Dirs = @("UiBridge", "UiHost", "Overlay") | ForEach-Object { Join-Path $RepoRoot $_ } | Where-Object { Test-Path $_ }
+        $Dirs = @("src\UiBridge", "src\UiHost", "src\Overlay") | ForEach-Object { Join-Path $RepoRoot $_ } | Where-Object { Test-Path $_ }
         $Hits = @()
         foreach ($d in $Dirs) {
             $Matches = Select-String -Path (Join-Path $d "*.cs") -Pattern 'ConfigureAwait\(false\)' -ErrorAction SilentlyContinue
@@ -87,7 +87,7 @@ try {
 
     # 2. Protected files gate
     Invoke-Gate "static_protected_files_gate" {
-        $Protected = @("tusmakrosu.cs", "makro.cs", "CustomTouchpad.csproj", "ayarlar.json", "kopru.cs", "calisma-hafizasi.md")
+        $Protected = @("src/Core/tusmakrosu.cs", "src/Core/makro.cs", "CustomTouchpad.csproj", "ayarlar.json", "src/Core/kopru.cs", "calisma-hafizasi.md")
         $Changed = @(git diff --name-only 2>$null)
         if ($LASTEXITCODE -ne 0) {
             throw "git diff failed with exit code $LASTEXITCODE"

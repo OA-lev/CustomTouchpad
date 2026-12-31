@@ -144,7 +144,7 @@ internal static class TestHookProtocol
     }
     // The build source identifies this project's root; an arbitrary working directory cannot widen it.
     private static string SourceProjectRoot([System.Runtime.CompilerServices.CallerFilePath] string source = "")
-        => Path.GetDirectoryName(source)!;
+        => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, "..", ".."));
     internal static bool AllowedLinks(string path, string directory, uint expected, IReadOnlyList<string> names,
         string realDirectory, string projectRoot, out bool driveLinks)
     {

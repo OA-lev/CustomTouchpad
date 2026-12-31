@@ -3156,9 +3156,11 @@ internal static partial class CoreVerification
             Check(railEdgeEvent != null, "Sliding vertically inside the thin left rail (x=2.5%) MUST emit LeftEdge.");
 
             // Confirm CanvasInput.CancelContact clears _pendingEdgeTap and _pendingEdgeTapDeadline.
-            string canvasSourcePath = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "CanvasInput.cs");
+            string canvasSourcePath = Path.Combine(AppContext.BaseDirectory, "..", "..", "src", "Core", "CanvasInput.cs");
             if (!File.Exists(canvasSourcePath))
-                canvasSourcePath = Path.GetFullPath("CanvasInput.cs");
+                canvasSourcePath = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "src", "Core", "CanvasInput.cs");
+            if (!File.Exists(canvasSourcePath))
+                canvasSourcePath = Path.GetFullPath(Path.Combine("src", "Core", "CanvasInput.cs"));
             string canvasSrc = File.ReadAllText(canvasSourcePath);
             int cancelIdx = canvasSrc.IndexOf("public void CancelContact(", StringComparison.Ordinal);
             Check(cancelIdx >= 0, "CancelContact method must exist.");
@@ -5728,9 +5730,11 @@ internal static partial class CoreVerification
             Check(hybridOnKeys.Contains("TwoFingerTapEnabled"), "Hybrid Frame must include TwoFingerTapEnabled when toggle is true.");
         });
         Case("dilim1_hybrid_hold_never_dispatches_full_surface_region_hold_and_supports_edge_hold", () => {
-            string canvasPath = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "CanvasInput.cs");
+            string canvasPath = Path.Combine(AppContext.BaseDirectory, "..", "..", "src", "Core", "CanvasInput.cs");
             if (!File.Exists(canvasPath))
-                canvasPath = Path.GetFullPath("CanvasInput.cs");
+                canvasPath = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "src", "Core", "CanvasInput.cs");
+            if (!File.Exists(canvasPath))
+                canvasPath = Path.GetFullPath(Path.Combine("src", "Core", "CanvasInput.cs"));
             string src = File.ReadAllText(canvasPath);
             int holdIdx = src.IndexOf("_contacts.HoldArmed += point => {", StringComparison.Ordinal);
             Check(holdIdx >= 0, "HoldArmed handler must exist.");

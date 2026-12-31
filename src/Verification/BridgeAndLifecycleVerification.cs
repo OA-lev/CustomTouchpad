@@ -21,14 +21,14 @@ internal static class BridgeAndLifecycleVerification
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir != null)
         {
-            if (File.Exists(Path.Combine(dir.FullName, "CustomTouchpad.csproj")) && Directory.Exists(Path.Combine(dir.FullName, "UiBridge")))
+            if (File.Exists(Path.Combine(dir.FullName, "CustomTouchpad.csproj")) && Directory.Exists(Path.Combine(dir.FullName, "src", "UiBridge")))
                 return dir.FullName;
             dir = dir.Parent;
         }
         string cwd = Directory.GetCurrentDirectory();
-        if (File.Exists(Path.Combine(cwd, "CustomTouchpad.csproj")) && Directory.Exists(Path.Combine(cwd, "UiBridge")))
+        if (File.Exists(Path.Combine(cwd, "CustomTouchpad.csproj")) && Directory.Exists(Path.Combine(cwd, "src", "UiBridge")))
             return cwd;
-        throw new InvalidOperationException("Repo root containing CustomTouchpad.csproj and UiBridge/ was not found.");
+        throw new InvalidOperationException("Repo root containing CustomTouchpad.csproj and src/UiBridge/ was not found.");
     }
 
     public static void Run(Action<string, Action> testCase, Action<bool, string> check)
@@ -36,7 +36,7 @@ internal static class BridgeAndLifecycleVerification
         testCase("bridge_manifest_matches_all_csharp_adapters", () =>
         {
             string root = FindRepoRoot();
-            string bridgeDir = Path.Combine(root, "UiBridge");
+            string bridgeDir = Path.Combine(root, "src", "UiBridge");
             var excluded = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
                 "BridgeCommandManifest.cs",
@@ -139,7 +139,7 @@ internal static class BridgeAndLifecycleVerification
             var violations = new List<string>();
             foreach (string dirName in new[] { "UiBridge", "UiHost", "Overlay" })
             {
-                string dir = Path.Combine(root, dirName);
+                string dir = Path.Combine(root, "src", dirName);
                 if (!Directory.Exists(dir)) continue;
                 foreach (string file in Directory.GetFiles(dir, "*.cs"))
                 {
