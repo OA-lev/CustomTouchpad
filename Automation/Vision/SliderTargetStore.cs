@@ -9,9 +9,6 @@ using System.Text.Json.Serialization;
 
 namespace CustomTouchpad;
 
-/// <summary>
-/// Kayıtlı uygulama çubuğu / kaydırıcı hedeflerini diske atomik olarak yazar ve okur.
-/// </summary>
 public sealed class SliderTargetStore
 {
     private static readonly object FileGate = new();

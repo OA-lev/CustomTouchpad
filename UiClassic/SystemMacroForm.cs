@@ -118,18 +118,15 @@ public sealed class SystemMacroForm : Form
         table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-        // 1. Üst satır
         var topRow = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true, Margin = new Padding(0, 0, 0, 6) };
         topRow.Controls.AddRange(new Control[] { _saved, _btnLoad, _btnNew, _btnDelete });
         table.Controls.Add(topRow, 0, 0);
 
-        // 2. Makro adı satırı
         var nameRow = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true, Margin = new Padding(0, 0, 0, 6) };
         var nameLabel = new Label { Text = "Makro adı", AutoSize = true, Margin = new Padding(3, 7, 6, 3) };
         nameRow.Controls.AddRange(new Control[] { nameLabel, _name });
         table.Controls.Add(nameRow, 0, 1);
 
-        // 3. Orta bölüm: solda systemSteps, sağda "Adım düzenle" kartı
         var middle = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = new Padding(0, 0, 0, 6) };
         middle.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         middle.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
@@ -169,12 +166,10 @@ public sealed class SystemMacroForm : Form
         middle.Controls.Add(card, 1, 0);
         table.Controls.Add(middle, 0, 2);
 
-        // 4. Adım sırası satırı
         var orderRow = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true, Margin = new Padding(0, 0, 0, 6) };
         orderRow.Controls.AddRange(new Control[] { _btnUp, _btnDown, _btnRemove });
         table.Controls.Add(orderRow, 0, 3);
 
-        // 5. Alt satır
         var bottomRow = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = false, Margin = new Padding(0) };
         _status.Margin = new Padding(10, 6, 0, 0);
         bottomRow.Controls.AddRange(new Control[] { _btnSave, _btnRun, _btnCancel, _status });
@@ -182,7 +177,6 @@ public sealed class SystemMacroForm : Form
 
         Controls.Add(table);
 
-        // Komut biçimlendirme ve seçim
         _command.Format += (_, e) =>
         {
             if (e.ListItem is SystemCommandInfo info)
@@ -204,7 +198,6 @@ public sealed class SystemMacroForm : Form
             }
         };
 
-        // Adım seçildiğinde editöre yükleme
         _stepsList.SelectedIndexChanged += (_, _) =>
         {
             int idx = _stepsList.SelectedIndex;
@@ -257,7 +250,6 @@ public sealed class SystemMacroForm : Form
             }
         };
 
-        // Adım ekle
         _addStep.Click += (_, _) =>
         {
             if (_command.SelectedItem is not SystemCommandInfo info)
@@ -280,7 +272,6 @@ public sealed class SystemMacroForm : Form
             _status.Text = $"'{info.Title}' adımı eklendi.";
         };
 
-        // Seçili adımı güncelle
         _updateStep.Click += (_, _) =>
         {
             int idx = _stepsList.SelectedIndex;
@@ -318,7 +309,6 @@ public sealed class SystemMacroForm : Form
             _status.Text = "Seçili adım güncellendi.";
         };
 
-        // Bekleme ekle
         _addDelay.Click += (_, _) =>
         {
             int ms = (int)_delayMs.Value;
@@ -329,7 +319,6 @@ public sealed class SystemMacroForm : Form
             _status.Text = $"Bekleme ({ms} ms) eklendi.";
         };
 
-        // Adım sırası
         _btnUp.Click += (_, _) =>
         {
             int idx = _stepsList.SelectedIndex;
@@ -370,10 +359,8 @@ public sealed class SystemMacroForm : Form
             }
         };
 
-        // Aç
         _btnLoad.Click += (_, _) => LoadSelectedDefinition();
 
-        // Yeni
         _btnNew.Click += (_, _) =>
         {
             _currentId = null;
@@ -384,7 +371,6 @@ public sealed class SystemMacroForm : Form
             _status.Text = "Yeni makro.";
         };
 
-        // Kaydı sil
         _btnDelete.Click += (_, _) =>
         {
             if (_saved.SelectedItem is AutomationMacroDefinition def)
@@ -413,7 +399,6 @@ public sealed class SystemMacroForm : Form
             }
         };
 
-        // Kaydet
         _btnSave.Click += (_, _) =>
         {
             ApplyPendingEditToSelectedStep();
@@ -442,7 +427,6 @@ public sealed class SystemMacroForm : Form
             }
         };
 
-        // Çalıştır
         _btnRun.Click += async (_, _) =>
         {
             if (_busy) return;
@@ -482,7 +466,6 @@ public sealed class SystemMacroForm : Form
             }
         };
 
-        // Durdur
         _btnCancel.Click += (_, _) =>
         {
             try

@@ -88,7 +88,7 @@ internal static class ClipboardVerification
         Case("slot_limit_32mb_rejected", () =>
         {
             var backend = new FakeClipboardBackend();
-            byte[] oversized = new byte[33L * 1024 * 1024]; // 33 MB
+            byte[] oversized = new byte[33L * 1024 * 1024];
             backend.Formats[Win32ClipboardBackend.FormatUnicodeText] = oversized;
             var service = new ClipboardSlotService(backend);
 
@@ -103,7 +103,7 @@ internal static class ClipboardVerification
             var backend = new FakeClipboardBackend();
             var service = new ClipboardSlotService(backend);
 
-            byte[] chunk25Mb = new byte[25L * 1024 * 1024]; // 25 MB
+            byte[] chunk25Mb = new byte[25L * 1024 * 1024];
             backend.Formats[Win32ClipboardBackend.FormatUnicodeText] = chunk25Mb;
 
             for (int i = 1; i <= 5; i++)
@@ -549,21 +549,21 @@ internal static class ClipboardVerification
             controller.Open(ClipboardLayerMode.Delete, 1000);
             Check(controller.IsOpen, "Katman açık olmalı.");
 
-            // İlk kaydırma: onay ister (nowMs = 1050)
+            // First scroll: requests confirmation (nowMs = 1050)
             bool h1 = controller.Handle(TriggerRef.Swipe(TouchpadEdge.Bottom, SwipeDirection.Right), 1050);
             Check(h1, "İlk swipe işlenmeli.");
             Check(controller.ClearAllPending, "ClearAllPending true olmalı.");
             Check(service.IsFilled(1) && service.IsFilled(2), "Henüz yuvalar silinmemeli.");
             Check(lastStatus.Contains("right again"), "Onay mesajı verilmeli.");
 
-            // 600 ms dolmadan gelen ikinci kaydırma (1050 + 200 = 1250 ms) -> reddedilmeli
+            // Second scroll before 600 ms elapses (1050 + 200 = 1250 ms) must be rejected
             bool hTooSoon = controller.Handle(TriggerRef.Swipe(TouchpadEdge.Bottom, SwipeDirection.Right), 1250);
             Check(hTooSoon, "Erken swipe işlenmeli.");
             Check(controller.ClearAllPending, "ClearAllPending hala true olmalı.");
             Check(service.IsFilled(1) && service.IsFilled(2), "600 ms dolmadığı için yuvalar silinmemeli.");
             Check(lastStatus == "Lift your finger and swipe right again.", "Parmağı kaldırın mesajı verilmeli.");
 
-            // 600 ms dolduktan sonra gelen kaydırma (1050 + 650 = 1700 ms) -> silinmeli
+            // Scroll after 600 ms elapses (1050 + 650 = 1700 ms) must clear
             bool hValid = controller.Handle(TriggerRef.Swipe(TouchpadEdge.Bottom, SwipeDirection.Right), 1700);
             Check(hValid, "Geçerli swipe işlenmeli.");
             Check(!service.IsFilled(1) && !service.IsFilled(2), "Tüm yuvalar silinmiş olmalı.");
@@ -574,7 +574,7 @@ internal static class ClipboardVerification
         Case("clipboard_setup_rules_for_templates_and_existing_bindings", () =>
         {
             var settings = new JsonVeriModeli();
-            // Yalnız "C" jesti tanımlı olsun; "V" ve "X" şablonu olmasın
+            // Define only the "C" gesture; omit templates for "V" and "X"
             settings.ozel_sablonlar["C"] = new();
 
             var doc = new ProfileDocument
@@ -583,7 +583,7 @@ internal static class ClipboardVerification
                 Gestures = new() { new("id-c", "C"), new("id-v", "V"), new("id-x", "X") },
                 Bindings = new()
                 {
-                    // Devre dışı (Enabled = false) ama Global olan mevcut bir MultiTap(3,1) bağı olsun
+                    // Existing global MultiTap(3,1) binding that is disabled (Enabled = false)
                     new()
                     {
                         TriggerRef = TriggerRef.MultiTap(3, 1),
@@ -607,11 +607,11 @@ internal static class ClipboardVerification
                 refDelete,
                 b => saved.Add(b));
 
-            // MultiTap(3,1) bağı devre dışı olsa da 'existing' sayılmalı ve yeni eklenmemeli
+            // Disabled MultiTap(3,1) binding still counts as existing, so no duplicate is added
             Check(existing == 1, "Mevcut devre dışı MultiTap bağı existing sayılmalı");
 
-            // C şablonu olduğu için yalnız C jesti eklenmeli (1 adet ekleme)
-            // V ve X şablonu olmadığı için profilde olsalar bile bağlanmamalı
+            // Only gesture C has a template, so only C should be added (1 addition)
+            // V and X have no templates and must not be bound even if present in the profile
             Check(added == 1, "Yalnız şablonu olan C jesti eklenmeli (added == 1)");
             Check(saved.Count == 1 && saved[0].TriggerRef.GestureId == "id-c", "Yalnız C jest bağı kaydedilmeli");
         });
@@ -733,7 +733,7 @@ internal static class ClipboardVerification
                 var service = new ClipboardSlotService(backend);
                 var provider = new ClipboardCommandProvider(service);
 
-                // Görsel dosyası
+                // Image file
                 var imgCall = new SystemCommandCall("clipboard.slotSetText", new Dictionary<string, string>
                 {
                     ["slot"] = "2",
@@ -745,7 +745,7 @@ internal static class ClipboardVerification
                 var imgPreview = service.Preview(2);
                 Check(imgPreview.Filled && imgPreview.Kind == "image" && imgPreview.Thumbnail != null, "Görsel önizleme oluşmalı.");
 
-                // Dosya / Klasör
+                // File or folder
                 var fileCall = new SystemCommandCall("clipboard.slotSetText", new Dictionary<string, string>
                 {
                     ["slot"] = "3",
@@ -758,7 +758,7 @@ internal static class ClipboardVerification
                 Check(filePreview.Filled && filePreview.Kind == "file list" && filePreview.TextPreview.Contains("rapor.txt"),
                     $"Dosya önizleme 'rapor.txt' içermeli: {filePreview.Kind} / {filePreview.TextPreview}");
 
-                // Olmayan dosya hata döndürmeli
+                // Missing file must return an error
                 var missingRes = service.SetFileDrop(4, Path.Combine(tempDir, "yok.txt"));
                 Check(missingRes.Status == AutomationStatus.Failed && !service.IsFilled(4), "Olmayan dosya hata vermeli.");
             }
@@ -804,7 +804,7 @@ internal static class ClipboardVerification
             controller.Open(ClipboardLayerMode.Active, 1000);
             Check(controller.IsActiveMode, "Active mod açılmalı.");
 
-            // Pencere değişti ve süre doldu — mod kapanmamalı!
+            // Window changed and timeout elapsed; mode must stay active
             fg = (IntPtr)200;
             backend.ForegroundWindow = fg;
             controller.Tick(99999);
@@ -892,13 +892,13 @@ internal static class ClipboardVerification
             var mc = new MultiContactClassifier();
             mc.Recognized += g => events.Add(g);
 
-            // 1) AllowTwoFingerHold = false iken sessiz kalmalı
+            // Stays silent when AllowTwoFingerHold = false
             mc.Process(Two(300, 400, 600, 400, true), 100);
             mc.Process(Two(302, 401, 601, 401, true), 1400);
             mc.Process(Two(302, 401, 601, 401, false), 1450);
             Check(events.Count == 0, "AllowTwoFingerHold kapalıyken 2F hold tetiklenmemeli.");
 
-            // 2) AllowTwoFingerHold = true ve hareketsiz >= 1200ms iken MultiHold(2) vermeli
+            // Emits MultiHold(2) when AllowTwoFingerHold = true and stationary >= 1200 ms
             mc.AllowTwoFingerHold = true;
             mc.Process(Two(300, 400, 600, 400, true), 2000);
             mc.Process(Two(303, 402, 602, 401, true), 3300);
@@ -906,7 +906,7 @@ internal static class ClipboardVerification
             Check(events.Count == 1 && events[0].Kind == MultiFingerKind.Hold && events[0].Fingers == 2,
                 $"Hareketsiz 2F hold bekleniyordu; sayı={events.Count}");
 
-            // 3) Kaydırıp başa dönen (scroll-and-return) hareket reddedilmeli
+            // Scroll-and-return motion must be rejected
             events.Clear();
             mc.Process(Two(300, 400, 600, 400, true), 4000);
             mc.Process(Two(300, 520, 600, 520, true), 4500);
@@ -1078,20 +1078,20 @@ internal static class ClipboardVerification
                 var backend = new FakeClipboardBackend { SequenceNumber = 1 };
                 var service = new ClipboardSlotService(backend, utcNow: () => now, historyLog: log, historyEnabled: () => true, historySaveImages: () => false);
 
-                // 1) Privacy-marked content must never be written to log
+                // Privacy-marked content must never be written to the log
                 backend.IsPrivate = true;
                 var privRes = service.CaptureCurrent(1, ClipboardSlotSource.ActiveMode);
                 Check(privRes.Status == AutomationStatus.Failed && !File.Exists(log.LogFilePath), "Private content must never enter history log.");
                 backend.IsPrivate = false;
 
-                // 2) Image without file path writes [image: WxH, KB] when saveImages=false
+                // Image without file path writes [image: WxH, KB] when saveImages=false
                 backend.Formats.Clear();
                 backend.Formats[Win32ClipboardBackend.FormatDib] = Create2x2Dib32();
                 service.CaptureCurrent(2, ClipboardSlotSource.ActiveMode);
                 string firstJsonl = File.ReadAllText(log.LogFilePath);
                 Check(firstJsonl.Contains("[image: 2x2,"), $"Expected image placeholder in JSONL: {firstJsonl}");
 
-                // 3) saveImages=true enforces maxImages=2 quota
+                // saveImages=true enforces maxImages=2 quota
                 var imgService = new ClipboardSlotService(backend, utcNow: () => now, historyLog: log, historyEnabled: () => true, historySaveImages: () => true);
                 for (int i = 0; i < 4; i++)
                 {
@@ -1101,7 +1101,7 @@ internal static class ClipboardVerification
                 var savedPngs = Directory.GetFiles(log.ImageDirPath, "*.png");
                 Check(savedPngs.Length <= 2, $"Image quota (2) exceeded: {savedPngs.Length}");
 
-                // 4) ClearAll removes log and images
+                // ClearAll removes log and images
                 log.ClearAll();
                 Check(Directory.GetFiles(tempDir, "pano-gecmisi*.jsonl").Length == 0 && Directory.GetFiles(log.ImageDirPath, "*.png").Length == 0,
                     "ClearAll must remove JSONL and saved images.");
@@ -1217,7 +1217,7 @@ internal static class ClipboardVerification
                 var clearRes = service.Clear(1);
                 Check(clearRes.Status == AutomationStatus.Verified, "Yuva temizlenebilmeli.");
 
-                // İç bitmap dispose edildikten sonra klon hala geçerli ve çizilebilir olmalı.
+                // Clone must remain valid and drawable after the inner bitmap is disposed.
                 Check(thumb!.Width > 0 && thumb.Height > 0, "Klon thumbnail Clear() sonrası geçerli kalmalı.");
             }
             finally
@@ -1337,31 +1337,24 @@ internal static class ClipboardVerification
 
     private static byte[] Create2x2Dib32()
     {
-        // 40 bayt BITMAPINFOHEADER + 2x2 piksel x 4 bayt BGRA = 56 bayt
+        // 40-byte BITMAPINFOHEADER + 2x2 BGRA pixels (16 bytes) = 56 bytes
         byte[] dib = new byte[40 + 16];
 
-        // biSize = 40
         BitConverter.GetBytes(40).CopyTo(dib, 0);
-        // biWidth = 2
         BitConverter.GetBytes(2).CopyTo(dib, 4);
-        // biHeight = 2
         BitConverter.GetBytes(2).CopyTo(dib, 8);
-        // biPlanes = 1
         BitConverter.GetBytes((ushort)1).CopyTo(dib, 12);
-        // biBitCount = 32
         BitConverter.GetBytes((ushort)32).CopyTo(dib, 14);
-        // biCompression = 0 (BI_RGB)
         BitConverter.GetBytes(0).CopyTo(dib, 16);
-        // biSizeImage = 16
         BitConverter.GetBytes(16).CopyTo(dib, 20);
 
-        // Piksel verisi (offset 40): 4 piksel BGRA
+        // Pixel data (offset 40): 4 BGRA pixels
         for (int i = 40; i < 56; i += 4)
         {
-            dib[i + 0] = 0xFF; // Blue
-            dib[i + 1] = 0x30; // Green
-            dib[i + 2] = 0x10; // Red
-            dib[i + 3] = 0xFF; // Alpha
+            dib[i + 0] = 0xFF;
+            dib[i + 1] = 0x30;
+            dib[i + 2] = 0x10;
+            dib[i + 3] = 0xFF;
         }
 
         return dib;

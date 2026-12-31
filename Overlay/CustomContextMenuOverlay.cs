@@ -86,10 +86,7 @@ public static class CustomContextMenuBuilder
     }
 }
 
-/// <summary>
-/// Odak çalmayan (WS_EX_NOACTIVATE + MA_NOACTIVATE) yerel GDI+ bağlamsal hızlı makro menüsü.
-/// WebView2 açmadan imlecin yanında anında belirir.
-/// </summary>
+/// <summary>Non-activating (WS_EX_NOACTIVATE + MA_NOACTIVATE) native GDI+ quick macro menu shown at the cursor without WebView2.</summary>
 public sealed class CustomContextMenuOverlay : Form
 {
     private const int WS_EX_NOACTIVATE = 0x08000000;
@@ -255,7 +252,6 @@ public sealed class CustomContextMenuOverlay : Form
         using (var borderPen = new Pen(border, 1.2f))
             g.DrawPath(borderPen, borderPath);
 
-        // Header
         using (var headerFont = new Font("Segoe UI Semibold", 8.5f, FontStyle.Bold))
         using (var saffronBrush = new SolidBrush(saffron))
         using (var headerSf = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter })

@@ -4,12 +4,7 @@ using System.Collections.Generic;
 
 namespace CustomTouchpad;
 
-/// <summary>
-/// ELAN / ThinkPad hibrit (çok-raporlu) Precision Touchpad çerçeve birleştiricisi.
-/// İlk raporda ContactCount &gt; slot sayısı geldiğinde beklemeye geçer; aynı ScanTime ile
-/// gelen ContactCount == 0 devam raporlarını biriktirip beklenen temas sayısına ulaşınca
-/// tek bir IsCompleteFrame = true TouchpadReport yayınlar.
-/// </summary>
+/// <summary>Assembles multi-report ELAN/ThinkPad Precision Touchpad frames by buffering ContactCount == 0 continuations with matching ScanTime.</summary>
 internal sealed class HybridFrameAssembler
 {
     private readonly List<TouchpadContact> _accumulated = new(16);
@@ -48,7 +43,7 @@ internal sealed class HybridFrameAssembler
 
         if (contactCount > slotCount)
         {
-            // Yeni çok-raporlu çerçeve başlat
+            // Start a new multi-report frame.
             Reset();
             _expectedCount = contactCount;
             _activeScanTime = scanTime;
@@ -60,21 +55,20 @@ internal sealed class HybridFrameAssembler
             if (_accumulated.Count >= _expectedCount)
                 return EmitComplete(device, out frame, out error);
 
-            // Devam raporları bekleniyor (IsCompleteFrame = false, hata değil)
+            // Awaiting continuation reports (not an error).
             return true;
         }
 
-        // contactCount == 0 devam raporu
         if (!IsPending)
         {
-            // Yetim devam raporu: aktif temas varsa yoksayıp güvenli boş çerçeve döndür
+            // Orphan continuation: ignore and return an empty non-complete frame.
             Reset();
             return true;
         }
 
         if (_activeScanTime.HasValue && scanTime.HasValue && _activeScanTime.Value != scanTime.Value)
         {
-            // Önceki yarım çerçeve zaman aşımına uğramış; temiz sıfırla
+            // Previous partial frame timed out; reset cleanly.
             Reset();
             return true;
         }
@@ -121,11 +115,7 @@ internal sealed class HybridFrameAssembler
     }
 }
 
-/// <summary>
-/// Sıfır-ayırmalı (0 B alloc) sabit 10-slotlu Temas Karantinası (ThreeFingerDragOnWindows MIT kalıbı).
-/// Yeni inen her ContactId'yi 24 ms (~3 rapor @ 125 Hz) boyunca karantinada tutarak
-/// 1→2→3 parmak inişindeki koordinat sıçramasını bastırır.
-/// </summary>
+/// <summary>Fixed 10-slot contact quarantine (24 ms, ~3 reports @ 125 Hz) that suppresses coordinate jumps during 1->2->3 finger landings.</summary>
 internal sealed class TouchpadContactQuarantine
 {
     internal const int DefaultQuarantineMs = 24;
@@ -153,9 +143,6 @@ internal sealed class TouchpadContactQuarantine
             _slots[i].SeenThisFrame = false;
     }
 
-    /// <summary>
-    /// Temas karantinadaysa (henüz 24 ms dolmadıysa) true döner.
-    /// </summary>
     internal bool ObserveAndIsQuarantined(int contactId, long nowMs)
     {
         int freeIdx = -1;

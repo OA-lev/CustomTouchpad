@@ -8,16 +8,15 @@ using System.Text.RegularExpressions;
 
 namespace CustomTouchpad;
 
-// blok-4 B: pencere yerleştirme, web arama / sayfa bilgisi, görüntü kaydı. Gerçek sistem erişimi arayüzlerin arkasındadır; testler sahte uygular.
 internal interface IWindowPlacement
 {
     bool Exists(long handle);
     bool IsMinimized(long handle);
     bool IsMaximized(long handle);
     void Restore(long handle);
-    // Pencerenin bulunduğu monitörün çalışma alanı (fiziksel piksel; negatif koordinat olabilir).
+    // Work area of the window's monitor (physical pixels; may be negative).
     Rectangle WorkArea(long handle);
-    // Görünen çerçeve (görünmez gölge kenarlar hariç).
+    // Visible frame excluding invisible DWM shadow borders.
     Rectangle GetVisible(long handle);
     void SetVisible(long handle, Rectangle rectangle);
 }
@@ -26,12 +25,12 @@ internal interface IMacroWebHost
 {
     void OpenUrl(string url);
     string? WindowTitle(long handle);
-    // Adres okunamazsa null; tahmin edilmez.
+    // Null if unreadable; never guessed.
     string? ReadAddress(long handle, string className, CancellationToken token);
 }
 internal interface IMacroScreenHost { byte[] CapturePng(long? windowHandle); }
 
-// Çalıştırıcının verdiği pencere bağlamı: geçerli bölüm penceresi ve "ana"/bölüm başvurusu çözücü.
+// Current section window and resolver for "ana" or section references.
 internal sealed record MacroWindowContext(WindowsWindowTarget? Current, Func<string, CancellationToken, Task<WindowsWindowTarget>> ResolveReference, Func<string, string?>? FindLayout = null);
 
 internal static class MacroBlock4B
@@ -49,27 +48,25 @@ internal static class MacroBlock4B
         C("screenshot.save", "Screen & Vision", "Save screenshot", "Saves a PNG screenshot of the target window or primary display to a folder and stores the file path.", P("target", "Capture target", "choice", false, new[] { "pencere", "tüm ekran" }), P("folder", "Folder", "folder", true), P("name", "File name"))
     };
     internal static bool Handles(string id) => Commands.Any(c => c.Id == id);
-    // ---- grup tanımları (en az alanla JSON) ----
     private static readonly JsonSerializerOptions Compact = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     internal static string RepeatJson(int count) => JsonSerializer.Serialize(new { kind = "repeat", count }, Compact);
     internal static string ForEachLinesJson(string value) => JsonSerializer.Serialize(new { kind = "forEach", source = "lines", value }, Compact);
     internal static string ForEachFilesJson(string folder, string pattern) => JsonSerializer.Serialize(new { kind = "forEach", source = "files", folder, pattern }, Compact);
     internal static string TimeLimitJson(int seconds) => JsonSerializer.Serialize(new { seconds }, Compact);
-    // Döngüde her turda yeniden yapılacak aç-kapa / tek seferlik adımlar (kartta sarı not; reddedilmez).
+    // Toggle or one-shot commands flagged with a warning when repeated inside a loop.
     internal static bool RepeatsEachRound(WindowsMacroStep step) {
         if (step.Kind is WindowsStepKind.ToggleOn or WindowsStepKind.ToggleOff) return true;
         if (step.Kind != WindowsStepKind.SystemCommand || !SystemCommandCall.TryParse(step.Text, out var call, out _)) return false;
         return call.Id is "audio.toggleSystemMute" or "media.playPause" or "flow.stop" || call.Id == "audio.micMute" && call.Args.GetValueOrDefault("state", "sessiz") == "değiştir" || call.Id.StartsWith("power.", StringComparison.Ordinal) || call.Id.StartsWith("ask.", StringComparison.Ordinal) || call.Id.StartsWith("open.", StringComparison.Ordinal);
     }
-    // Çalıştırıcıda pencere bağlamı gerektirenler.
+    // Commands requiring window context from the runner.
     internal static bool NeedsWindow(string id) => id is "window.arrange" or "web.pageInfo" or "screenshot.save" || (MacroBlock5C.Handles(id) && id != "window.returnPrevious");
     internal static string? OutputPrefix(string id) => id switch { "web.pageInfo" => "başlık", "screenshot.save" => "görüntü", _ => MacroBlock5.OutputPrefix(id) };
-    // web.pageInfo ikinci değeri: çıktı adı "başlık…" ise "adres…", değilse "<ad>_adres".
+    // Second output of web.pageInfo: "adres..." when primary starts with "başlık", else "<name>_adres".
     internal static string AddressName(string title) => title.StartsWith("başlık", StringComparison.Ordinal) ? "adres" + title["başlık".Length..] : title + "_adres";
     internal static bool IsPageInfo(WindowsMacroStep step) => step.Kind == WindowsStepKind.SystemCommand && SystemCommandCall.TryParse(step.Text, out var call, out _) && call.Id == "web.pageInfo";
     internal static bool IsPageInfo(AutomationStep step) => step.Kind == WindowsStepKind.SystemCommand && SystemCommandCall.TryParse(step.Text, out var call, out _) && call.Id == "web.pageInfo";
 
-    // ---- doğrulama (taslak ve çalışma) ----
     internal static string? Validation(SystemCommandCall call) {
         string A(string key) => call.Args.GetValueOrDefault(key, "");
         switch (call.Id) {
@@ -92,7 +89,6 @@ internal static class MacroBlock4B
         return null;
     }
 
-    // ---- window.arrange ----
     internal static Rectangle[] Layout(Rectangle work, string mode, int percent) {
         int w = work.Width, h = work.Height;
         switch (mode) {
@@ -134,7 +130,6 @@ internal static class MacroBlock4B
         }
     }
 
-    // ---- web.search ----
     internal static string? CustomUrlError(string url) {
         url = url.Trim();
         if (url.Length == 0) return "Custom URL cannot be empty.";
@@ -161,7 +156,6 @@ internal static class MacroBlock4B
         return uri.AbsoluteUri;
     }
 
-    // ---- web.pageInfo ----
     internal static bool IsBrowser(string executablePath) => Path.GetFileNameWithoutExtension(executablePath) is { } name && new[] { "msedge", "chrome", "firefox" }.Contains(name, StringComparer.OrdinalIgnoreCase);
     private static readonly Regex BrandSuffix = new(@"\s[-–—]\s(?:Microsoft[​‌‍﻿\s]*Edge|Google Chrome|Mozilla Firefox)\b.*$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
     private static readonly Regex PrivateSegment = new(@"\s[-–—]\s\[?InPrivate\]?$", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -180,7 +174,6 @@ internal static class MacroBlock4B
         return (TrimBrowserTitle(raw), address);
     }
 
-    // ---- screenshot.save ----
     internal static string ProtectedFolder(string folder) {
         string full = MacroFileSystem.FullPath(folder);
         try { MacroFileSystem.RecycleAllowed(full); }
@@ -211,7 +204,6 @@ internal static class MacroBlock4B
         throw new IOException("Could not find a free file name.");
     }
 
-    // ---- çalıştırma ----
     internal static async Task<AutomationActionResult> Execute(AutomationStep step, SystemCommandCall c, MacroValues values, IMacroLocalHost host, MacroWindowContext? context, CancellationToken token) {
         if (SystemCommandRegistry.Validate(c) is { } error) throw new InvalidDataException(error);
         if (MacroBlock5C.Handles(c.Id)) return await MacroBlock5C.Execute(step, c, values, host, context, token).ConfigureAwait(false);
@@ -258,7 +250,6 @@ internal static class MacroBlock4B
     }
 }
 
-// Gerçek Win32 uygulamaları.
 internal sealed class Win32WindowPlacement : IWindowPlacement
 {
     [StructLayout(LayoutKind.Sequential)] private struct Rect { public int Left, Top, Right, Bottom; }
@@ -325,7 +316,7 @@ internal static class DesktopScreenCapture
     }
 }
 
-// Tarayıcı adresi: mevcut web seçici altyapısındaki gibi pencerenin web belgesinin (Document) Value değeri; ayrı bir MTA iş parçacığında kısa ömürlü UIA.
+// Read browser URL from the web Document's Value property on a short-lived MTA UIA call.
 internal static class BrowserPageReader
 {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowTextLength(IntPtr window);

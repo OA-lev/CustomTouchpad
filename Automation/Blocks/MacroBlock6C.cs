@@ -11,10 +11,6 @@ using System.Windows.Forms;
 
 namespace CustomTouchpad;
 
-/// <summary>
-/// Faz C yerel komutları: web.openUrl, file.readText, folder.create, file.info,
-/// screen.pickRegionOcr, flow.while, flow.endWhile, flow.break, flow.continue.
-/// </summary>
 internal static class MacroBlock6C
 {
     internal static readonly string[] FileInfoFields =
@@ -123,9 +119,7 @@ internal static class MacroBlock6C
             Array.Empty<SystemCommandParam>())
     };
 
-    /// <summary>
-    /// Testlerin gerçek ekran seçim penceresi açmadan OCR bölgesini taklit etmesi için kanca.
-    /// </summary>
+    /// <summary>Test hook to supply an OCR region without opening the screen picker UI.</summary>
     internal static Func<CancellationToken, Task<(bool Cancelled, CapturedFrame? Crop)>>? PickRegionOverride { get; set; }
 
     internal static bool Handles(string id) =>

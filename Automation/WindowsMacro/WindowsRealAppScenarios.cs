@@ -10,7 +10,7 @@ using System.Threading;
 
 namespace CustomTouchpad;
 
-// Acceptance stage 2: real third-party applications (not our fixtures). Each app is started by the test,
+// Real third-party applications (not our fixtures). Each app is started by the test,
 // bound only to the process it started, never to a window the user already had open; nothing is saved
 // outside the run folder. Effects are verified from the app's own UI or from disk.
 internal static class WindowsRealAppScenarios
@@ -63,7 +63,7 @@ internal static class WindowsRealAppScenarios
         return null;
     }
 
-    // 2a exploration: Calculator is single-instance and hosted by ApplicationFrameHost; dump its tree, then close.
+    // Exploration: Calculator is single-instance and hosted by ApplicationFrameHost; dump its tree, then close.
     private static string? CalculatorExplore(string folder, List<object> log)
     {
         if (Process.GetProcessesByName("CalculatorApp").Length > 0) return "Hesap Makinesi zaten açık; kullanıcının penceresi kullanılmasın diye atlandı.";
@@ -77,7 +77,7 @@ internal static class WindowsRealAppScenarios
         app.Close(log);
         return null;
     }
-    // 2a vertical slice: hosted UWP content end to end — inspect, pick by point, stored macro 12+30=42 read back,
+    // Hosted UWP content end to end — inspect, pick by point, stored macro 12+30=42 read back,
     // closed app refused, reopen + explicit rebind (package identity) runs again.
     private static string? CalculatorVertical(string folder, List<object> log)
     {
@@ -130,7 +130,7 @@ internal static class WindowsRealAppScenarios
         return null;
     }
 
-    // Decision step 5: the hosted-content path (frame walk + content walk + live binding check) measured on a real app.
+    // The hosted-content path (frame walk + content walk + live binding check) measured on a real app.
     private static string? CalculatorPerformance(string folder, List<object> log)
     {
         if (Process.GetProcessesByName("CalculatorApp").Length > 0) return "Hesap Makinesi zaten açık; atlandı.";
@@ -151,7 +151,7 @@ internal static class WindowsRealAppScenarios
         return null;
     }
 
-    // Decision step 3 (DEVIR-REHBERI §18): measure, do not assume, how a WebView2 app is built. Read-only; no text
+    // Measure, do not assume, how a WebView2 app is built. Read-only; no text
     // content is logged (only window classes, process names and UIA control-type/process counts).
     private static string? WebView2Topology(string folder, List<object> log)
     {
@@ -244,7 +244,7 @@ internal static class WindowsRealAppScenarios
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr window, StringBuilder text, int count);
     private static int WindowPid(IntPtr window) { GetWindowThreadProcessId(window, out uint pid); return (int)pid; }
 
-    // 2b: ONLY our own deneme.txt tab (user decision): write, modified marker, File > Save, disk check,
+    // Tests ONLY our own deneme.txt tab: write, modified marker, File > Save, disk check,
     // tab guard with a new empty tab we open and close. The user's restored tabs are compared before/after
     // every phase and must never change. "Save all" and other tabs are never touched.
     private static string? NotepadWriteSave(string folder, List<object> log)

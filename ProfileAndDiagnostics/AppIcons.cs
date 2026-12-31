@@ -3,9 +3,7 @@ using System.Reflection;
 
 namespace CustomTouchpad;
 
-/// <summary>
-/// Gömülü Ebru uygulama ve çalışma modu tepsi simgelerini tek seferde yükler.
-/// </summary>
+/// <summary>Loads embedded app and mode tray icons once.</summary>
 internal static class AppIcons
 {
     private static readonly Lazy<Icon> AppLazy = new(() => Load("CustomTouchpad.Icons.app.ico"));

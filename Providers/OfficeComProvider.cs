@@ -640,7 +640,7 @@ internal sealed class OfficeComProvider : ISystemCommandProvider
             }
             catch
             {
-                // COM nesnesi bırakılırken oluşan istisnalar yutulur
+                // Ignore exceptions raised while releasing COM objects.
             }
         }
     }
@@ -693,12 +693,12 @@ internal sealed class OfficeComProvider : ISystemCommandProvider
 
         public int RetryRejectedCall(IntPtr hTaskCallee, int dwTickCount, int dwRejectType)
         {
-            // dwRejectType == 2 (SERVERCALL_RETRYLATER) ve dwTickCount < 3000 ise 200 (200 ms sonra yeniden dene), aksi halde -1 (iptal)
+            // SERVERCALL_RETRYLATER: retry in 200 ms within 3 s, otherwise cancel.
             if (dwRejectType == 2 && dwTickCount < 3000)
             {
                 return 200;
             }
-            return -1; // iptal
+            return -1;
         }
 
         public int MessagePending(IntPtr hTaskCallee, int dwTickCount, int dwPendingType)

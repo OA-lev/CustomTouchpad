@@ -30,9 +30,7 @@ public enum EbruSoundKind
     DictationStop
 }
 
-/// <summary>
-/// Ardışık hızlı tekrarlı hareketlerde (kenar çentiği / fiske / büz-aç) işitsel yorgunluğu yumuşatır.
-/// </summary>
+/// <summary>Softens listening fatigue during rapid repeated gestures (edge detent, flick, pinch/spread).</summary>
 public sealed class AntiFatigueGate
 {
     private readonly object _gate = new();
@@ -72,7 +70,7 @@ public static class EbruAudioEngine
     private static readonly int KindCount = Enum.GetValues<EbruSoundKind>().Length;
     private static readonly int ProfileCount = Enum.GetValues<EbruSoundProfile>().Length;
 
-    // [profile][kind][variant] ön-üretimli PCM-ready mono float havuzu (çalışma zamanı sıfır DSP maliyeti)
+    // [profile][kind][variant] pre-baked mono float PCM pool (no runtime DSP).
     private static readonly Lazy<float[][][][]> Bank = new(BuildBank, LazyThreadSafetyMode.ExecutionAndPublication);
     private static readonly int[] LastVariant = new int[KindCount];
     private static readonly AntiFatigueGate FatigueGate = new();
@@ -193,7 +191,6 @@ public static class EbruAudioEngine
 
         double[] raw = (isEbru, kind) switch
         {
-            // --- EBRU PROFILI (kitreli su / ebru teknesi / aharli kagit emilimi / girdap dagilmasi) ---
             (true, EbruSoundKind.Tap1) => SynthEbruDropTap(1, corner: false, pitchMul, rng),
             (true, EbruSoundKind.Tap2) => SynthEbruDropTap(2, corner: false, pitchMul, rng),
             (true, EbruSoundKind.Tap3) => SynthEbruDropTap(3, corner: false, pitchMul, rng),
@@ -208,7 +205,6 @@ public static class EbruAudioEngine
             (true, EbruSoundKind.DictationStart) => SynthEbruDictation(start: true, pitchMul, rng),
             (true, EbruSoundKind.DictationStop) => SynthEbruDictation(start: false, pitchMul, rng),
 
-            // --- BASIT PROFILI (ultra kisa, tekil, notr haptik tiklar - kuyruksuz) ---
             (false, EbruSoundKind.Tap1) => SynthCrispTick(1120.0 * pitchMul, 0.0, 0.0085, 0.52, rng),
             (false, EbruSoundKind.Tap2) => SynthCrispTick(1300.0 * pitchMul, 0.0, 0.0085, 0.52, rng),
             (false, EbruSoundKind.Tap3) => SynthCrispTick(1500.0 * pitchMul, 0.0, 0.0085, 0.54, rng),
@@ -287,7 +283,6 @@ public static class EbruAudioEngine
         return bank;
     }
 
-    // --- Ebru Profili (Sakin, sade Minnaert su damlasi tarifleri) ---
 
     private static double[] SynthEbruDropTap(int tapCount, bool corner, double pitchMul, Random rng)
     {
@@ -373,7 +368,6 @@ public static class EbruAudioEngine
         return buf;
     }
 
-    // --- Basit Profil (Tekil, Nötr Haptik Tıklar & Süpürmeler) Sentez Tarifleri ---
 
     private static double[] SynthCrispTick(double fMain, double fSub, double durSec, double peakScale, Random rng)
     {
@@ -546,7 +540,6 @@ public static class EbruAudioEngine
         return outBuf;
     }
 
-    // --- Düşük Maliyetli DSP Yapı Taşları ---
 
     private struct FirstOrderAllpass
     {
@@ -709,7 +702,6 @@ public static class EbruAudioEngine
         }
     }
 
-    // --- Kalıcı 10 ms Ring-Buffer Mikseri (sıfır boşta CPU, sıfır aygıt uyandırma kaybı) ---
 
     private sealed class EbruWaveMixer
     {
@@ -849,7 +841,7 @@ public static class EbruAudioEngine
                     prepared[r] = true;
                 }
 
-                // 2 sessiz 10 ms tamponla DAC/WASAPI koprusunu uyandir; 3. ve 4. tampondan itibaren karistir
+                // Warm up the DAC/WASAPI bridge with 2 silent 10 ms buffers; mix starting at buffer 3.
                 for (int r = 0; r < RingCount; r++)
                 {
                     if (r >= 2) FillBlock(pcmRing[r]);

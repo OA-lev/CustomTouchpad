@@ -459,7 +459,7 @@ internal static partial class ElectronMotorVerification
             catch(MotorException ex){Require(ex.Message.Contains("mesaj boyutu"),ex.Message);message=ex.Message;}
             Status(await Adapter.RunAsync(new[]{Step(StepKind.WaitForElement,"#input")}),RunStatus.Verified);return new {limit=CdpConnection.MaxMessageBytes,message};
         });
-        // Claude, 27 ekim: an oversized message is drained without being stored; only the command it answers fails and
+        // Oversized messages are drained without buffering; only the matching command fails and
         // the connection survives (was: whole connection aborted → 12-check cascade in a flaky 53/65 run).
         await Test("Giriş CDP yanıt boyutu sınırı yalnız o komutu düşürür, bağlantı sürer", async () => {
             await using var b=await BrowserSession.AttachAsync(Browser.Endpoint,Browser.Identity.Process,true);await using var a=await b.BindPageAsync(Adapter.Page.TargetId);

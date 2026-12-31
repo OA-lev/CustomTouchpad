@@ -139,7 +139,7 @@ namespace CustomTouchpad
             bool hasScanTime = descriptor.ScanTimes.TryGetValue(reportId, out var scanCap)
                 && TryReadValue(descriptor, report, (uint)reportLength, scanCap, 0x56, out scanTime);
 
-            // Hibrit/seri çok-raporlu çerçeve birleştirme (3-5 parmaklı ELAN/ThinkPad raporları)
+            // Assemble hybrid/serial multi-report frames (3-5 finger ELAN/ThinkPad reports).
             if (count > slots.Count || (count == 0 && (descriptor.Hybrid.IsPending || activeCount > 0)))
             {
                 if (!descriptor.Hybrid.TryAccumulate(device, contacts, count, slots.Count, hasScanTime ? scanTime : null, left, right, hasButtons, out frame, out error))

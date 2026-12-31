@@ -1,4 +1,4 @@
-// Yalnızca sol ray (nav-rail) için tek seferlik, düşük opaklıklı mineral pigment yıkaması (%0 boşta CPU/GPU).
+// One-shot low-opacity pigment wash for the left nav rail.
 export function paintRailEbru(canvas: HTMLCanvasElement, theme: "dark" | "light"): void {
   const rect = canvas.getBoundingClientRect();
   const w = Math.max(48, Math.round(rect.width));
@@ -16,7 +16,7 @@ export function paintRailEbru(canvas: HTMLCanvasElement, theme: "dark" | "light"
 
   const isLight = theme === "light";
 
-  // Üst uçta hafif Lahor Çividi + Firuze Oksit yayılımı
+  // Subtle indigo and turquoise wash at the top edge
   const topGrad = ctx.createRadialGradient(w * 0.28, h * 0.06, 4, w * 0.42, h * 0.14, h * 0.34);
   topGrad.addColorStop(0, isLight ? "rgba(38, 92, 130, 0.14)" : "rgba(84, 155, 184, 0.22)");
   topGrad.addColorStop(0.55, isLight ? "rgba(40, 142, 158, 0.06)" : "rgba(40, 142, 158, 0.09)");
@@ -24,7 +24,7 @@ export function paintRailEbru(canvas: HTMLCanvasElement, theme: "dark" | "light"
   ctx.fillStyle = topGrad;
   ctx.fillRect(0, 0, w, h * 0.5);
 
-  // Alt uçta çok yumuşak Zırnık Safranı + Firuze akışı
+  // Soft saffron and turquoise wash at the bottom edge
   const botGrad = ctx.createRadialGradient(w * 0.72, h * 0.94, 4, w * 0.45, h * 0.86, h * 0.36);
   botGrad.addColorStop(0, isLight ? "rgba(173, 107, 14, 0.11)" : "rgba(217, 145, 30, 0.15)");
   botGrad.addColorStop(0.5, isLight ? "rgba(22, 95, 110, 0.05)" : "rgba(22, 95, 110, 0.10)");
@@ -44,7 +44,7 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-// Süreklilik taşıyan, düşük kontrastlı ve yumuşak geçişli mineral ebru nehri (%0 boşta CPU/GPU).
+// Continuous low-contrast mineral pigment river (drawn once to canvas).
 export function paintEbruRiver(canvas: HTMLCanvasElement, theme: "dark" | "light", seed: number): void {
   const rect = canvas.getBoundingClientRect();
   const w = Math.max(80, Math.round(rect.width));
@@ -65,21 +65,21 @@ export function paintEbruRiver(canvas: HTMLCanvasElement, theme: "dark" | "light
 
   const palette = isLight
     ? [
-        [38, 92, 130],  // Lahor Çividi
-        [40, 142, 158], // Firuze Oksit
-        [173, 107, 14], // Zırnık Safranı
-        [162, 96, 72]   // Yumuşak Aşı/Toprak
+        [38, 92, 130],  // indigo
+        [40, 142, 158], // turquoise
+        [173, 107, 14], // saffron
+        [162, 96, 72]   // ochre
       ]
     : [
-        [84, 155, 184], // Lahor Çividi
-        [48, 150, 166], // Firuze Oksit
-        [217, 145, 30], // Zırnık Safranı
-        [184, 114, 86]  // Yumuşak Aşı/Toprak
+        [84, 155, 184],
+        [48, 150, 166],
+        [217, 145, 30],
+        [184, 114, 86]
       ];
 
   const streamCount = 3;
   ctx.save();
-  // Hafif kenar yumuşatması: blokların arasındaki boşluklarda ebru kıvrımının şekli ve akışı net seçilir.
+  // Slight blur so ribbon curves remain legible across block gaps.
   ctx.filter = "blur(1.6px)";
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
@@ -100,7 +100,7 @@ export function paintEbruRiver(canvas: HTMLCanvasElement, theme: "dark" | "light
     const cp1Y = h * (0.20 + rng() * 0.22);
     const cp2Y = h * (0.56 + rng() * 0.24);
 
-    // Ana kıvrımlı akış şeridi (uçlarda hafif sönümlü)
+    // Primary curved stream with tapered ends
     const grad = ctx.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0, `rgba(${baseRgb[0]}, ${baseRgb[1]}, ${baseRgb[2]}, ${(alpha * 0.55).toFixed(3)})`);
     grad.addColorStop(0.5, `rgba(${baseRgb[0]}, ${baseRgb[1]}, ${baseRgb[2]}, ${alpha.toFixed(3)})`);
@@ -113,7 +113,7 @@ export function paintEbruRiver(canvas: HTMLCanvasElement, theme: "dark" | "light
     ctx.bezierCurveTo(cp1X, cp1Y, cp2X, cp2Y, endX, h + 24);
     ctx.stroke();
 
-    // Kenarından/içinden süzülen ince damar şeridi
+    // Fine inner vein ribbon
     const offset = (rng() > 0.5 ? 1 : -1) * (mainWidth * (0.28 + rng() * 0.22));
     const veinGrad = ctx.createLinearGradient(0, 0, 0, h);
     veinGrad.addColorStop(0, `rgba(${veinRgb[0]}, ${veinRgb[1]}, ${veinRgb[2]}, ${(veinAlpha * 0.55).toFixed(3)})`);
@@ -127,7 +127,7 @@ export function paintEbruRiver(canvas: HTMLCanvasElement, theme: "dark" | "light
     ctx.bezierCurveTo(cp1X - offset * 0.6, cp1Y, cp2X + offset * 0.85, cp2Y, endX - offset * 0.4, h + 24);
     ctx.stroke();
 
-    // İnce ikincil paralel tarak/dalga çizgisi (ebru damarı hissi)
+    // Secondary parallel ripple line
     const combOffset = -offset * 0.55;
     ctx.strokeStyle = `rgba(${baseRgb[0]}, ${baseRgb[1]}, ${baseRgb[2]}, ${(veinAlpha * 0.5).toFixed(3)})`;
     ctx.lineWidth = Math.max(2, veinWidth * 0.36);
@@ -149,7 +149,7 @@ function hashFlowSignature(sig: string): number {
   return h || 1;
 }
 
-// Makro editörü tuvali için akış imzasına duyarlı, çok yumuşak ve düşük kontrastlı ortam dokusu (%0 boşta CPU/GPU).
+// Low-contrast ambient texture driven by the macro editor's flow signature.
 export function paintMacroCanvasAmbient(
   canvas: HTMLCanvasElement,
   theme: "dark" | "light",
@@ -211,7 +211,7 @@ export function paintMacroCanvasAmbient(
 const TP_EBRU_BLOCK_SELECTOR =
   ".tp-region-cell, .tp-edge-top, .tp-edge-left, .tp-edge-right, .tp-edge-bottom, .tp-clickpad-btn, .tp-inner-chip, .tp-hybrid-board";
 
-// Yalnızca Touchpad Haritası'nın tıklanabilir bloklarının arkasına kırpılmış, seyrek ve dağınık Ebru izleri (%0 boşta CPU/GPU).
+// Sparse pigment traces clipped behind clickable Touchpad Map blocks.
 export function paintTouchpadEbru(
   canvas: HTMLCanvasElement,
   host: HTMLElement,
@@ -260,19 +260,19 @@ export function paintTouchpadEbru(
 
   const palette = isLight
     ? [
-        [38, 92, 130],  // Lahor Çividi
-        [40, 142, 158], // Firuze Oksit
-        [173, 107, 14], // Zırnık Safranı
-        [162, 96, 72]   // Yumuşak Aşı/Toprak
+        [38, 92, 130],
+        [40, 142, 158],
+        [173, 107, 14],
+        [162, 96, 72]
       ]
     : [
-        [84, 155, 184], // Lahor Çividi
-        [48, 150, 166], // Firuze Oksit
-        [217, 145, 30], // Zırnık Safranı
-        [184, 114, 86]  // Yumuşak Aşı/Toprak
+        [84, 155, 184],
+        [48, 150, 166],
+        [217, 145, 30],
+        [184, 114, 86]
       ];
 
-  // 5 ayrı bölgeye dağıtılmış, birbirine yığılmayan seyrek ve yumuşak mineral ebru izleri
+  // Five spread-out anchor zones to avoid overlapping clusters
   const zones: [number, number][] = [
     [0.14, 0.22],
     [0.84, 0.18],
@@ -315,7 +315,7 @@ export function paintTouchpadEbru(
     const mainWidth = 18 + rng() * 16;
     const veinWidth = 5 + rng() * 5;
 
-    // Ana yumuşak şerit
+    // Primary soft ribbon
     ctx.filter = "blur(6px)";
     const mainGrad = ctx.createLinearGradient(x0, y0, x1, y1);
     mainGrad.addColorStop(0, `rgba(${baseRgb[0]}, ${baseRgb[1]}, ${baseRgb[2]}, 0)`);
@@ -330,7 +330,7 @@ export function paintTouchpadEbru(
     ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, x1, y1);
     ctx.stroke();
 
-    // İnce karşıt damar şeridi
+    // Fine contrasting vein ribbon
     const off = (rng() > 0.5 ? 1 : -1) * (mainWidth * (0.28 + rng() * 0.24));
     ctx.filter = "blur(2.5px)";
     const veinGrad = ctx.createLinearGradient(x0, y0, x1, y1);
@@ -353,7 +353,7 @@ export function paintTouchpadEbru(
     );
     ctx.stroke();
 
-    // Seyrek radyal pigment dağılımı (bir uçta hafif leke)
+    // Sparse radial pigment bloom at one end
     if (rng() > 0.35) {
       const washRgb = rng() > 0.5 ? baseRgb : veinRgb;
       const wx = rng() > 0.5 ? x0 + dx * 0.25 : x1 - dx * 0.25;

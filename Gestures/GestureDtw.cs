@@ -9,10 +9,7 @@ public readonly record struct DtwAlignmentResult(
     float MaxPosError,
     float OptimalAngleRad);
 
-/// <summary>
-/// İki adımlı kısıtlı Procrustes açı hizalaması + Sakoe-Chiba bantlı çok-kanallı DTW eşleştiricisi.
-/// Konum, birim teğet ve işaretli ince eğrilik üzerinden hizalama yapar; kuyruk sapmasını (P90) korur.
-/// </summary>
+/// <summary>Two-step bounded Procrustes alignment + Sakoe-Chiba banded multi-channel DTW over position, unit tangent, and signed curvature; preserves P90 tail error.</summary>
 public static class GestureDtw
 {
     public const float MaxRotationRad = 22f * MathF.PI / 180f;
@@ -96,7 +93,7 @@ public static class GestureDtw
             qty[i] = query.Tx[i] * sin + query.Ty[i] * cos;
         }
 
-        // En fazla 2*NumPoints uzunluğunda adım birikimi
+        // At most 2*NumPoints accumulated steps.
         outQ = new int[GestureDescriptor.NumPoints * 2];
         outT = new int[GestureDescriptor.NumPoints * 2];
         Span<float> stepCosts = stackalloc float[GestureDescriptor.NumPoints * 2];
@@ -185,7 +182,7 @@ public static class GestureDtw
                 return new DtwAlignmentResult(Inf, Inf, Inf, angleRad);
             }
 
-            // Geri izleme (geri sırada geçici diziye alıp düz sıraya çeviriyoruz)
+            // Backtrack into temp buffer, then reverse into forward order.
             int len = 0;
             int ci = n - 1, cj = m - 1;
             while (ci > 0 || cj > 0)
@@ -224,7 +221,7 @@ public static class GestureDtw
             }
         }
 
-        // Çok çizgili jestlerde çizgiler arası kalem-yukarı atlama vektör cezası
+        // Inter-stroke pen-up jump penalty for multi-stroke gestures.
         float jumpPenalty = 0f;
         if (query.JumpX.Length > 0)
         {

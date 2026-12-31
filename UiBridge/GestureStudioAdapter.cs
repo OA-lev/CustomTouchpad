@@ -67,7 +67,7 @@ internal sealed class GestureStudioAdapter
         }
         catch
         {
-            // Profil göçü veya disk hatası olsa bile jest listesi gösterilmeye devam edilir.
+            // Still show the gesture list if migration or disk read fails.
         }
 
         var items = model.ozel_sablonlar

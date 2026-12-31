@@ -103,7 +103,7 @@ function applyDocumentTheme(state: AppBootstrapState): void {
   try {
     localStorage.setItem("ct-theme", resolved);
   } catch {
-    // localStorage erişilemiyorsa yok sayılır
+    // Ignore unavailable localStorage.
   }
 }
 
@@ -127,7 +127,7 @@ function initialPreviewTab(): NavTabId {
       return t;
     }
   } catch {
-    // yoksay
+    // Ignore unavailable localStorage.
   }
   return "overview";
 }
@@ -185,7 +185,7 @@ function initialPreviewThemeOverride(): "dark" | "light" | null {
     const th = new URLSearchParams(window.location.search).get("theme");
     if (th === "dark" || th === "light") return th;
   } catch {
-    // yoksay
+    // Ignore unavailable localStorage.
   }
   return null;
 }

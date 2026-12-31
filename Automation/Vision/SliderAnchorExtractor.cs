@@ -7,10 +7,7 @@ using FlaUI.UIA3;
 
 namespace CustomTouchpad;
 
-/// <summary>
-/// Tek çizgiyle yakalanan çubuk (slider) için doluluktan bağımsız otomatik çapa (NCC),
-/// DIP ray vektörleri, en yakın pencere köşesi yedeği ve isteğe bağlı UIA3 denetim bilgisi üretir.
-/// </summary>
+/// <summary>Derives fill-independent NCC anchors, DIP rail vectors, nearest-corner fallback, and optional UIA3 metadata from a single-line slider capture.</summary>
 public static class SliderAnchorExtractor
 {
     public const double MinAnchorEdgeEnergy = 8.0;
@@ -32,8 +29,8 @@ public static class SliderAnchorExtractor
             ? SliderOrientation.Horizontal
             : SliderOrientation.Vertical;
 
-        // Yatayda P0 = sol (%0), P1 = sağ (%100)
-        // Dikeyde P0 = alt (%0), P1 = üst (%100)
+        // Horizontal: P0 = left (0%), P1 = right (100%).
+        // Vertical: P0 = bottom (0%), P1 = top (100%).
         Point p0 = capture.LocalStart;
         Point p1 = capture.LocalEnd;
         if (orientation == SliderOrientation.Horizontal && p1.X < p0.X)
@@ -46,7 +43,7 @@ public static class SliderAnchorExtractor
         if (endEnergy < MinAnchorEdgeEnergy * 1.4)
             endAnchorRect = null;
 
-        // Yedek: Start tarafında yeterli kenar yoksa End tarafını ana çapa olarak dene
+        // Fallback to the End side as primary anchor when Start lacks enough edge energy.
         VisualTrackSpec? visualTrack = null;
         string baseName = string.IsNullOrWhiteSpace(capture.Name) ? "Çubuk" : capture.Name.Trim();
         if (startAnchorRect.HasValue)
@@ -150,9 +147,7 @@ public static class SliderAnchorExtractor
             UpdatedAtUtc: now);
     }
 
-    /// <summary>
-    /// Çubuğun kendi doluluk alanını dışlayarak P0 veya P1 hemen dışındaki en yüksek Sobel kenar enerjili statik yamayı seçer.
-    /// </summary>
+    /// <summary>Picks the highest Sobel-energy static patch just outside P0 or P1, excluding the slider's fill area.</summary>
     internal static Rectangle? FindBestExternalAnchorRect(
         CapturedFrame frame,
         Point p0,
@@ -163,7 +158,7 @@ public static class SliderAnchorExtractor
     {
         bestEnergy = 0;
         var full = new Rectangle(0, 0, frame.Width, frame.Height);
-        // Barın kendi doluluk kutusunu kesinlikle dışla (küçük bir güvenlik payıyla)
+        // Exclude the slider's own fill rectangle plus a small safety margin.
         Rectangle trackExclude = Rectangle.FromLTRB(
             Math.Min(p0.X, p1.X) - 2,
             Math.Min(p0.Y, p1.Y) - 4,
@@ -176,7 +171,7 @@ public static class SliderAnchorExtractor
         if (orientation == SliderOrientation.Horizontal)
         {
             Point anchorPt = isStart ? p0 : p1;
-            int dir = isStart ? -1 : 1; // start -> solunda ara, end -> sağında ara
+            int dir = isStart ? -1 : 1; // start searches to the left; end searches to the right
             foreach (var sz in sizes)
             {
                 int w = sz[0], h = sz[1];
@@ -193,7 +188,7 @@ public static class SliderAnchorExtractor
         else
         {
             Point anchorPt = isStart ? p0 : p1;
-            int dir = isStart ? 1 : -1; // dikeyde start=alt -> altında ara, end=üst -> üstünde ara
+            int dir = isStart ? 1 : -1; // vertical: start=bottom searches below; end=top searches above
             foreach (var sz in sizes)
             {
                 int w = sz[0], h = sz[1];

@@ -12,10 +12,7 @@ internal sealed record MacroWarningItem(
     string Title,
     string Message);
 
-/// <summary>
-/// Makro taslağında çalışmayı bozabilecek veya kullanıcının unutmuş olabileceği durumları
-/// engel çıkarmadan sade Türkçe "sarı ünlem" uyarıları olarak raporlar.
-/// </summary>
+/// <summary>Reports potentially broken or forgotten draft macro conditions as non-blocking yellow warnings in plain Turkish.</summary>
 internal static class WindowsMacroWarnings
 {
     public static IReadOnlyList<MacroWarningItem> Evaluate(WindowsDraft draft)

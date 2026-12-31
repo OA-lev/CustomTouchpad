@@ -13,10 +13,7 @@ using Windows.Media.Control;
 
 namespace CustomTouchpad;
 
-/// <summary>
-/// GSMTC AUMID ve CoreAudio süreç adlarını normalize eden medya hedef eşleştiricisi.
-/// Spotify Store/Win32, YouTube Music PWA (Chrome/Edge) ve tarayıcı oturumlarını tek anahtarda birleştirir.
-/// </summary>
+/// <summary>Normalizes GSMTC AUMIDs and CoreAudio process names so Spotify Store/Win32, YouTube Music PWA, and browser sessions share one key.</summary>
 internal static class KnownMediaAppMatcher
 {
     private static readonly string[] KnownMusicTokens =
@@ -110,10 +107,7 @@ internal static class KnownMediaAppMatcher
     }
 }
 
-/// <summary>
-/// Skorlamalı GSMTC oturum seçici + uyku/hazırda bekletme sonrası dayanıklı oturum yöneticisi.
-/// GetCurrentSession() yerine Playing+Music, bilinen müzik uygulamaları ve MRU puanlaması kullanır.
-/// </summary>
+/// <summary>Scored GSMTC session selector resilient across sleep/hibernate. Prefers Playing+Music, known music apps, and MRU over GetCurrentSession().</summary>
 internal static class MediaSessionResolver
 {
     private static readonly object Sync = new();
@@ -277,10 +271,7 @@ internal static class MediaSessionResolver
     }
 }
 
-/// <summary>
-/// Güvenli Anlık Kısma (Audio Ducking) durumu.
-/// Kullanıcı ducking sırasında sesi elle değiştirdiyse geri yükleme sırasında sesi patlatmaz (±0.03 eşiği).
-/// </summary>
+/// <summary>Safe audio ducking state. Skips restore if the user changed volume manually during ducking (±0.03 threshold).</summary>
 internal sealed class SafeAudioDuckingStore
 {
     internal readonly record struct DuckEntry(float OriginalVolume, float TargetDuckVolume);
@@ -303,17 +294,14 @@ internal sealed class SafeAudioDuckingStore
         if (Math.Abs(currentVolume - entry.TargetDuckVolume) <= 0.035f)
             return new RestoreDecision(true, entry.OriginalVolume, false);
 
-        // Kullanıcı manuel ses değişikliği yaptı; sesi patlatma, yalnızca duck durumunu temizle.
+        // User adjusted volume manually; clear duck state instead of jumping volume back.
         return new RestoreDecision(false, currentVolume, true);
     }
 
     internal void Clear() => _entries.Clear();
 }
 
-/// <summary>
-/// Hazır Taslak Makrolar için odak çalmayan arka plan medya ve ses komutları (Dilim T1).
-/// Mevcut MediaSystemProvider (9 komut) sözleşmesini kırmadan ayrı sağlayıcı olarak kaydedilir.
-/// </summary>
+/// <summary>Non-focus-stealing background media and audio commands registered separately to preserve MediaSystemProvider's contract.</summary>
 internal sealed class BlueprintMediaProvider : ISystemCommandProvider
 {
     internal static readonly SafeAudioDuckingStore DuckingStore = new();
@@ -501,7 +489,7 @@ internal sealed class BlueprintMediaProvider : ISystemCommandProvider
     private static AutomationActionResult ExecuteLikeSpotify(CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        // Tam ekran oyun koruması: oyunu Alt+Tab ile aşağı indirme
+        // Fullscreen game guard: do not Alt+Tab out of a game.
         IntPtr prevFg = Win32SharedNative.GetForegroundWindow();
         if (prevFg != IntPtr.Zero && IsFullscreenWindow(prevFg))
             return new AutomationActionResult(AutomationStatus.Failed, "Skipped focus-switching like while a fullscreen game is active.");
@@ -527,9 +515,9 @@ internal sealed class BlueprintMediaProvider : ISystemCommandProvider
             if (Win32SharedNative.GetForegroundWindow() != spotifyHwnd)
                 return new AutomationActionResult(AutomationStatus.Failed, "Could not bring Spotify window to the front.");
 
-            // Spotify Desktop yerleşik kısayolu: Alt+Shift+B (Beğenilen Şarkılara Ekle/Çıkar)
-            keybd_event(0x12, 0, 0, UIntPtr.Zero); // Alt down
-            keybd_event(0x10, 0, 0, UIntPtr.Zero); // Shift down
+            // Spotify Desktop built-in shortcut: Alt+Shift+B (toggle Liked Songs).
+            keybd_event(0x12, 0, 0, UIntPtr.Zero);
+            keybd_event(0x10, 0, 0, UIntPtr.Zero);
             keybd_event((byte)'B', 0, 0, UIntPtr.Zero);
             keybd_event((byte)'B', 0, 2, UIntPtr.Zero);
             keybd_event(0x10, 0, 2, UIntPtr.Zero);
@@ -550,7 +538,7 @@ internal sealed class BlueprintMediaProvider : ISystemCommandProvider
         if (!GetWindowRect(hwnd, out var r)) return false;
         var screen = System.Windows.Forms.Screen.FromHandle(hwnd).Bounds;
         return r.Left <= screen.Left && r.Top <= screen.Top && r.Right >= screen.Right && r.Bottom >= screen.Bottom
-            && (GetWindowLong(hwnd, -16) & 0x00C00000) == 0; // WS_CAPTION yok
+            && (GetWindowLong(hwnd, -16) & 0x00C00000) == 0; // no WS_CAPTION
     }
 
     [StructLayout(LayoutKind.Sequential)] private struct NativeRect { public int Left, Top, Right, Bottom; }

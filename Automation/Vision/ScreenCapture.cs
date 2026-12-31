@@ -5,9 +5,6 @@ using System.Windows.Forms;
 
 namespace CustomTouchpad;
 
-/// <summary>
-/// Ekran veya pencere yakalamasından üretilen ham BGRA32 piksel karesi ve koordinat metadatası.
-/// </summary>
 public sealed class CapturedFrame
 {
     public const long MaxPixelCount = 64_000_000;
@@ -176,9 +173,7 @@ public sealed class CapturedFrame
     }
 }
 
-/// <summary>
-/// Çoklu monitör (negatif koordinatlar dahil) sanal masaüstü sınır ve fare koordinatı yardımcıları.
-/// </summary>
+/// <summary>Virtual desktop bounds and cursor helpers supporting negative multi-monitor coordinates.</summary>
 internal static class ScreenCaptureGeometry
 {
     internal static Rectangle GetVirtualDesktopBounds() => SystemInformation.VirtualScreen;
@@ -205,9 +200,6 @@ internal static class ScreenCaptureGeometry
         => VisualGeometry.Absolute(screenPoint, virtualDesktop);
 }
 
-/// <summary>
-/// Ekran ve pencere yakalama sağlayıcıları için ortak soyutlama (GDI, ileride DXGI/WGC).
-/// </summary>
 public interface IScreenCaptureProvider
 {
     string ProviderName { get; }
@@ -217,9 +209,6 @@ public interface IScreenCaptureProvider
     CapturedFrame CaptureVirtualDesktop();
 }
 
-/// <summary>
-/// Sıfır harici bağımlılıklı saf .NET 8 GDI yakalama sağlayıcısı.
-/// </summary>
 public sealed class GdiScreenCaptureProvider : IScreenCaptureProvider
 {
     private const uint PwRenderFullContent = 2;
@@ -285,7 +274,7 @@ public sealed class GdiScreenCaptureProvider : IScreenCaptureProvider
                 }
                 else
                 {
-                    // Chromium/Electron GPU pencerelerinde GetWindowDC + BitBlt tamamen siyah (mean=0) kare üretir; yasaktır.
+                    // Never fall back to GetWindowDC + BitBlt: Chromium/Electron GPU windows return solid black frames (mean=0).
                     throw new InvalidOperationException("Pencere görüntüsü PrintWindow ile alınamadı.");
                 }
             }
@@ -366,11 +355,7 @@ public sealed class GdiScreenCaptureProvider : IScreenCaptureProvider
     public CapturedFrame CaptureVirtualDesktop()
         => CaptureDesktopRegion(ScreenCaptureGeometry.GetVirtualDesktopBounds());
 
-    /// <summary>
-    /// 3-Katmanlı hızlı ROI yakalama:
-    /// Katman A: Hedef pencere ön plandaysa doğrudan CopyFromScreen (~6 ms, Chromium GPU uyumlu).
-    /// Katman B: Örtülüyse PrintWindow(PW_RENDERFULLCONTENT) (~12-18 ms) ve ROI kırpımı.
-    /// </summary>
+    /// <summary>Fast ROI capture: CopyFromScreen when foreground (~6 ms, Chromium GPU safe), otherwise PrintWindow(PW_RENDERFULLCONTENT) (~12-18 ms) with ROI crop.</summary>
     public CapturedFrame CaptureWindowFastRoi(IntPtr hwnd, Rectangle? preferredScreenRoi = null)
     {
         if (hwnd == IntPtr.Zero || !IsWindow(hwnd) || IsIconic(hwnd))
@@ -471,9 +456,7 @@ public sealed class GdiScreenCaptureProvider : IScreenCaptureProvider
 
 }
 
-/// <summary>
-/// Pencere dondurma yakalaması sırasında imleç hedef içindeyse geçici olarak dışarı park eder (hover kirlenmesi koruması).
-/// </summary>
+/// <summary>Temporarily parks the cursor outside the target during freeze capture to avoid hover-state artifacts.</summary>
 public sealed class HoverGuard : IDisposable
 {
     private readonly Action<Point> _setCursor;

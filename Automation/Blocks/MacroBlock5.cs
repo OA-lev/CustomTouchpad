@@ -6,13 +6,12 @@ using System.Text;
 
 namespace CustomTouchpad;
 
-// blok-5 A: değer atama/artırma, hesap, kronometre, sistem bilgisi değerleri, makro çağırma.
 internal interface ISystemInfo { string Battery(); string Charging(); string Network(); string Foreground(); }
 internal interface IMacroSystemInfoHost { ISystemInfo SystemInfo { get; } }
 internal interface IMacroStopwatchHost { MacroStopwatchService Stopwatches { get; } }
 internal interface IMacroLibrary { AutomationMacroDefinition? Find(string id); }
 internal sealed class DelegateMacroLibrary(Func<string, AutomationMacroDefinition?> find) : IMacroLibrary { public AutomationMacroDefinition? Find(string id) => find(id); }
-// Çağrılan makroya geçen bağlam: derinlik, çağrı zinciri (makro kimlikleri) ve kopyalanacak değerler.
+// Context passed to a called macro: depth, call chain IDs, and cloned values.
 internal sealed record MacroCallContext(int Depth, IReadOnlyList<string> Chain, IReadOnlyDictionary<string, string> Values);
 
 internal sealed class RealSystemInfo : ISystemInfo
@@ -56,7 +55,7 @@ internal sealed class RealSystemInfo : ISystemInfo
         if (!GetSystemPowerStatus(out var s)) throw new InvalidDataException("Could not read charging status");
         return s.AcLine == 1 ? "evet" : "hayır";
     }
-    // İnternet erişimi iddia edilmez: yalnız en az bir açık (Up) ağ arayüzü var mı.
+    // Checks only for an Up network interface, not internet reachability.
     public string Network() {
         try {
             return NetworkInterface.GetIsNetworkAvailable() && NetworkInterface.GetAllNetworkInterfaces().Any(n => n.OperationalStatus == OperationalStatus.Up
@@ -77,7 +76,7 @@ internal sealed class RealSystemInfo : ISystemInfo
     }
 }
 
-// Adlı kronometreler yalnız N çalışırken yaşar; makrolar arası ortaktır.
+// Named stopwatches live for the process lifetime and are shared across macros.
 internal sealed class MacroStopwatchService
 {
     internal static readonly MacroStopwatchService Shared = new(() => DateTime.UtcNow);
@@ -129,15 +128,14 @@ internal static class MacroBlock5
     internal static bool Handles(string id) => Commands.Any(c => c.Id == id);
     internal static string? OutputPrefix(string id) => id switch { "math.eval" => "sonuç", "stopwatch" => "süre", "macro.run" => "sonuç", _ => null };
 
-    // ---- değer adı / akış yardımcıları ----
     internal static bool NameOk(string name) => MacroValues.ValidName(name) && name is not ("öğe" or "sıra");
-    // var.set / var.add adımının tanımladığı değer adı (akış doğrulaması ve çipler için).
+    // Output variable name declared by var.set / var.add.
     internal static string? DefinedName(string text) => SystemCommandCall.TryParse(text, out var c, out _) && c.Id is "var.set" or "var.add" ? c.Args.GetValueOrDefault("name", "") : null;
     internal static string? DefinedName(AutomationStep step) => step.Kind == WindowsStepKind.SystemCommand && DefinedName(step.Text) is { Length: > 0 } n ? n : null;
     internal static string? DefinedName(WindowsMacroStep step) => step.Kind == WindowsStepKind.SystemCommand && DefinedName(step.Text) is { Length: > 0 } n ? n : null;
     private static string? StopwatchReadOutput(string text, string? output) => SystemCommandCall.TryParse(text, out var c, out _) && c.Id == "stopwatch"
         && c.Args.GetValueOrDefault("action", "") is "oku" or "durdur" && !string.IsNullOrEmpty(output) ? output + "_sn" : null;
-    // Kronometre oku/durdur ikinci değeri: "<ad>_sn" (saniye sayısı).
+    // Second output for stopwatch read/stop: "<name>_sn".
     internal static string? ExtraOutput(AutomationStep step) => step.Kind == WindowsStepKind.SystemCommand ? StopwatchReadOutput(step.Text, step.Output) : null;
     internal static string? ExtraOutput(WindowsMacroStep step) => step.Kind == WindowsStepKind.SystemCommand ? StopwatchReadOutput(step.Text, step.Output) : null;
 
@@ -154,7 +152,6 @@ internal static class MacroBlock5
         return null;
     }
 
-    // ---- sayılar ----
     internal static bool TryNumber(string text, out double number) {
         number = 0; string s = text.Trim();
         if (System.Text.RegularExpressions.Regex.IsMatch(s, @"^[+-]?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$")) s = s.Replace(".", "").Replace(',', '.');
@@ -168,7 +165,7 @@ internal static class MacroBlock5
         return value.ToString("0.##########", Turkish);
     }
 
-    // ---- hesap: kendi küçük ayrıştırıcı (eval/Roslyn/DataTable yok) ----
+    // Minimal arithmetic parser (no eval/Roslyn/DataTable).
     internal static double Eval(string expression) {
         if (expression.Length > 256) throw new InvalidDataException("Expression is too long.");
         var p = new Parser(expression); double v = p.Expr(0); p.End();
@@ -209,7 +206,6 @@ internal static class MacroBlock5
         }
     }
 
-    // ---- yerel komutlar (macro.run çalıştırıcıda) ----
     internal static Task<AutomationActionResult> Execute(AutomationStep step, SystemCommandCall c, MacroValues values, IMacroLocalHost host, CancellationToken token) {
         if (SystemCommandRegistry.Validate(c) is { } error) throw new InvalidDataException(error);
         string A(string key, string fallback = "") => c.Args.GetValueOrDefault(key, fallback) is { Length: > 0 } v ? v : fallback;
@@ -249,8 +245,7 @@ internal static class MacroBlock5
         static Task<AutomationActionResult> Done(string message) => Task.FromResult(new AutomationActionResult(AutomationStatus.Verified, message));
     }
 
-    // ---- makro çağırma ----
-    // Koşu başlamadan: döngüsel çağrı (A→B→A) ve 3'ten derin zincir reddedilir.
+    // Reject cyclic call chains and depth > 3 before execution starts.
     internal static string? CallGraphError(AutomationMacroDefinition definition, IMacroLibrary? library) => Visit(definition, new List<string> { definition.Id }, library);
     private static string? Visit(AutomationMacroDefinition def, List<string> chain, IMacroLibrary? library) {
         foreach (var step in def.Steps) {
@@ -294,8 +289,8 @@ internal static class MacroBlock5
             _ => "başarısız"
         };
         if (!string.IsNullOrEmpty(step.Output)) values.Set(step.Output, text);
-        // İptal ve komut modu kapanması çağırana da yayılır; bilerek durdurma (Stopped) çağıranı durdurmaz, sonuç değerinden okunur.
-        // Süre grubu zaman aşımı (TimeLimitExpired) çağıranı başarısızlık olarak durdurur.
+        // Cancellation and command-mode stop propagate to caller; explicit Stopped does not (returned via output).
+        // TimeLimitExpired fails and stops the caller.
         if (result.Status == AutomationStatus.Cancelled) return new(AutomationStatus.Cancelled, $"Called macro stopped: {callee.Name}");
         if (subMacroTimedOut) return new(AutomationStatus.Failed, $"Called macro timed out: {callee.Name}: {result.Message}") { StopReason = MacroStopReason.TimeLimitExpired };
         if (text == "başarısız") return new(AutomationStatus.Failed, $"Called macro failed: {callee.Name}: {result.Message}");

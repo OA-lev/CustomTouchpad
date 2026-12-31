@@ -9,7 +9,7 @@ using System.Threading;
 
 namespace CustomTouchpad;
 
-// Acceptance scenarios on our own WinForms fixture (plan stage 1). Every effect is checked from the
+// Acceptance scenarios on our own WinForms fixture. Every effect is checked from the
 // fixture's own state.json; popup elements are selected by screen point like the AltGr picker does.
 internal static class WindowsLiveScenarios
 {
@@ -145,7 +145,7 @@ internal static class WindowsLiveScenarios
         finally { if (File.Exists(secondExecutable)) File.Delete(secondExecutable); }
     }
 
-    // 1a: a macro bound to one window never acts on another window of the same process with the same title/class.
+    // A macro bound to one window never acts on another window of the same process with the same title/class.
     private static void NewWindowFlow(Fixture fixture, List<object> log)
     {
         var main = fixture.Inspect(); var open = Find(main, "Button", "fixtureOpenSecond");
@@ -204,7 +204,7 @@ internal static class WindowsLiveScenarios
         if (fixture.State().GetProperty("text").GetString() != "yalnız ilk") throw new InvalidOperationException("İlk pencere makrosu çalışmadı.");
     }
 
-    // 1b: a modal dialog's elements are recorded by point, then a stored macro opens, fills, confirms and verifies it.
+    // A modal dialog's elements are recorded by point, then a stored macro opens, fills, confirms and verifies it.
     private static void ModalDialog(Fixture fixture, List<object> log)
     {
         var main = fixture.Inspect();
@@ -253,7 +253,7 @@ internal static class WindowsLiveScenarios
             throw new InvalidOperationException("Diyalog etkisi uygulamanın kendi durumundan doğrulanamadı.");
     }
 
-    // 1b diagnostic: the same modal opened by the application itself (as after a physical click).
+    // Diagnostic: the same modal opened by the application itself (as after a physical click).
     // Recording and acting inside it must work; only the opening step differs from ModalDialog.
     private static void ModalOpenedByApp(Fixture fixture, List<object> log)
     {
@@ -275,7 +275,7 @@ internal static class WindowsLiveScenarios
         if (fixture.State().GetProperty("status").GetString() != "dialog:uygulama açtı") throw new InvalidOperationException("Diyalog etkisi doğrulanamadı.");
     }
 
-    // 1b: a menu dropdown is a separate popup window; its item is recorded by point and invoked from a stored macro.
+    // A menu dropdown is a separate popup window; its item is recorded by point and invoked from a stored macro.
     private static void MenuPopup(Fixture fixture, List<object> log)
     {
         var main = fixture.Inspect();
@@ -304,7 +304,7 @@ internal static class WindowsLiveScenarios
         if (fixture.State().GetProperty("status").GetString() != "menu-clicked") throw new InvalidOperationException("Menü etkisi doğrulanamadı.");
     }
 
-    // 1c: an element that appears 1.5 s after its trigger. Recorded once while present, then the stored
+    // An element that appears 1.5 s after its trigger. Recorded once while present, then the stored
     // macro must wait for it; if it never appears, nothing may be sent and no success reported.
     private static void LateElement(Fixture fixture, List<object> log)
     {
@@ -367,7 +367,7 @@ internal static class WindowsLiveScenarios
 
     private static readonly WindowsRunStatus[] AnyStatus = Enum.GetValues<WindowsRunStatus>();
 
-    // 1d: the engine refuses actions on a minimized window (no dispatch), and an explicit FocusWindow step restores it.
+    // The engine refuses actions on a minimized window (no dispatch), and an explicit FocusWindow step restores it.
     private static void MinimizedWindow(Fixture fixture, List<object> log)
     {
         var main = fixture.Inspect();
@@ -394,7 +394,7 @@ internal static class WindowsLiveScenarios
             throw new InvalidOperationException("Öne getirme pencereyi açmadı veya yazı doğrulanamadı.");
     }
 
-    // 1d: an element hidden after recording is never acted on; it is acted on again once visible.
+    // An element hidden after recording is never acted on; it is acted on again once visible.
     private static void HiddenElement(Fixture fixture, List<object> log)
     {
         var main = fixture.Inspect();
@@ -417,7 +417,7 @@ internal static class WindowsLiveScenarios
             log, "invoke after shown again", WindowsRunStatus.Verified, WindowsRunStatus.Dispatched);
     }
 
-    // 1d: a window fully covered by another top-most window is still automated without the physical cursor.
+    // A window fully covered by another top-most window is still automated without the physical cursor.
     private static void OccludedWindow(Fixture fixture, List<object> log)
     {
         var main = fixture.Inspect();
@@ -435,7 +435,7 @@ internal static class WindowsLiveScenarios
         fixture.Signal("overlay-off.signal");
     }
 
-    // 1d: a list item scrolled out of view is brought into view with ScrollIntoView, then selected.
+    // A list item scrolled out of view is brought into view with ScrollIntoView, then selected.
     private static void ScrollIntoView(Fixture fixture, List<object> log)
     {
         var main = fixture.Inspect();
@@ -458,7 +458,7 @@ internal static class WindowsLiveScenarios
             throw new InvalidOperationException("Liste öğesi görünüme kaydırılıp seçilemedi.");
     }
 
-    // 1e: a selector that matches more than one element is never resolved to the first one.
+    // A selector that matches more than one element is never resolved to the first one.
     private static void AmbiguousSelector(Fixture fixture, List<object> log)
     {
         var main = fixture.Inspect();
@@ -526,7 +526,7 @@ internal static class WindowsLiveScenarios
         fixture.WaitState(s => s.GetProperty("status").GetString() == "send-1", "tekil 'Gönder' tıklanmadı");
     }
 
-    // 1f: the application or the user changes the target while the macro acts. A mutation is sent at most once,
+    // The application or the user changes the target while the macro acts. A mutation is sent at most once,
     // success is reported only when read back, and an uncertain step stops the macro (later steps never run).
     private static void Interference(Fixture fixture, List<object> log)
     {
@@ -605,7 +605,7 @@ internal static class WindowsLiveScenarios
         log.Add(new { typingOutcomes = outcomes });
     }
 
-    // 1g: stopping a running macro. Cancel/stop interrupts the current wait or delay promptly, later steps never run,
+    // Stopping a running macro. Cancel/stop interrupts the current wait or delay promptly, later steps never run,
     // completed steps are kept, a second macro is refused while one runs, and the service works again afterwards.
     private static void CancelAndPause(Fixture fixture, List<object> log)
     {
@@ -702,7 +702,7 @@ internal static class WindowsLiveScenarios
         if (Text() != "yeniden çalışıyor") throw new InvalidOperationException("Durdurmalardan sonra servis çalışmadı.");
     }
 
-    // 1h: a window that appears only after 5 s — once while the app stays responsive, once after a 5 s UI hang
+    // A window that appears only after 5 s — once while the app stays responsive, once after a 5 s UI hang
     // ("Not responding"). Checks the step deadline, the user-visible notices and the timeout wording.
     private static void SlowAndHungWindow(Fixture fixture, List<object> log)
     {
@@ -763,7 +763,7 @@ internal static class WindowsLiveScenarios
         CloseLateDialog();
     }
 
-    // Decision step 5: measure before optimizing. Wall time of single-step macros through the full service path
+    // Measure before optimizing. Wall time of single-step macros through the full service path
     // (queue, validation, full-tree resolve, dispatch, read-back). First run reported separately as "cold".
     private static void Performance(Fixture fixture, List<object> log)
     {

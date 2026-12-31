@@ -26,7 +26,7 @@ namespace CustomTouchpad
 
     public static class MakroEngine
     {
-        // Hedef pencereleri arkaya gömmek için Z-Order ayarı
+        // Z-order call used to send target windows behind the active window
         [DllImport("user32.dll")]
         private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
 
@@ -52,7 +52,6 @@ namespace CustomTouchpad
                 }
             };
 
-        // ELEMANI DİNAMİK OLARAK BEKLEYEN METOT
         private static AutomationElement OgeyiDinamikBekle(AutomationElement anaPencere, string isimEn, string isimTr, int maxBeklemeMs)
         {
             AutomationElement oge = null;
@@ -85,11 +84,10 @@ namespace CustomTouchpad
                         processes = Process.GetProcessesByName("jamovi");
                     }
 
-                    // İLK KODDAKİ MANTIK
                     Process anaSurec = null;
                     foreach (var p in processes)
                     {
-                        // MainWindowHandle'ı olan asıl arayüz sürecini buluyoruz
+                        // Prefer the UI process that owns a main window handle
                         if (p.MainWindowHandle != IntPtr.Zero)
                         {
                             anaSurec = p;
@@ -97,7 +95,6 @@ namespace CustomTouchpad
                         }
                     }
 
-                    // Bulamazsa ilk sürece odaklan
                     if (anaSurec == null && processes.Length > 0) 
                         anaSurec = processes[0];
 
@@ -110,14 +107,12 @@ namespace CustomTouchpad
                         {
                             using (var app = FlaUI.Core.Application.Attach(processId))
                             {
-                                // GetMainWindow ağacı
                                 var anaPencere = app.GetMainWindow(automation);
                                 if (anaPencere != null)
                                 {
                                     anaPencere.Focus();
                                     Thread.Sleep(300);
                                     
-                                    // --- 1. ADIM: ANALYSES ---
                                     var analysesTab = OgeyiDinamikBekle(anaPencere, "Analyses", "Analizler", 5000);
                                     
                                     if (analysesTab != null)
@@ -125,7 +120,6 @@ namespace CustomTouchpad
                                         if (analysesTab.Patterns.Invoke.IsSupported) analysesTab.Patterns.Invoke.Pattern.Invoke();
                                         else analysesTab.Click();
                                         
-                                        // --- 2. ADIM: REGRESSION ---
                                         var regressionBtn = OgeyiDinamikBekle(anaPencere, "Regression", "Regresyon", 2000);
                                         
                                         if (regressionBtn != null)
@@ -133,7 +127,6 @@ namespace CustomTouchpad
                                             if (regressionBtn.Patterns.Invoke.IsSupported) regressionBtn.Patterns.Invoke.Pattern.Invoke();
                                             else regressionBtn.Click();
 
-                                            // --- 3. ADIM: CORRELATION MATRIX ---
                                             var correlationBtn = OgeyiDinamikBekle(anaPencere, "Correlation Matrix", "Korelasyon Matrisi", 2000);
                                             
                                             if (correlationBtn != null)
@@ -141,7 +134,7 @@ namespace CustomTouchpad
                                                 if (correlationBtn.Patterns.Invoke.IsSupported) correlationBtn.Patterns.Invoke.Pattern.Invoke();
                                                 else correlationBtn.Click();
 
-                                                // Minimize yerine arkaya sabitleme yapıyoruz
+                                                // Send window to bottom instead of minimizing
                                                 if (hedefHwnd != IntPtr.Zero) 
                                                 {
                                                     SetWindowPos(hedefHwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NO_RESIZE_MOVE_ACTIVATE);
@@ -164,8 +157,7 @@ namespace CustomTouchpad
                     return;
                 }
 
-                // -----------------------------------------------------------------
-                // STANDART ERGONOMİK SÖZLÜK TABANLI DÖNGÜ (Firefox vb.)
+                // Generic dictionary-based fallback loop (Firefox etc.)
                 foreach (var programKvp in AyarHavuzu)
                 {
                     string prosesAdi = programKvp.Key;

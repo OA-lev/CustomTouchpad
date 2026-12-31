@@ -10,7 +10,7 @@ internal sealed class MacroValues
     private readonly Func<string?> _clipboard;
     internal MacroValues(Func<string?> clipboard) => _clipboard = clipboard;
     internal static readonly string[] Builtins = { "tarih", "saat", "pano", "gün", "pil", "şarjda", "ağ", "öndeki" };
-    // Sistem bilgisi değerleri istenince okunur; sahte arayüz testlerde yerleştirilir.
+    // System info values are read lazily; tests inject a fake provider.
     internal ISystemInfo SystemInfo { get; set; } = RealSystemInfo.Instance;
     internal IReadOnlyDictionary<string, string> UserValues() => new Dictionary<string, string>(_values, StringComparer.Ordinal);
     // Tests replace the clock; real runs use the local time.
@@ -58,7 +58,7 @@ internal sealed class MacroValues
 
 internal sealed record MacroCondition(string kind, string value = "", string arg = "", bool ignoreCase = true)
 {
-    // Sayı değilse Bilinmiyor (null): koşul "hayır" sayılmaz, koşu durur.
+    // Non-numeric returns null (unknown) so conditions abort the run instead of treating it as false.
     private static int? Compare(string a, string b) => MacroBlock5.TryNumber(a, out double x) && MacroBlock5.TryNumber(b, out double y) ? x.CompareTo(y) : null;
     internal static MacroCondition Parse(string text) => JsonSerializer.Deserialize<MacroCondition>(text) ?? throw new InvalidDataException("Koşul eksik.");
     internal bool? Evaluate(MacroValues values) {

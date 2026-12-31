@@ -28,11 +28,7 @@ internal sealed record HostileTargetStateDto(
     string ClassName,
     string Title);
 
-/// <summary>
-/// Gerçek 3. parti uygulamalara bağımlı olmadan 4 klasik masaüstü tuhaflığını
-/// (yalancı S_OK UIA butonu, Group maskeli custom-draw slider, sabit renk DPI/kırpma kutusu,
-/// WM_KILLFOCUS sayacı) ayrı PID üzerinde deterministik olarak simüle eden sentetik hedef.
-/// </summary>
+/// <summary>Deterministic separate-PID target simulating 4 desktop quirks (fake S_OK UIA button, Group-masked custom-draw slider, fixed-color DPI/clip box, WM_KILLFOCUS counter).</summary>
 internal static class HostileTargetApp
 {
     public const string WindowTitle = "CustomTouchpad HostileTarget";

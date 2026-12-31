@@ -359,7 +359,7 @@ export function BlueprintsView({ onSnapshotChanged }: BlueprintsViewProps) {
   return (
     <div class="bp-shell">
       <div class="bp-split-layout">
-        {/* Sol Dikey Paket Rayı */}
+        {/* Left vertical pack rail */}
         <aside class="bp-pack-rail" aria-label={t("bp.readyPacksAria")}>
           <div class="bp-rail-label">{t("bp.packsHeading")}</div>
           <div class="bp-rail-list" role="tablist" aria-orientation="vertical">
@@ -389,7 +389,7 @@ export function BlueprintsView({ onSnapshotChanged }: BlueprintsViewProps) {
           </div>
         </aside>
 
-        {/* Sağ Ana Sütun: Paket Başlığı + Tek Sütun Satır Listesi */}
+        {/* Main column: pack header and single-column row list */}
         <section class="surface-panel bp-main-col" aria-label={activePackTitle}>
           {activePack && (
             <div class="bp-main-head">
@@ -472,7 +472,7 @@ export function BlueprintsView({ onSnapshotChanged }: BlueprintsViewProps) {
         </section>
       </div>
 
-      {/* Üzerine Binen Sağ Bağlama Çekmecesi */}
+      {/* Right binding drawer overlay */}
       {drawerBlueprint && (
         <div
           class="bp-drawer-backdrop"

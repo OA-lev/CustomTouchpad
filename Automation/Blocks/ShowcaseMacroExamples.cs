@@ -7,10 +7,7 @@ using System.Text.Json;
 
 namespace CustomTouchpad;
 
-/// <summary>
-/// "Örnek Makrolar" galerisindeki 6 öğretici örneği gerçek backend blokları ve
-/// doğrulanmış argüman şemalarıyla WindowsDraft içine yükler.
-/// </summary>
+/// <summary>Loads the 6 showcase tutorial macros into WindowsDraft using real backend blocks and validated argument schemas.</summary>
 internal static class ShowcaseMacroExamples
 {
     private sealed record ShowcaseSpec(string Id, string Name, string Notice);

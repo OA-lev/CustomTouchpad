@@ -1,7 +1,4 @@
-/* =========================================================================
-   Örnek Makrolar — Mimar Paftası & Adım Senkronlu Canlı Sahne
-   Warm Ink / Ebru disiplini: sıfır emoji, sıfır gradyan gürültüsü, 1px kenarlık
-   ========================================================================= */
+/* Example macros & step-synced stage */
 
 .ex-gallery-wrap {
   display: flex;
@@ -177,7 +174,7 @@
   color: var(--ebru-zumrut-core);
 }
 
-/* İnceleme görünümü */
+/* Inspection view */
 .ex-inspector {
   display: flex;
   flex-direction: column;
@@ -359,7 +356,7 @@
   border-radius: 0 4px 4px 0;
 }
 
-/* Sağ sütun: Canlı sahne */
+/* Live stage column */
 .ex-stage-panel {
   display: flex;
   flex-direction: column;
@@ -504,7 +501,7 @@
   opacity: 0.38;
 }
 
-/* Wireframe şablonları */
+/* Wireframe templates */
 .ex-wf {
   background: var(--bg-surface);
   border: 1px solid var(--border-strong);
@@ -816,7 +813,7 @@
   color: var(--text-primary);
 }
 
-/* Paylaşılan katmanlar: imleç, nişangah, büyüteç, köprü, şerit */
+/* Shared overlays: cursor, crosshair, magnifier, bridge, ribbon */
 .ex-crosshair {
   position: absolute;
   z-index: 5;
@@ -1065,7 +1062,7 @@
   50% { transform: scaleY(1); }
 }
 
-/* Alt canlı değişken şeridi */
+/* Live variable footer strip */
 .ex-vars-strip {
   display: flex;
   align-items: center;
@@ -1134,7 +1131,7 @@
   color: var(--ebru-zumrut-core);
 }
 
-/* Gerçek salt-okunur BlockTreeCanvas & BlockParamDrawer entegrasyonu */
+/* Read-only BlockTreeCanvas & BlockParamDrawer integration */
 .ex-inspector-grid--real {
   grid-template-columns: minmax(340px, 1.05fr) minmax(320px, 0.95fr);
 }

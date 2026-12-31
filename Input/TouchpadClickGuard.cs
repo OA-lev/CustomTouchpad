@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace CustomTouchpad;
 
 // Keeps the touchpad's physical button presses away from Windows so they only trigger macros (setting tik_engelleme).
-// Rule measured on the real device (audit/cihaz-kabulu): a press belongs to the touchpad when a finger is on the pad at that
+// Rule (measured on hardware): a press belongs to the touchpad when a finger is on the pad at that
 // moment — the contact frame precedes the press by at least one report, and external-mouse clicks never had a contact.
 // The low-level hook has no device identity, so this is a heuristic with one accepted limit: an external-mouse click made
 // without moving the mouse while a finger rests on the pad is blocked as well.
@@ -158,8 +158,8 @@ public sealed class TouchpadClickGuard : IDisposable
         => armed && !injected && !IsTouchOrPen(extraInfo) && lastContactAt != long.MinValue
            && nowMs >= lastContactAt && nowMs - lastContactAt <= FreshContactMs;
 
-    // çok parmaklı basış (iki parmak sağ tık vb.) Windows'a bırakılır
-    public static bool ShouldBlockPress(bool armed, bool injected, IntPtr extraInfo, long lastContactAt, long lastMultiContactAt, long nowMs) => ShouldBlockPress(armed, injected, extraInfo, lastContactAt, nowMs) && !(lastMultiContactAt != long.MinValue && nowMs >= lastMultiContactAt && nowMs - lastMultiContactAt <= FreshContactMs);  // çok parmaklı basış (iki parmak sağ tık vb.) Windows'a bırakılır
+    // Multi-finger clicks (e.g. 2-finger right-click) pass through to Windows.
+    public static bool ShouldBlockPress(bool armed, bool injected, IntPtr extraInfo, long lastContactAt, long lastMultiContactAt, long nowMs) => ShouldBlockPress(armed, injected, extraInfo, lastContactAt, nowMs) && !(lastMultiContactAt != long.MinValue && nowMs >= lastMultiContactAt && nowMs - lastMultiContactAt <= FreshContactMs);
 
     public static bool ShouldBlockTamYuzeyPress(
         bool blockTapClick, bool blockPhysicalClick, bool isPhysicalButton,

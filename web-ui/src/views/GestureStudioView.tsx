@@ -11,7 +11,7 @@ import { GestureSvgPreview } from "../components/GestureSvgPreview";
 import { HelpTip } from "../components/HelpTip";
 import { useI18n } from "../i18n";
 
-// Uygulama ilk açıldığında kapalı başlar; sekme değişip dönüldüğünde son seçilen jest korunur.
+// Starts closed on launch; preserves the last selected gesture across tab switches.
 let rememberedGestureName: string | null = null;
 
 interface GestureStudioViewProps {
@@ -39,11 +39,11 @@ export function GestureStudioView({
   const [workspaceMode, setWorkspaceMode] = useState<"inspect" | "train">("inspect");
   const [isRetrain, setIsRetrain] = useState(false);
 
-  // Eğitim formu
+  // Training form
   const [draftName, setDraftName] = useState("");
   const [orientationSensitive, setOrientationSensitive] = useState(true);
 
-  // Yeniden adlandırma / silme onayı
+  // Rename / delete confirmation
   const [renaming, setRenaming] = useState(false);
   const [renameInput, setRenameInput] = useState("");
   const [confirmDeleteName, setConfirmDeleteName] = useState<string | null>(null);
@@ -51,7 +51,7 @@ export function GestureStudioView({
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Yerinde Makro bağla penceresi
+  // Inline bind-macro modal
   const [bindModalOpen, setBindModalOpen] = useState(false);
   const [bindSnapshot, setBindSnapshot] = useState<TouchpadMapSnapshot | null>(null);
   const activeGuideTargetRef = useRef<string | null>(activeGuideTarget);
@@ -203,7 +203,7 @@ export function GestureStudioView({
     }
   }, [activeGuideTarget, activeTraining]);
 
-  // Dilim 2C Step 3: Detect live Command Mode gesture event after entering Step 3
+  // Onboarding step 3: detect live Command Mode gesture event
   useEffect(() => {
     if (activeGuideTarget !== "gesture.test" || state?.mode !== "Etkin") {
       guideTestBaselineRef.current = null;
@@ -462,7 +462,7 @@ export function GestureStudioView({
       )}
 
       <div class="gs-layout">
-        {/* Sol Liste */}
+        {/* Gesture list */}
         <aside class="surface-panel gs-list-panel" aria-label={t("gs.savedGestures")}>
           <div class="gs-list-head">
             <div class="gs-list-title-wrap">
@@ -519,7 +519,7 @@ export function GestureStudioView({
           </div>
         </aside>
 
-        {/* Sağ Ferah Stüdyo Alanı */}
+        {/* Studio workspace */}
         <section class="surface-panel gs-studio-panel" aria-label={t("gs.studioAria")}>
           {workspaceMode === "train" || activeTraining ? (
             <div class="gs-train-wrap">
@@ -587,7 +587,7 @@ export function GestureStudioView({
                 </div>
               </div>
 
-              {/* 3 Adımlı İlerleme */}
+              {/* 3-step progress indicator */}
               <div class="gs-stepper" aria-label={t("gs.trainingStepsAria")}>
                 {[1, 2, 3].map((step) => {
                   const done = activeTraining && (training?.acceptedCount ?? 0) >= step;
@@ -606,7 +606,7 @@ export function GestureStudioView({
                 })}
               </div>
 
-              {/* Büyük Tuval veya Çakışma Karşılaştırması */}
+              {/* Preview canvas or conflict comparison */}
               {training?.awaitingConflictConfirm ? (
                 <div class="gs-conflict-stage">
                   <div class="gs-compare-pair">
@@ -649,12 +649,12 @@ export function GestureStudioView({
                 </div>
               )}
 
-              {/* Durum Mesajı */}
+              {/* Status message */}
               <p class="gs-status-line">
                 {training?.message || t("gs.defaultStatus")}
               </p>
 
-              {/* Zorunlu Onay Durakları */}
+              {/* Required confirmation checkpoints */}
               {training?.awaitingFirstConfirm && (
                 <div class="gs-decision-bar">
                   <button

@@ -210,8 +210,8 @@ internal static class WindowsWindowResolver
         return ResolveOwnerlessPopupHost(popup, popupPid, popupThread, threadActiveRoot, foregroundRoot, topWindows, HostsChildProcess);
     }
 
-    // A popup's owner may be a child control (WinForms ToolStripDropDown is owned by its MenuStrip HWND
-    // intermittently, audit/windows-kabul-1d/menu-tekrar-3). Ownership always continues from that child's root window.
+    // A popup's owner may be a child control (WinForms ToolStripDropDown is intermittently owned by its
+    // MenuStrip HWND). Ownership always continues from that child's root window.
     private static IntPtr OwnerRoot(IntPtr window)
     {
         string cls = GetClass(window);

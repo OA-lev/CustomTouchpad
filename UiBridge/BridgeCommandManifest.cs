@@ -20,7 +20,7 @@ internal static class BridgeCommandManifest
 {
     private static readonly BridgeCommandSpec[] SpecList =
     {
-        // BlueprintAdapter (6)
+        // BlueprintAdapter
         new("blueprint.list", BridgeTimeoutClass.Fast, "BlueprintAdapter"),
         new("blueprint.test", BridgeTimeoutClass.Interactive, "BlueprintAdapter"),
         new("blueprint.install", BridgeTimeoutClass.Fast, "BlueprintAdapter"),
@@ -28,7 +28,7 @@ internal static class BridgeCommandManifest
         new("blueprint.uninstall", BridgeTimeoutClass.Fast, "BlueprintAdapter"),
         new("blueprint.uninstallPack", BridgeTimeoutClass.Fast, "BlueprintAdapter"),
 
-        // GestureStudioAdapter (9)
+        // GestureStudioAdapter
         new("gesture.list", BridgeTimeoutClass.Fast, "GestureStudioAdapter"),
         new("gesture.startTraining", BridgeTimeoutClass.Fast, "GestureStudioAdapter"),
         new("gesture.cancelTraining", BridgeTimeoutClass.Fast, "GestureStudioAdapter"),
@@ -39,7 +39,7 @@ internal static class BridgeCommandManifest
         new("gesture.rename", BridgeTimeoutClass.Fast, "GestureStudioAdapter"),
         new("gesture.delete", BridgeTimeoutClass.Fast, "GestureStudioAdapter"),
 
-        // ImageTemplateAdapter (7)
+        // ImageTemplateAdapter
         new("template.list", BridgeTimeoutClass.Fast, "ImageTemplateAdapter"),
         new("template.preview", BridgeTimeoutClass.Fast, "ImageTemplateAdapter"),
         new("template.captureFreeze", BridgeTimeoutClass.Interactive, "ImageTemplateAdapter"),
@@ -48,7 +48,7 @@ internal static class BridgeCommandManifest
         new("template.delete", BridgeTimeoutClass.Fast, "ImageTemplateAdapter"),
         new("template.testFind", BridgeTimeoutClass.Heavy, "ImageTemplateAdapter"),
 
-        // MacroEditorAdapter (11)
+        // MacroEditorAdapter
         new("macro.list", BridgeTimeoutClass.Fast, "MacroEditorAdapter"),
         new("macro.getCatalog", BridgeTimeoutClass.Fast, "MacroEditorAdapter"),
         new("macro.getDraft", BridgeTimeoutClass.Fast, "MacroEditorAdapter"),
@@ -61,7 +61,7 @@ internal static class BridgeCommandManifest
         new("macro.runDraft", BridgeTimeoutClass.Interactive, "MacroEditorAdapter"),
         new("macro.mutateDraft", BridgeTimeoutClass.Heavy, "MacroEditorAdapter"),
 
-        // OverviewAndSettingsAdapter (27)
+        // OverviewAndSettingsAdapter
         new("app.bootstrap", BridgeTimeoutClass.Fast, "OverviewAndSettingsAdapter"),
         new("app.setMode", BridgeTimeoutClass.Fast, "OverviewAndSettingsAdapter"),
         new("app.reloadSettings", BridgeTimeoutClass.Fast, "OverviewAndSettingsAdapter"),
@@ -97,14 +97,14 @@ internal static class BridgeCommandManifest
         new("logs.openFailureBundle", BridgeTimeoutClass.Fast, "OverviewAndSettingsAdapter"),
         new("dialog.pickPath", BridgeTimeoutClass.Interactive, "OverviewAndSettingsAdapter"),
 
-        // SliderAdapter (5)
+        // SliderAdapter
         new("slider.list", BridgeTimeoutClass.Fast, "SliderAdapter"),
         new("slider.capture", BridgeTimeoutClass.Interactive, "SliderAdapter"),
         new("slider.delete", BridgeTimeoutClass.Fast, "SliderAdapter"),
         new("slider.test", BridgeTimeoutClass.Heavy, "SliderAdapter"),
         new("slider.assignEdge", BridgeTimeoutClass.Fast, "SliderAdapter"),
 
-        // TouchpadMapAdapter (11)
+        // TouchpadMapAdapter
         new("map.getSnapshot", BridgeTimeoutClass.Fast, "TouchpadMapAdapter"),
         new("map.saveBinding", BridgeTimeoutClass.Fast, "TouchpadMapAdapter"),
         new("map.deleteBinding", BridgeTimeoutClass.Fast, "TouchpadMapAdapter"),

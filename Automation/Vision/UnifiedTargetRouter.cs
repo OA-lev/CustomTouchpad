@@ -15,12 +15,7 @@ public enum UnifiedTargetMode
     WindowRelativeFallback = 3
 }
 
-/// <summary>
-/// Tek tıkla kayıt ve kendiliğinden iyileşen hibrit hedef paketi.
-/// Mod 1: Tekil UIA + sessiz ShadowVisual yedeği (SPA kayması kurtarma).
-/// Mod 2: Benzersiz UIA Kapsayıcı ROI + Köşe-Maskeli LockBits mikro-şablon (Discord isimsiz Group).
-/// Mod 3: Pencereye oransal ROI + LockBits + yerleşik WinRT OCR son çare.
-/// </summary>
+/// <summary>One-click hybrid target router with self-healing fallback: (1) unique UIA + shadow visual backup, (2) unique UIA container ROI + corner-masked micro-template, (3) window-relative ROI + LockBits + WinRT OCR last resort.</summary>
 public sealed record UnifiedTargetPacket
 {
     public UnifiedTargetMode Mode { get; init; } = UnifiedTargetMode.UiaPrimaryWithShadow;
@@ -85,10 +80,7 @@ internal static class UnifiedTargetRouter
     internal const int PreferredMicroTemplateSize = 44;
     internal const int MaxAlternateSignatures = 4;
 
-    /// <summary>
-    /// Hedef nokta etrafında kapsayıcıya/pencereye kırpılmış >= 32x32 (tercihen 44x44)
-    /// rozet-bağışıklı (IgnoreBadgeCorners=true) mikro-şablon üretir.
-    /// </summary>
+    /// <summary>Captures a badge-masked micro-template (>= 32x32, target 44x44) cropped to the container or window around the target point.</summary>
     internal static (ImageTemplate Template, byte[] PngBytes)? TryBuildMicroTemplate(
         CapturedFrame windowFrame,
         Rectangle targetScreenBounds,
@@ -376,7 +368,7 @@ internal static class UnifiedTargetRouter
                     visualDiag);
             }
 
-            // Görsel eşleşme başarısız → OCR son çare
+            // Visual match failed; fall back to OCR.
             bool ocrTried = false;
             string? ocrMatched = null;
             if (!string.IsNullOrWhiteSpace(packet.OcrFallbackText))

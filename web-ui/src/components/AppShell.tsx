@@ -144,7 +144,7 @@ export function AppShell({
       try {
         localStorage.setItem("ct-rail-collapsed", next ? "1" : "0");
       } catch {
-        // yoksay
+        // Ignore unavailable localStorage.
       }
       return next;
     });
@@ -213,7 +213,7 @@ export function AppShell({
 
   return (
     <div class="app-shell app-shell--inset" data-collapsed={collapsed ? "true" : "false"}>
-      {/* AÇILIR-KAPANIR SOL RAY (Dikey sınırsız sekme alanı) */}
+      {/* Collapsible left nav rail */}
       <aside class="nav-rail" aria-label={t("shell.mainNavAria")}>
         <canvas ref={railCanvasRef} class="rail-ebru-canvas" aria-hidden="true" />
 
@@ -274,7 +274,7 @@ export function AppShell({
         </div>
       </aside>
 
-      {/* SAĞ ÇALIŞMA LEVHASI */}
+      {/* Main content surface */}
       <div class="shell-main">
         <header class="top-bar" aria-label={t("shell.topToolbarAria")}>
           <div class="top-bar-left">

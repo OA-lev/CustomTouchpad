@@ -308,10 +308,10 @@ internal sealed class EbruOverlayHost : IDisposable
                 {
                     int si = srcOff + x * 4;
                     int di = dstOff + x * 4;
-                    rgba[di] = bgra[si + 2];     // R
-                    rgba[di + 1] = bgra[si + 1]; // G
-                    rgba[di + 2] = bgra[si];     // B
-                    rgba[di + 3] = bgra[si + 3]; // A
+                    rgba[di] = bgra[si + 2];
+                    rgba[di + 1] = bgra[si + 1];
+                    rgba[di + 2] = bgra[si];
+                    rgba[di + 3] = bgra[si + 3];
                 }
             }
         }

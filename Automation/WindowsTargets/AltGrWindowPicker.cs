@@ -612,7 +612,7 @@ public sealed class AltGrWindowPicker : IDisposable
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            // Windows 10 2004+ üzerinde ekran yakalama/şablon görüntülerine seçim çerçevesinin sızmasını engeller.
+            // Exclude the picker overlay from screen captures and templates on Windows 10 2004+.
             try
             {
                 if (!SetWindowDisplayAffinity(Handle, 0x00000011))
@@ -706,7 +706,7 @@ public sealed class AltGrWindowPicker : IDisposable
         {
             Ki = new ModifierCleanseKeyboard
             {
-                Vk = 0xD8, // Atanmamış VK (LibreAutomate kalıbı: AltGr/Alt bırakılınca menü/dil değişimini bastırır)
+                Vk = 0xD8, // Unassigned VK suppresses menu focus and layout switches on AltGr/Alt release.
                 Flags = 0x0002 // KEYEVENTF_KEYUP
             }
         }

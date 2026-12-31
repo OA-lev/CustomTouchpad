@@ -157,9 +157,9 @@ export function OverviewView({
       ) : null}
 
       <div class="overview-hub">
-        {/* SOL / ANA ALAN: Üst Ekranların Canlı Dağıtım Özeti */}
+        {/* Main area: live summary of top-level views */}
         <section class="overview-hub-grid" aria-label={t("overview.quickCardsAria")}>
-          {/* 1. Touchpad haritası */}
+          {/* 1. Touchpad map */}
           <div
             role="button"
             tabIndex={0}
@@ -193,7 +193,7 @@ export function OverviewView({
             </div>
           </div>
 
-          {/* 2. Makrolar */}
+          {/* 2. Macros */}
           <div
             role="button"
             tabIndex={0}
@@ -225,7 +225,7 @@ export function OverviewView({
             </div>
           </div>
 
-          {/* 3. Jestler */}
+          {/* 3. Gestures */}
           <div
             role="button"
             tabIndex={0}
@@ -268,7 +268,7 @@ export function OverviewView({
             </div>
           </div>
 
-          {/* 4. Araçlar */}
+          {/* 4. Tools */}
           <div
             role="button"
             tabIndex={0}
@@ -325,7 +325,7 @@ export function OverviewView({
           </div>
         </section>
 
-        {/* SAĞ SÜTUN: Anlık Fizik/Koruma Anahtarları + Son Olaylar */}
+        {/* Right column: quick toggles and recent events */}
         <aside class="overview-aside">
           <section class="surface-panel rack-panel" aria-label={t("overview.rack.aria")}>
             <div class="rack-header">

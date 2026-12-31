@@ -679,7 +679,7 @@ internal sealed class MediaSystemProvider : ISystemCommandProvider
         }
     }
 
-    // Durum saklama/geri getirme için: ilk DDC/CI destekleyen harici monitörün parlaklığı (yüzde); yoksa hata.
+    // Used for save/restore: brightness (%) of the first DDC/CI external monitor, or error if none.
     internal static int ReadExternalBrightness()
     {
         int? found = null;
@@ -733,7 +733,6 @@ internal sealed class MediaSystemProvider : ISystemCommandProvider
     {
         Console.WriteLine("=== System Probe (--system-probe) ===");
 
-        // 1. GSMTC Oturumları
         try
         {
             var manager = GlobalSystemMediaTransportControlsSessionManager.RequestAsync().GetAwaiter().GetResult();
@@ -744,7 +743,7 @@ internal sealed class MediaSystemProvider : ISystemCommandProvider
                 int idx = 1;
                 foreach (var session in sessions)
                 {
-                    // GİZLİLİK: Başlık veya sanatçı bilgisi ASLA yazılmaz!
+                    // Privacy: never log track title or artist.
                     Console.WriteLine($"  Oturum {idx++}: SourceAppUserModelId = {session.SourceAppUserModelId}");
                 }
             }
@@ -758,7 +757,6 @@ internal sealed class MediaSystemProvider : ISystemCommandProvider
             Console.WriteLine($"[GSMTC Medya] Hata: {ex.Message}");
         }
 
-        // 2. Ses Aygıtı & Oturumları
         try
         {
             if (TryOpenEndpointVolumeScope(dataFlow: 0, throwOnHr: false, out var epScope, out _))
@@ -807,7 +805,6 @@ internal sealed class MediaSystemProvider : ISystemCommandProvider
             Console.WriteLine($"[Audio Probe] Error: {ex.Message}");
         }
 
-        // 3. Harici Monitörler (DDC/CI)
         try
         {
             int ddcMonitors = 0;

@@ -4,14 +4,14 @@ using System.Text;
 using System.Text.Json;
 namespace CustomTouchpad;
 
-// blok-4 B: ekransız testler. Gerçek pencere taşıma, gerçek tarayıcı, gerçek ekran görüntüsü, gerçek SendInput yok; geçici dosyalar yalnız %TEMP% altında.
+// Headless tests: no real window moves, browser, screenshots, or SendInput; temp files stay under %TEMP%.
 internal static class MacroBlock4BVerification
 {
     private sealed class FakePlacement : IWindowPlacement
     {
         internal readonly Dictionary<long, Rectangle> Bounds = new(); internal readonly HashSet<long> Minimized = new(), Maximized = new(), Missing = new();
         internal readonly Dictionary<long, Rectangle> Work = new(); internal readonly List<string> Calls = new();
-        internal Func<long, Rectangle, Rectangle>? Accept; // uygulamanın yerleşimi nasıl kabul ettiği
+        internal Func<long, Rectangle, Rectangle>? Accept; // Mirrors how the app accepts layout geometry
         public bool Exists(long h) => !Missing.Contains(h);
         public bool IsMinimized(long h) => Minimized.Contains(h);
         public bool IsMaximized(long h) => Maximized.Contains(h);
@@ -81,9 +81,9 @@ internal static class MacroBlock4BVerification
                 Check(a[0] == new Rectangle(0, 0, 960, 1040) && a[1] == new Rectangle(960, 0, 960, 1040), "50/50");
                 var b = MacroBlock4B.Layout(new Rectangle(-2560, 120, 2560, 1400), "iki pencere", 30);
                 Check(b[0] == new Rectangle(-2560, 120, 768, 1400) && b[1] == new Rectangle(-1792, 120, 1792, 1400) && b[0].Right == b[1].Left && b[1].Right == 0, "negative origin 30/70");
-                var c = MacroBlock4B.Layout(new Rectangle(1920, -300, 2400, 1300), "iki pencere", 70); // %125 ölçekli ikinci monitör (fiziksel piksel)
+                var c = MacroBlock4B.Layout(new Rectangle(1920, -300, 2400, 1300), "iki pencere", 70); // 125%-scaled second monitor (physical pixels)
                 Check(c[0].Width == 1680 && c[1].Width == 720 && c[0].Right == c[1].Left && c[1].Right == 4320, "125% 70/30");
-                var d = MacroBlock4B.Layout(new Rectangle(0, 0, 2880, 1560), "iki pencere", 45); // %150
+                var d = MacroBlock4B.Layout(new Rectangle(0, 0, 2880, 1560), "iki pencere", 45); // 150%
                 Check(d[0].Width == 1296 && d[0].Width + d[1].Width == 2880, "150% 45");
                 var work = new Rectangle(-1920, 0, 1920, 1040);
                 Check(MacroBlock4B.Layout(work, "sol yarı", 50).Single() == new Rectangle(-1920, 0, 960, 1040) && MacroBlock4B.Layout(work, "sağ yarı", 50).Single() == new Rectangle(-960, 0, 960, 1040), "halves");
@@ -93,8 +93,8 @@ internal static class MacroBlock4BVerification
             });
             test("block4b_arrange_restores_minimized_and_maximized_then_places_and_reads_back", () => {
                 var host = new Host(); var f = host.Fake; f.Minimized.Add(1); f.Maximized.Add(2);
-                f.Work[1] = new Rectangle(-1920, 0, 1920, 1040); f.Work[2] = new Rectangle(0, 0, 3840, 2000); // hedef monitör pencere1'inkidir
-                f.Accept = (h, r) => new Rectangle(r.X + 3, r.Y, r.Width - 5, r.Height + 2); // ±8 içinde
+                f.Work[1] = new Rectangle(-1920, 0, 1920, 1040); f.Work[2] = new Rectangle(0, 0, 3840, 2000); // Target monitor matches window 1
+                f.Accept = (h, r) => new Rectangle(r.X + 3, r.Y, r.Width - 5, r.Height + 2); // within +/-8 px
                 var r = MacroBlock4B.Arrange(f, new long[] { 1, 2 }, "iki pencere", 50, default);
                 Check(r.Status == AutomationStatus.Verified && r.Sent, r.Message);
                 Check(f.Calls.IndexOf("restore 1") < f.Calls.IndexOf("set 1") && f.Calls.IndexOf("restore 2") < f.Calls.IndexOf("set 2") && !f.Minimized.Contains(1) && !f.Maximized.Contains(2), string.Join(",", f.Calls));
@@ -185,7 +185,7 @@ internal static class MacroBlock4BVerification
                 }
                 bool notBrowser = false; try { Exec(Local("web.pageInfo", "başlık1"), Values(), host, new MacroWindowContext(Edge(@"C:\Windows\notepad.exe"), (_, _) => Task.FromResult(Edge()))); } catch (InvalidDataException) { notBrowser = true; }
                 Check(notBrowser, "browser required");
-                // Akış: ikinci değer de tanımlı; çıktı çakışması reddedilir.
+                // Flow: second value is also defined; output collision is rejected.
                 var steps = new[] { Local("web.pageInfo", "başlık1"), Local("notify.show", null, ("metin", "{{başlık1}} {{adres1}}")) };
                 Check(MacroFlow.Error(steps) == null, "both names defined: " + MacroFlow.Error(steps));
                 Check(MacroFlow.Error(new[] { Local("web.pageInfo", "başlık1"), Local("text.template", "adres1", ("template", "x")) }) != null, "address name clash");
@@ -232,11 +232,11 @@ internal static class MacroBlock4BVerification
                 Check(d.MoveBlock(n + 3, n + 1) && d.Steps[n + 1].Text.Contains("dışarı") && d.GroupEnd(n) == n + 3, "take in");
                 Check(d.MoveBlock(n + 1, n + 4) && d.GroupEnd(n) == n + 2 && d.Steps[^1].Text.Contains("dışarı"), "take out");
                 Check(!d.MoveBlock(n + 2, n) && !d.MoveBlock(n + 2, 0), "end marker never moves alone");
-                // Başlık taşınınca bütün grup gider; kendi içine bırakılamaz.
+                // Moving the header moves the whole group; cannot drop into itself.
                 Check(!d.MoveBlock(n, n + 1) && d.MoveBlock(n, 0) && d.Steps[0].Kind == WindowsStepKind.LoopBegin && d.Steps[2].Kind == WindowsStepKind.LoopEnd, "group moves whole");
                 d.Select(0); d.RemoveBlock(2); Check(d.Steps.Count == n + 4, "end marker alone is not removable");
                 d.RemoveBlock(0); Check(d.Steps.All(s => s.Kind is not (WindowsStepKind.LoopBegin or WindowsStepKind.LoopEnd)) && d.Steps.Count == n + 1, "group removed together");
-                // iç içe: Eğer içine döngü, döngü içine süre; dördüncü düzey reddedilir.
+                // Nesting: loop inside If, timer inside loop; 4th level is rejected.
                 var e = Draft(); int m = e.Steps.Count;
                 e.InsertIfGroup(Begin(WindowsStepKind.IfBegin, JsonSerializer.Serialize(new MacroCondition("empty", "pano"))), m);
                 e.InsertLoopGroup(Begin(WindowsStepKind.LoopBegin, MacroBlock4B.RepeatJson(2)), m + 1);
@@ -295,7 +295,7 @@ internal static class MacroBlock4BVerification
                 using var sequence = new MacroBlockSequence(d); sequence.Sync();
                 Check(sequence.Cards[n + 1].LoopNote && !sequence.Cards[0].LoopNote && !sequence.Cards[n].LoopNote, "inside-loop flag");
                 Check(sequence.Cards[n + 2].Visible && sequence.Cards[n + 2].Step.Kind == WindowsStepKind.LoopEnd && sequence.Cards[n + 1].Left > sequence.Cards[n].Left, "indented child, visible footer");
-                // Reddedilmez: çalıştırma doğrulaması geçer.
+                // Accepted: passes execution validation.
                 Check(MacroFlow.Error(d.Steps.Select(AutomationMapping.Step)) == null, "not refused");
             });
             test("block4b_examples_three_new_ready_and_valid", () => {
@@ -330,7 +330,7 @@ internal static class MacroBlock4BVerification
         } finally { try { Directory.Delete(root, true); } catch (IOException) { } }
     }
 
-    // DrawToBitmap: 120 DPI, 1100x720, görünmeden; en çok 3 PNG audit/blok-4/ekran altında.
+    // DrawToBitmap worker: 120 DPI, 1100x720, hidden; writes up to 3 PNGs under the screen folder.
     internal static int BitmapWorker(string root) {
         try {
             Check(Path.GetFullPath(root).StartsWith(Path.Combine(Path.GetTempPath(), "CustomTouchpad-blok4-test") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase), "isolated folder required");
@@ -357,14 +357,14 @@ internal static class MacroBlock4BVerification
             form.SetPaletteSearch("For each"); Application.DoEvents(); Check(palette.Controls.OfType<Button>().Any(b => b.AccessibleName == "For each item"), "palette search");
             form.SetPaletteSearch(""); Application.DoEvents();
             form.Sequence.Sync(); Prepare(form, new(1100, 720)); Save("her-pdfyi-tasi-120.png");
-            // 2: ödevi kaydet örneği (yeni taslak)
+            // 2: save-assignment example (new draft)
             plan = WindowsVerification.Plan(); plan.Steps.Clear(); draft.Load(plan); form.AddExample("saveCopy"); form.Sequence.Sync(); Prepare(form, new(1100, 720)); Save("odevi-kaydet-120.png");
-            // 3: palet Zaman ve Web açık
+            // 3: palette with Timing and Web expanded
             form.SetPaletteSearch(""); foreach (string category in new[] { "Flow", "Screen & Vision", "Windows", "Keyboard", "Variables", "Text", "Prompts & Alerts", "Windows Clipboard", "Multi-Clipboard (1–6)", "Files", "Office", "Audio & Media", "System & Power" }) form.ToggleCategory(category);
             plan = WindowsVerification.Plan(); plan.Steps.Clear(); draft.Load(plan); form.Sequence.Sync();
             Application.DoEvents(); Prepare(form, new(1100, 720));
             foreach (string name in new[] { "Timing", "Web" }) Check(palette.Controls.OfType<Button>().Any(b => b.AccessibleName == name && b.Text.StartsWith("▾")), name + " açık değil");
-            // Web paletin üstünde, Zamanlama aşağıda: iki kaydırma konumu aynı resimde yan yana (sol: Zamanlama, sağ: Web).
+            // Web sits at top of palette, Timing below: composite both scroll positions side by side (left: Timing, right: Web).
             using(var top = new Bitmap(1100, 720)) using(var low = new Bitmap(1100, 720)) {
                 top.SetResolution(120, 120); low.SetResolution(120, 120);
                 form.DrawToBitmap(top, new Rectangle(0, 0, 1100, 720));

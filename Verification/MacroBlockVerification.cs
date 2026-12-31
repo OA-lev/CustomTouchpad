@@ -78,7 +78,7 @@ internal static class MacroBlockVerification
         test("block_help_and_question_texts_exact_from_decision", () => {
             var rows = File.ReadAllLines(Path.Combine("audit", "blok-tasarim", "KARAR.md")).Where(s => s.StartsWith('|')).Skip(2).Select(s => s.Split('|').Skip(1).Take(4).Select(c => c.Trim()).ToArray()).ToArray();
             Check(rows.Length == 5, "decision table missing");
-            // Historical KARAR.md is in Turkish; verify Phase 3 English questions match the 5-row structure and stay non-empty.
+            // Decision table is in Turkish; verify the 5 English questions stay non-empty.
             for (int i = 0; i < 5; i++) {
                 var q = MacroBlockQuestions.All[i];
                 Check(!string.IsNullOrWhiteSpace(q.Title) && !string.IsNullOrWhiteSpace(q.Yes) && !string.IsNullOrWhiteSpace(q.No) && !string.IsNullOrWhiteSpace(q.Help), "question text missing: " + i);

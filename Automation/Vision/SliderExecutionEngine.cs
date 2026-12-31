@@ -242,12 +242,7 @@ public sealed class NativeSliderAnchorFinder : ISliderAnchorFinder
     }
 }
 
-/// <summary>
-/// 3 kademeli çubuk/kaydırıcı çalıştırıcı:
-/// 1) WASAPI / UIA RangeValue (45 ms geri okuma ile sessiz yutma tespiti)
-/// 2) UIA kutusu veya otomatik NCC çapa + güncel DPI ölçeği ile fiziksel tık / tekerlek
-/// 3) Gizli HUD uyandırma noktası (HoverWake) veya güvenli iptal ("BarBulunamadı")
-/// </summary>
+/// <summary>Three-tier slider executor: (1) WASAPI or UIA RangeValue with 45 ms read-back to catch silent drops, (2) physical click/wheel via UIA bounds or NCC anchor + current DPI scale, (3) HoverWake for hidden HUDs or safe abort.</summary>
 public sealed class SliderExecutionEngine
 {
     private readonly ISliderUiaBridge _uia;
@@ -353,11 +348,11 @@ public sealed class SliderExecutionEngine
         ArgumentNullException.ThrowIfNull(spec);
         token.ThrowIfCancellationRequested();
 
-        // #40: Relative zero change must not move cursor, click, or emit wheel events.
+        // Relative zero change must not move cursor, click, or emit wheel events.
         if (mode == SliderActionMode.AdjustRelative && Math.Abs(valueOrDeltaPercent) < 1e-6)
             return new SliderExecutionResult(true, "Göreli değişim %0; giriş gönderilmedi.", null, false);
 
-        // Kademe 1A: WASAPI uygulama sesi
+        // Tier 1A: WASAPI app volume
         if (spec.PreferredBackend == SliderBackendHint.WasapiAppVolume)
         {
             bool isRel = mode == SliderActionMode.AdjustRelative;
@@ -369,14 +364,14 @@ public sealed class SliderExecutionEngine
             return new SliderExecutionResult(res.Status == AutomationStatus.Verified, res.Message, isRel ? null : val, false);
         }
 
-        // #45: Fixed target process must never fall back to an unrelated foreground window.
+        // Fixed target process must never fall back to an unrelated foreground window.
         IntPtr hwnd = ResolveTargetWindow(_pointer, spec.ProcessName);
         if (IsPinnedProcess(spec.ProcessName) && hwnd == IntPtr.Zero)
             return new SliderExecutionResult(false, $"BarBulunamadı: hedef uygulama ('{spec.ProcessName}') penceresi bulunamadı.", null, false);
 
         bool uiaMarkedBroken = false;
 
-        // Kademe 1B: UIA RangeValue doğrudan okuma/yazma + geri-okuma doğrulaması (#37)
+        // Tier 1B: UIA RangeValue write with read-back verification
         if (spec.Uia != null && !spec.Uia.IsNeighborAnchor && !spec.UiaWriteBroken && hwnd != IntPtr.Zero)
         {
             if (_uia.TryReadRange(spec, hwnd, out double min, out double max, out double current, out _) && max > min)
@@ -399,7 +394,7 @@ public sealed class SliderExecutionEngine
                             return new SliderExecutionResult(true, $"Çubuk %{actualPct:0} düzeyine getirildi.", actualPct, false);
                         }
 
-                        // Chromium / Electron sessizce yuttu -> kırık işaretle ve Kademe 2'ye düş
+                        // Chromium/Electron silently dropped the write; mark broken and fall back to Tier 2.
                         _storeFactory().UpdateWriteHealth(spec.Id, verified: false, broken: true);
                         uiaMarkedBroken = true;
                     }
@@ -418,7 +413,7 @@ public sealed class SliderExecutionEngine
             }
         }
 
-        // Kademe 2 + Kademe 3: Konum çöz (+ gerekirse HoverWake) ve fiziksel girdi
+        // Tier 2/3: resolve geometry (with optional HoverWake) and send physical input.
         var desktop = _pointer.GetVirtualDesktop();
         Point savedCursor = _pointer.GetCursor();
 
@@ -484,7 +479,7 @@ public sealed class SliderExecutionEngine
             return new SliderExecutionResult(true, $"Çubuk %{t * 100:0} konumuna tıklandı ({resolveSource}).", t * 100.0, true, uiaMarkedBroken);
         }
 
-        // AdjustRelative: Önce salt-okunur bile olsa UIA değerini okumayı dene
+        // AdjustRelative: try reading UIA value first even if read-only.
         if (spec.Uia != null && hwnd != IntPtr.Zero && _uia.TryReadRange(spec, hwnd, out double rmin, out double rmax, out double rcur, out _))
         {
             double currentPct = (rcur - rmin) / (rmax - rmin) * 100.0;
@@ -500,7 +495,7 @@ public sealed class SliderExecutionEngine
             return new SliderExecutionResult(true, $"Çubuk %{currentPct:0} → %{nextPct:0} ayarlandı ({resolveSource}).", nextPct, true, uiaMarkedBroken);
         }
 
-        // UIA değeri okunamıyorsa çubuk üzerinde fare tekerleği ile göreli kaydır
+        // Fall back to scrolling the wheel over the bar when UIA value is unreadable.
         int steps = Math.Max(1, (int)Math.Round(Math.Abs(valueOrDeltaPercent) / 5.0));
         int sign = valueOrDeltaPercent >= 0 ? 1 : -1;
         int wheelDelta = sign * steps * 120;
@@ -525,7 +520,7 @@ public sealed class SliderExecutionEngine
         double dpi = hwnd != IntPtr.Zero ? _pointer.GetWindowDpiScale(hwnd) : 1.0;
         if (dpi <= 0 || !double.IsFinite(dpi)) dpi = 1.0;
 
-        // (a) UIA kutusu
+        // (a) UIA bounds
         if (spec.Uia != null && hwnd != IntPtr.Zero && _uia.TryGetBounds(spec, hwnd, out var ub))
         {
             if (!spec.Uia.IsNeighborAnchor)
@@ -559,7 +554,7 @@ public sealed class SliderExecutionEngine
             }
         }
 
-        // (b) Otomatik görsel çapa (NCC) + güncel DPI
+        // (b) Visual NCC anchor + current DPI
         if (spec.VisualTrack != null)
         {
             var vt = spec.VisualTrack;
@@ -571,7 +566,7 @@ public sealed class SliderExecutionEngine
 
                 if (!string.IsNullOrWhiteSpace(vt.EndAnchorTemplateId))
                 {
-                    // #38: Two-anchor track must fail this path if the required second anchor is missing.
+                    // Two-anchor track must fail this path if the required second anchor is missing.
                     if (_anchors.TryFindTemplateCenter(vt.EndAnchorTemplateId, hwnd, vt.MinNccScore, out Point endAnchor))
                     {
                         p1 = new Point(
@@ -592,7 +587,7 @@ public sealed class SliderExecutionEngine
             }
         }
 
-        // (c) Yalnız açık izin verildiyse kenar-hizalı DIP yedeği
+        // (c) Edge-aligned DIP fallback (only when explicitly allowed)
         if (allowBlindFallback && hwnd != IntPtr.Zero && _pointer.GetWindowBounds(hwnd, out var wb))
         {
             var ef = spec.EdgeFallback;

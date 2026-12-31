@@ -1,8 +1,5 @@
 namespace CustomTouchpad;
 
-/// <summary>
-/// Görsel tabanlı buton tıklama (image.click) ve bekleme (image.wait) sistem komut sağlayıcısı.
-/// </summary>
 public sealed class ImageMacroProvider : ISystemCommandProvider
 {
     private readonly Func<ImageMacroEngine> _engineFactory;

@@ -62,7 +62,7 @@ public sealed record SystemCommandCall(
             {
                 if (argsProp.ValueKind == JsonValueKind.Null)
                 {
-                    // empty args
+                   
                 }
                 else if (argsProp.ValueKind == JsonValueKind.Object)
                 {

@@ -152,7 +152,7 @@ export function TouchpadCanvas({
         onPatchHybridOption={onPatchHybridOption}
       />
 
-      {/* Fiziksel Touchpad Çerçevesi — yüzey, kenarlar, ClickPad düğmeleri ve çoklu parmak */}
+      {/* Physical touchpad frame: surface, edges, ClickPad buttons, and multi-finger strip */}
       {isHybrid ? (
         <TouchpadHybridOverlaySvg
           snapshot={snapshot}

@@ -510,7 +510,7 @@ export function MacroLibraryAndEditorView({
     try {
       await bridgeCall("picker.cancel");
     } catch {
-      // yoksay
+      // Ignore cancellation errors if picker is already closed.
     }
   }
 

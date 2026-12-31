@@ -1755,7 +1755,7 @@ public partial class CanvasForm
     public void SablonlariYenidenYukle()
     {
         var settings = AyarlarYoneticisi.KopyaAl();
-        // Geçerli profili olan jest kendi üç örneğiyle (en yakın örnek), olmayan eski jest ortalama şablonuyla tanınır.
+        // Gestures with a valid profile match against their own three samples (nearest sample); legacy gestures fall back to the averaged template.
         _templates = settings.ozel_sablonlar.SelectMany(pair =>
             settings.jest_profilleri != null && settings.jest_profilleri.TryGetValue(pair.Key, out var profile) && profile.ornekler is { Count: > 0 }
                 ? profile.ornekler.Select(sample => new GestureTemplate(pair.Key, sample, true, profile.yon_duyarli))

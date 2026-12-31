@@ -23,7 +23,7 @@ export function CompactSliderPicker({
         if (alive && Array.isArray(res.sliders)) setItems(res.sliders);
       })
       .catch(() => {
-        // Köprü yanıt vermezse boş liste kalır
+        // Keep list empty if the bridge does not respond.
       });
     return () => {
       alive = false;

@@ -358,7 +358,7 @@ public sealed class HybridFrameEngine
         bool topCornerArm = yMm <= CornerVerticalArmMm;
         bool bottomCornerArm = yMm >= h - CornerVerticalArmMm;
 
-        // 4 L-köşe: üst/alt şerit içinde yatay kol VEYA sol/sağ şerit içinde dikey kol
+        // 4 L-corners: horizontal arm in top/bottom strip or vertical arm in left/right strip.
         if ((topEdge && leftCornerArm) || (leftEdge && topCornerArm)) return HybridZoneId.K1;
         if ((topEdge && rightCornerArm) || (rightEdge && topCornerArm)) return HybridZoneId.K2;
         if ((bottomEdge && leftCornerArm) || (leftEdge && bottomCornerArm)) return HybridZoneId.K3;
@@ -631,7 +631,6 @@ public sealed class HybridFrameEngine
 
         if (firstTouching == null) return State;
 
-        // Track primary contact.
         if (_primaryContactId == null)
         {
             _primaryContactId = firstTouching.ContactId;

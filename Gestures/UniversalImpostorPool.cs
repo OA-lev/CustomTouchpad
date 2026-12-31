@@ -4,10 +4,7 @@ using System.Collections.Generic;
 
 namespace CustomTouchpad;
 
-/// <summary>
-/// Açık-küme T-Norm (Z_OOD) skoru ve sınıf eşiği kalibrasyonu için gömülü evrensel sahtekar eğri havuzu.
-/// Harici dosya gerektirmez; açılışta prosedürel olarak tek sefer üretilir.
-/// </summary>
+/// <summary>Procedurally generated universal impostor pool used for open-set T-Norm (Z_OOD) scoring and threshold calibration.</summary>
 public static class UniversalImpostorPool
 {
     public sealed record ImpostorEntry(string Tag, GestureDescriptor Descriptor, OrientedChamferField Field);
@@ -28,7 +25,7 @@ public static class UniversalImpostorPool
         double sumSq = 0;
         int count = 0;
 
-        // Önce aynı çizgi sayısındaki sahtekarlardan örnek al (ör. çok çizgiliye çok çizgili, tek çizgiliye tek çizgili)
+        // Prefer impostors with the same stroke count.
         for (int pass = 0; pass < 2 && count < 12; pass++)
         {
             bool matchStroke = pass == 0;
@@ -71,14 +68,14 @@ public static class UniversalImpostorPool
                 list.Add(new ImpostorEntry(tag, desc, OrientedChamferField.Build(desc)));
         }
 
-        // 1) 8 yönde düz çizgiler
+        // 1) Straight lines (8 directions)
         for (int k = 0; k < 8; k++)
         {
             float ang = k * MathF.PI / 4f;
             Add($"line_{k}", SampleParametric(40, t => (MathF.Cos(ang) * (t - 0.5f) * 200f, MathF.Sin(ang) * (t - 0.5f) * 200f)));
         }
 
-        // 2) 4 ana yönde yumuşak yaylar + 4 ters kavis
+        // 2) Arcs (4 cardinal + 4 reverse)
         for (int k = 0; k < 8; k++)
         {
             float baseAng = k * MathF.PI / 4f;
@@ -92,13 +89,13 @@ public static class UniversalImpostorPool
             }));
         }
 
-        // 3) 4 yönde V şekli (yukarı/aşağı/sağ/sol)
+        // 3) V shapes (4 directions)
         Add("v_down", Polyline((0, 0), (50, 110), (100, 0)));
         Add("v_up", Polyline((0, 110), (50, 0), (100, 110)));
         Add("v_right", Polyline((0, 0), (110, 50), (0, 100)));
         Add("v_left", Polyline((110, 0), (0, 50), (110, 100)));
 
-        // 4) 4 yönde U şekli
+        // 4) U shapes (4 directions)
         Add("u_down", SampleParametric(48, t =>
         {
             float ang = MathF.PI * (1f - t);
@@ -120,7 +117,7 @@ public static class UniversalImpostorPool
             return (-90f * MathF.Cos(ang), 60f * MathF.Sin(ang));
         }));
 
-        // 5) S, ters-S, Z, N, W, M
+        // 5) S, reverse-S, Z, N, W, M
         Add("s_shape", SampleParametric(56, t => (65f * MathF.Sin(2f * MathF.PI * t), t * 180f)));
         Add("s_rev", SampleParametric(56, t => (-65f * MathF.Sin(2f * MathF.PI * t), t * 180f)));
         Add("z_shape", Polyline((0, 0), (120, 0), (0, 120), (120, 120)));
@@ -128,7 +125,7 @@ public static class UniversalImpostorPool
         Add("w_shape", Polyline((0, 0), (35, 110), (70, 20), (105, 110), (140, 0)));
         Add("m_shape", Polyline((0, 110), (35, 0), (70, 90), (105, 0), (140, 110)));
 
-        // 6) Çember / ilmek (CW & CCW), spiral ve 8-figürü
+        // 6) Circles/loops (CW & CCW), spiral, figure-8
         Add("circle_cw", SampleParametric(56, t => (80f * MathF.Cos(2f * MathF.PI * t), 80f * MathF.Sin(2f * MathF.PI * t))));
         Add("circle_ccw", SampleParametric(56, t => (80f * MathF.Cos(-2f * MathF.PI * t), 80f * MathF.Sin(-2f * MathF.PI * t))));
         Add("loop_alpha", SampleParametric(60, t =>
@@ -146,7 +143,7 @@ public static class UniversalImpostorPool
         }));
         Add("zigzag", Polyline((0, 0), (40, 60), (80, 0), (120, 60), (160, 0)));
 
-        // 7) 10 adet deterministik rastgele düzgün spline karalaması
+        // 7) 10 deterministic smooth spline scribbles
         for (int s = 0; s < 10; s++)
         {
             uint seed = (uint)(0x51A7F3u + s * 97813u);
@@ -158,7 +155,7 @@ public static class UniversalImpostorPool
             Add($"scribble_{s}", SampleCatmullRom(56, ctrl));
         }
 
-        // 8) 6 adet çok çizgili (2 çizgili) evrensel şekil
+        // 8) 6 two-stroke shapes
         Add("plus_2", MultiStroke(
             new[] { (0f, 60f), (120f, 60f) },
             new[] { (60f, 0f), (60f, 120f) }));

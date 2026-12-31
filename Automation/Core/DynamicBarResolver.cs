@@ -22,10 +22,7 @@ public sealed record DynamicBarPlan(
     string LeftLabel,
     string RightLabel);
 
-/// <summary>
-/// Üst ve alt yatay kenarlar için "Değişken Bar" bağlam çözümleyicisi.
-/// Öndeki aktif uygulamanın dosya adına göre sekme, medya sarma veya geri/ileri gezinme gönderir.
-/// </summary>
+/// <summary>Context resolver for top/bottom dynamic horizontal rails: maps the foreground executable to tab switching, media seeking, or back/forward navigation.</summary>
 internal static class DynamicBarResolver
 {
     private static readonly HashSet<string> Browsers = new(StringComparer.OrdinalIgnoreCase)

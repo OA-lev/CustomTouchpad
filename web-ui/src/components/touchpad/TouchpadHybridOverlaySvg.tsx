@@ -352,7 +352,7 @@ export function TouchpadHybridOverlaySvg({
                 );
               })}
 
-              {/* İnce kenar kaydırma rayları (sol/sağ üst 3/5 alanında; alt 2/5 boş) */}
+              {/* Thin edge scroll rails (upper 3/5 of left/right edges; lower 2/5 open) */}
               {(
                 [
                   {

@@ -183,11 +183,11 @@ internal static class WindowsVerification
         Case("step_deadline_stops_wait_and_later_actions", () => {
             var fake = new FakeDriver { Handler = (_, token) => { token.WaitHandle.WaitOne(1000); token.ThrowIfCancellationRequested(); return new(true, "tamam"); } }; using var service = Service(fake);
             var plan = Plan(WindowsStepKind.WaitForElement, WindowsStepKind.InvokeElement); plan.Steps[0] = plan.Steps[0] with { TimeoutMs = 100 };
-            // A step deadline is a failed condition, not a user cancellation (audit/windows-kabul-1h).
+            // A step deadline is a failed condition, not a user cancellation.
             var deadlineResult = RunPlan(service, plan);
             Check(deadlineResult.Status == WindowsRunStatus.Failed && deadlineResult.Message.Contains("Timed out") && fake.Executed.Count == 1, "deadline ignored");
         });
-        // Observation correctness (DEVIR-REHBERI §18): unreadable is never absent and never makes a twin look unique.
+        // Observation correctness: unreadable is never absent and never makes a twin look unique.
         Case("observation_unreadable_twin_blocks_false_uniqueness", () => {
             Func<int> pid = () => 7; Func<string> button = () => "Button", id = () => "";
             Func<int> fails = () => throw new System.Runtime.InteropServices.COMException("okunamadı");
@@ -229,7 +229,7 @@ internal static class WindowsVerification
             Check(result.Status == WindowsRunStatus.Failed && result.Message.Contains("Timed out") && result.Message.Contains("olası aday okunamadı") && fake.Executed.Count == 1,
                 "unknown observation reported as plain timeout/absent or next step ran: " + result.Message);
         });
-        // Hosted content, first version (DEVIR-REHBERI §18): one verified embedded app per window, store v2 only when used.
+        // Hosted content: one verified embedded app per window, store v2 only when used.
         var hostedContent = new WindowsHostedContent("Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", "Windows.UI.Core.CoreWindow", 999, 555, 777,
             @"C:\Program Files\WindowsApps\Calculator\CalculatorApp.exe");
         WindowsMacroDefinition HostedPlan()
@@ -280,7 +280,7 @@ internal static class WindowsVerification
             Check(!WindowsDraft.SameTarget(Target with { HostedContent = hostedContent }, Target with { HostedContent = hostedContent with { ProcessId = 1 } }), "different embedded content treated as same target");
         });
         Case("hosted_frame_only_macro_keeps_package_identity", () => {
-            // Astra review #2: no content-scope step, but the recorded window had embedded content.
+            // No content-scope step, but the recorded window had embedded content.
             var plan = Plan(WindowsStepKind.FocusWindow); plan.Target = Target with { HostedContent = hostedContent };
             plan.Steps[0] = plan.Steps[0] with { Element = new WindowsElementSelector("9", "", "Window", "ExampleFrame", "Örnek uygulama") { ScopeClassName = "ExampleFrame" } };
             var draft = new WindowsDraft(); draft.Load(plan);
@@ -291,7 +291,7 @@ internal static class WindowsVerification
         Case("selector_content_scope_must_match", () =>
             Check(!WindowsSelectorMatching.Element(Field, Field with { ContentScope = WindowsContentScope.HostedContent })
                 && WindowsSelectorMatching.Element(Field, Field with { RuntimeId = "other" }), "frame selector matched embedded content"));
-        // Tab guard scoped to the element's own tab containers (DEVIR-REHBERI §18 step 4).
+        // Tab guard scoped to the element's own tab containers.
         WindowsTabContext.Entry Tab(string id, string container, bool selected) => new(new("", "TabItem", "", id), id, container, selected);
         var docTabs = "0/2"; var toolTabs = "0/5";
         var before = new List<WindowsTabContext.Entry> { Tab("doc1", docTabs, true), Tab("doc2", docTabs, false), Tab("toolA", toolTabs, true), Tab("toolB", toolTabs, false) };

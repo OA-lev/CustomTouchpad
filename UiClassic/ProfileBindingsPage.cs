@@ -55,12 +55,10 @@ public sealed class ProfileBindingsPage : UserControl
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-        // En üst açıklama tek satır Hint
         var title = UiTheme.Hint("Koşul ne zaman çalışacağını seçer; makro kendi sabit hedefinde çalışır.");
         title.Margin = new Padding(0, 0, 0, 8);
         root.Controls.Add(title, 0, 0);
 
-        // 1. Kart "Bağlar"
         var bindingsCard = UiTheme.Card("Bağlar");
         bindingsCard.Dock = DockStyle.Top;
         bindingsCard.AutoSize = false;
@@ -76,7 +74,6 @@ public sealed class ProfileBindingsPage : UserControl
         bindingsCard.Controls.Add(_list);
         root.Controls.Add(bindingsCard, 0, 1);
 
-        // 2. Kart "Bağ düzenle"
         var editCard = UiTheme.Card("Bağ düzenle");
         editCard.Dock = DockStyle.Top;
         editCard.AutoSize = true;
@@ -135,7 +132,6 @@ public sealed class ProfileBindingsPage : UserControl
         editCard.Controls.Add(editContent);
         root.Controls.Add(editCard, 0, 2);
 
-        // 3. Kart "Uygulama sınıfları"
         var classCard = UiTheme.Card("Uygulama sınıfları");
         classCard.Name = "applicationClasses";
         classCard.Dock = DockStyle.Top;
@@ -147,7 +143,6 @@ public sealed class ProfileBindingsPage : UserControl
         classLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         classLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-        // Sol Sütun: classList + className + classAdd (secondary), classRename (secondary), classDelete (danger)
         var leftCol = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, FlowDirection = FlowDirection.TopDown, Margin = new Padding(0, 0, 12, 12) };
         leftCol.Controls.Add(new Label { Text = "Sınıflar", AutoSize = true, Font = UiTheme.Body, ForeColor = UiTheme.Text });
         leftCol.Controls.Add(_classes);
@@ -183,7 +178,6 @@ public sealed class ProfileBindingsPage : UserControl
         leftCol.Controls.Add(leftBtns);
         classLayout.Controls.Add(leftCol, 0, 0);
 
-        // Sağ Sütun: classMembers + classAddMember (secondary), classRemoveMember (secondary)
         var rightCol = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, FlowDirection = FlowDirection.TopDown, Margin = new Padding(0, 0, 0, 12) };
         rightCol.Controls.Add(new Label { Text = "Üyeler", AutoSize = true, Font = UiTheme.Body, ForeColor = UiTheme.Text });
         rightCol.Controls.Add(_members);
@@ -206,7 +200,6 @@ public sealed class ProfileBindingsPage : UserControl
         rightCol.Controls.Add(memberBtns);
         classLayout.Controls.Add(rightCol, 1, 0);
 
-        // Altta: classTemplates + templateDetail + templateAdd (secondary), templateDelete (danger)
         var templateSection = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, RowCount = 2, Margin = new Padding(0, 8, 0, 0) };
         templateSection.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         templateSection.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));

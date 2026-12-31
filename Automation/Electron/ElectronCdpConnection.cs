@@ -105,8 +105,8 @@ internal sealed class CdpConnection : IAsyncDisposable
                     if (part.MessageType == WebSocketMessageType.Close) throw new MotorException("CDP WebSocket bağlantısı kapandı.");
                     if (part.MessageType != WebSocketMessageType.Text) throw new MotorException("Beklenmeyen CDP mesajı.");
                     // Over the limit: keep only the head (to identify a command id) and drain the rest without storing it.
-                    // Framing stays intact, so one oversized message never kills the connection (audit: 53/65 flaky run —
-                    // a DOM.setChildNodes event for a 10001-child tree used to abort every later command).
+                    // Framing stays intact so one oversized message never kills the connection (a DOM.setChildNodes event
+                    // for a 10001-child tree used to abort every later command).
                     if (oversizedHead == null && stream.Length + part.Count > MaxMessageBytes)
                     { stream.Write(buffer, 0, Math.Min(part.Count, 64)); oversizedHead = stream.ToArray()[..(int)Math.Min(stream.Length, 64)]; stream.SetLength(0); continue; }
                     if (oversizedHead == null) stream.Write(buffer, 0, part.Count);

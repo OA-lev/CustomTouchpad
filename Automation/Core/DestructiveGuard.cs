@@ -148,7 +148,7 @@ internal static class DestructiveGuard
         bool isInModalDialog,
         byte[]? templatePngBytes = null)
     {
-        // Sinyal 1: TR + EN yıkıcı kök sözlüğü
+        // Signal 1: TR/EN destructive keyword stems
         string? hit = FindDestructiveKeyword(name)
             ?? FindDestructiveKeyword(helpText)
             ?? FindDestructiveKeyword(ocrText)
@@ -156,11 +156,11 @@ internal static class DestructiveGuard
         if (hit != null)
             return new(ActionRiskLevel.Blocked, "keyword:" + hit);
 
-        // Sinyal 2: Görsel şablon HSV doygun kırmızı dolgu oranı
+        // Signal 2: saturated red HSV fill ratio in the visual template
         if (ComputeSaturatedRedRatio(templatePngBytes) >= 0.35)
             return new(ActionRiskLevel.Blocked, "red-icon-fill");
 
-        // Sinyal 3: Bağlam ve kontrol tipi politikası
+        // Signal 3: context and control-type policy
         if (hasExpandCollapse || controlType is "TabItem" or "TreeItem" or "ComboBox" or "CheckBox"
             or "RadioButton" or "Edit" or "MenuItem" or "ListItem" or "SplitButton")
             return new(ActionRiskLevel.Safe, "navigation-or-state");

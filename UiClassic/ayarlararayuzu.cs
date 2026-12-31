@@ -84,12 +84,11 @@ public sealed class AyarlarArayuzu : Form
         _startupMode.Name = "startupMode";
         _themeSelect.Name = "themeSelect";
 
-        // Eski kontroller sınıfta kalır ve RefreshLists'te kullanılır; Controls.Find uyumluluğu için görünmez eklenir.
+        // Keep legacy controls hidden for RefreshLists and Controls.Find compatibility.
         var compatibilityPanel = new Panel { Visible = false };
         compatibilityPanel.Controls.AddRange(new Control[] { _app, _keys, _trigger, _macros });
         Controls.Add(compatibilityPanel);
 
-        // Kök TableLayoutPanel: satır 0 ÜST ŞERİT (56 px), satır 1 GÖVDE (%100)
         var root = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
@@ -102,7 +101,6 @@ public sealed class AyarlarArayuzu : Form
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 56));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        // ÜST ŞERİT
         var topBar = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
@@ -148,7 +146,6 @@ public sealed class AyarlarArayuzu : Form
         };
         root.Controls.Add(topBar, 0, 0);
 
-        // GÖVDE: sol GEZİNME (190 px), sağ İÇERİK (%100)
         var body = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
@@ -161,7 +158,6 @@ public sealed class AyarlarArayuzu : Form
         body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         body.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        // SOL GEZİNME
         var navPanel = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill,
@@ -209,19 +205,15 @@ public sealed class AyarlarArayuzu : Form
         }
         body.Controls.Add(navPanel, 0, 0);
 
-        // İÇERİK: TabControl
         _tabs.Dock = DockStyle.Fill;
         _tabs.Appearance = TabAppearance.FlatButtons;
         _tabs.ItemSize = new Size(0, 1);
         _tabs.SizeMode = TabSizeMode.Fixed;
 
-        // Sayfa 0: Genel bakış
         _tabs.TabPages.Add(OverviewPage());
 
-        // Sayfa 1: Jestler
         _tabs.TabPages.Add(TrainingPage());
 
-        // Sayfa 2: Makrolar
         _windows = new WindowsMacroPage(WindowsMacroRuntime.Service, WindowsMacroRuntime.Triggers) { Dock = DockStyle.Fill };
         var macroPage = CreateTabPage("Makrolar");
         macroPage.Padding = new Padding(0); macroPage.AutoScroll = false;
@@ -229,7 +221,6 @@ public sealed class AyarlarArayuzu : Form
         macroPage.Controls.Add(library);
         _tabs.TabPages.Add(macroPage);
 
-        // Sayfa 3: Bağlar
         var bindingsPage = CreateTabPage("Bağlar");
         var bindings = new ProfileBindingsPage(WindowsMacroRuntime.Profile, WindowsMacroRuntime.Service) { Dock = DockStyle.Fill };
         bindingsPage.Controls.Add(bindings);
@@ -237,7 +228,6 @@ public sealed class AyarlarArayuzu : Form
         bindings.BindingsChanged += library.RefreshLibrary;
         _tabs.TabPages.Add(bindingsPage);
 
-        // Sayfa 4: Ayarlar
         _tabs.TabPages.Add(SettingsPage());
 
         _tabs.SelectedIndexChanged += (_, _) => UpdateNavButtons();
@@ -297,7 +287,6 @@ public sealed class AyarlarArayuzu : Form
         var page = CreateTabPage("Genel bakış");
         var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(16) };
 
-        // Kart 1: Durum
         var statusCard = UiTheme.Card("Durum");
         _overviewModeLabel.Font = UiTheme.Title;
         _overviewModeLabel.Margin = new Padding(0, 4, 0, 4);
@@ -310,7 +299,6 @@ public sealed class AyarlarArayuzu : Form
         statusFlow.Controls.AddRange(new Control[] { _overviewModeLabel, statusHint, _overviewClickGuardLabel });
         statusCard.Controls.Add(statusFlow);
 
-        // Kart 2: Hızlı işlemler
         var actionsCard = UiTheme.Card("Hızlı işlemler");
         var actionsFlow = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.LeftToRight };
         var btnPause = UiTheme.Secondary("Duraklat");
@@ -325,14 +313,13 @@ public sealed class AyarlarArayuzu : Form
         actionsFlow.Controls.AddRange(new Control[] { btnPause, btnDiag, btnActive, btnReload });
         actionsCard.Controls.Add(actionsFlow);
 
-        // Kart 3: Özet
         var summaryCard = UiTheme.Card("Özet");
         _summaryLabel.Font = UiTheme.Body;
         _summaryLabel.Margin = new Padding(0, 4, 0, 4);
         _summaryLabel.Dock = DockStyle.Top; // undocked AutoSize label sat at (0,0) under the card title
         summaryCard.Controls.Add(_summaryLabel);
 
-        // Sıralı yerleşim: en alttan üste eklenir (Dock.Top mantığı)
+        // Dock=Top stacks bottom-to-top, so add cards in reverse visual order.
         scroll.Controls.Add(summaryCard);
         scroll.Controls.Add(actionsCard);
         scroll.Controls.Add(statusCard);
@@ -370,7 +357,6 @@ public sealed class AyarlarArayuzu : Form
         split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         split.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        // Sol Kart "Jestler"
         var leftCard = UiTheme.Card("Jestler");
         leftCard.Dock = DockStyle.Fill;
         leftCard.AutoSize = false;
@@ -408,7 +394,6 @@ public sealed class AyarlarArayuzu : Form
         leftCard.Controls.Add(leftTable);
         split.Controls.Add(leftCard, 0, 0);
 
-        // Sağ Kart "Yeni jest"
         var rightCard = UiTheme.Card("Yeni jest");
         rightCard.Dock = DockStyle.Fill;
         rightCard.AutoSize = false;
@@ -552,7 +537,6 @@ public sealed class AyarlarArayuzu : Form
         var page = CreateTabPage("Ayarlar");
         var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(16) };
 
-        // Kart 1: Genel
         var generalCard = UiTheme.Card("Genel");
         var generalFlow = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
 
@@ -626,7 +610,6 @@ public sealed class AyarlarArayuzu : Form
         generalFlow.Controls.AddRange(new Control[] { _startWithWindows, _minimizeToTray, _startInTray, lblStartup, _startupMode, startupHint, _gameGuard, gameGuardHint });
         generalCard.Controls.Add(generalFlow);
 
-        // Kart 2: Touchpad
         var touchpadCard = UiTheme.Card("Touchpad");
         var touchpadFlow = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
 
@@ -683,7 +666,6 @@ public sealed class AyarlarArayuzu : Form
         });
         touchpadCard.Controls.Add(touchpadFlow);
 
-        // Kart 3: Görünüm
         var appearanceCard = UiTheme.Card("Görünüm");
         var appearanceFlow = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
 
@@ -709,7 +691,6 @@ public sealed class AyarlarArayuzu : Form
         appearanceFlow.Controls.AddRange(new Control[] { lblTheme, _themeSelect });
         appearanceCard.Controls.Add(appearanceFlow);
 
-        // Kart 4: Pano
         var clipboardCard = UiTheme.Card("Pano");
         var clipboardFlow = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
 
@@ -737,7 +718,6 @@ public sealed class AyarlarArayuzu : Form
         clipboardFlow.Controls.AddRange(new Control[] { _clipboardPreview, clipboardHint, btnClipboardSetup });
         clipboardCard.Controls.Add(clipboardFlow);
 
-        // Kart 4b: Ses efektleri
         var soundCard = UiTheme.Card("Ses efektleri");
         var soundFlow = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
         _soundList.Margin = new Padding(0, 4, 0, 4);
@@ -769,7 +749,7 @@ public sealed class AyarlarArayuzu : Form
             if (SoundEngine.BoardCreated && SoundEngine.Board.IsPlaying(item.Id))
             {
                 SoundEngine.Board.Stop(item.Id);
-                await Task.Delay(200); // yumuşak durdurma bitsin, dosya serbest kalsın
+                await Task.Delay(200); // Let fade-out finish so the file handle is released.
             }
             string? error = SoundEngine.Library.Remove(item.Id, out string? warning);
             RefreshSounds();
@@ -803,7 +783,6 @@ public sealed class AyarlarArayuzu : Form
         soundFlow.Controls.AddRange(new Control[] { _soundList, soundButtons, _soundBroadcast, _soundBroadcastStatus, _soundInGames, soundHint });
         soundCard.Controls.Add(soundFlow);
 
-        // Kart 5: Gelişmiş
         var advancedCard = UiTheme.Card("Gelişmiş");
         var advancedFlow = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
 
@@ -838,7 +817,7 @@ public sealed class AyarlarArayuzu : Form
         advancedFlow.Controls.AddRange(new Control[] { lblConfig, pathBox, btnAdvancedFlow, emergencyHint });
         advancedCard.Controls.Add(advancedFlow);
 
-        // Sıralı yerleşim: en alttan üste eklenir (Dock.Top mantığı)
+        // Dock=Top stacks bottom-to-top, so add cards in reverse visual order.
         var traceCard = UiTheme.Card("Hata günlüğü");
         var traceFlow = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
         var tracePath = new TextBox { Name = "macroTracePath", ReadOnly = true, Text = MacroTrace.Folder ?? "Günlük kapalı", Width = 280 };

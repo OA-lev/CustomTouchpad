@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace CustomTouchpad;
 
-// Tab/document guard (DEVIR-REHBERI §18 step 4). An element inside one or more tab containers is guarded only by
+// Tab/document guard. An element inside one or more tab containers is guarded only by
 // THOSE containers' selected tabs; an element outside every container (e.g. Notepad's editor, a sibling of its
 // TabView) keeps the conservative whole-window rule. Older selectors that recorded every selected tab stay valid:
 // recorded tabs of unrelated containers are ignored when comparing.

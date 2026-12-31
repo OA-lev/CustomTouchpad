@@ -23,11 +23,7 @@ internal readonly record struct OcrReadResult(
     int ConsensusCount,
     int Attempts);
 
-/// <summary>
-/// Sıfır-NuGet Windows.Media.Ocr bölge okuyucusu:
-/// koyu tema ters çevirme, %2–%98 kontrast germe, opsiyonel Otsu ikileştirme,
-/// dinamik büyütme, profil bazlı karakter onarımı ve 3 kare uzlaşmalı oylama.
-/// </summary>
+/// <summary>Windows.Media.Ocr region reader with dark-theme inversion, 2-98% contrast stretch, optional Otsu binarization, dynamic upscaling, character cleanup, and 3-frame consensus voting.</summary>
 internal static class ScreenOcrReader
 {
     internal const string ProfileClockTime = "Saat / Süre";
@@ -83,7 +79,7 @@ internal static class ScreenOcrReader
         byte[] luma = new byte[count];
         int[] hist = new int[256];
 
-        // 1. Rec.709 gri tonlama
+        // Rec.709 grayscale
         int idx = 0;
         for (int y = 0; y < h; y++)
         {
@@ -99,7 +95,7 @@ internal static class ScreenOcrReader
             }
         }
 
-        // 2. Kenar piksellerinin medyan parlaklığı < 128 ise koyu tema → ters çevir
+        // Invert dark-theme crops when border median luma < 128
         var borderSamples = new List<byte>((w + h) * 2);
         for (int x = 0; x < w; x++)
         {
@@ -121,7 +117,7 @@ internal static class ScreenOcrReader
             hist[luma[i]]++;
         }
 
-        // 3. %2–%98 yüzdelik kontrast germe
+        // 2-98th percentile contrast stretch
         int lowTarget = Math.Max(0, (int)Math.Floor(count * 0.02));
         int highTarget = Math.Min(count - 1, (int)Math.Ceiling(count * 0.98));
         int acc = 0;
@@ -155,7 +151,7 @@ internal static class ScreenOcrReader
             Array.Copy(hist, stretchedHist, 256);
         }
 
-        // 4. Opsiyonel Otsu ikileştirme
+        // Optional Otsu binarization
         if (binarize)
         {
             int thresh = ComputeOtsuThreshold(stretchedHist, count);
@@ -163,7 +159,7 @@ internal static class ScreenOcrReader
                 luma[i] = luma[i] < thresh ? (byte)0 : (byte)255;
         }
 
-        // Gri tamponu geçici BGRA bitmap'e yaz
+        // Write grayscale buffer into a temporary BGRA bitmap
         using var grayBmp = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
         var gData = grayBmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb);
         try
@@ -189,7 +185,7 @@ internal static class ScreenOcrReader
             grayBmp.UnlockBits(gData);
         }
 
-        // 5. Dinamik büyütme (hedef yükseklik >= 48 px) + 24 px beyaz kenarlık (min 64x64)
+        // Upscale to >= 48 px tall and pad with a 24 px white border (min 64x64)
         int scale = Math.Clamp((int)Math.Ceiling(48.0 / Math.Max(1, h)), 2, 4);
         const int pad = 24;
         int scaledW = w * scale;

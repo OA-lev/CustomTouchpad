@@ -3,7 +3,7 @@ using System;
 namespace CustomTouchpad;
 
 // Pure rules for turning a UIA scan into an observation. "Could not read" is never "absent" and never lets the
-// remaining candidate look unique (audit/gozlem-dogrulugu; design reviewed with GPT-6 Astra, DEVIR-REHBERI §18).
+// remaining candidate look unique.
 internal static class WindowsObservation
 {
     [ThreadStatic] private static Exception? _diagnosticError;

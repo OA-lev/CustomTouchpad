@@ -13,7 +13,7 @@ internal sealed class MacroBlockCard : Control
     internal bool Selected { get; set; }
     internal bool Collapsed { get; set; }
     internal bool FlowHidden { get; set; }
-    // Bir döngünün içinde mi (aç-kapa / tek seferlik adımlara sarı not için).
+    // True when nested inside a loop (flags toggle/one-shot steps).
     internal bool InLoop { get; set; }
     internal bool LoopNote => InLoop && MacroBlock4B.RepeatsEachRound(Step);
     internal event Action<MacroBlockCard, MouseEventArgs>? Pressed;
@@ -57,7 +57,7 @@ internal sealed class MacroBlockCard : Control
         using var path = Round(r, Px(8)); using var fill = new SolidBrush(Step.Skip ? UiTheme.Back : UiTheme.CardBg);
         g.FillPath(fill, path); using var border = new Pen(Selected ? UiTheme.Accent : UiTheme.Border, Px(Selected ? 2 : 1)); g.DrawPath(border, path);
         if (Step.Kind is WindowsStepKind.LoopEnd or WindowsStepKind.TimeLimitEnd) {
-            // Döngü / süre grubunun alt şeridi: içine bırakmak için görünür kalır.
+            // Keep loop/time group footers visible as drop targets.
             TextRenderer.DrawText(g, (Step.Kind == WindowsStepKind.LoopEnd ? "↻ " : "⏱ ") + MacroBlockCatalog.Text(Step), UiTheme.Small, new Rectangle(Px(12), 0, Math.Max(1, Width - Px(24)), Height), UiTheme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
             return;
         }
@@ -102,7 +102,7 @@ internal sealed class MacroBlockCard : Control
             string parameterText=MacroBlockCatalog.ParameterText(Step);
             var token=System.Text.RegularExpressions.Regex.Match(parameterText,@"\{\{([^{}]+)\}\}");
             if(token.Success) {
-                if(token.Index>0) { // değerden önceki metin ("Pil yüzde {{pil}}") atlanmaz
+                if(token.Index>0) { // Keep literal text before a template variable.
                     string prefix=parameterText[..token.Index];int lead=Math.Min(Math.Max(0,inner.Width-Px(20)),TextRenderer.MeasureText(prefix,Font,new Size(int.MaxValue,int.MaxValue),TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix).Width);
                     TextRenderer.DrawText(g,prefix,Font,new Rectangle(inner.Left,inner.Top,lead,inner.Height),Color.FromArgb(242,242,242),flags);inner.X+=lead;inner.Width-=lead;
                 }
@@ -257,7 +257,7 @@ internal sealed class MacroBlockSequence : Panel
         for (int i = 0; i < _cards.Count; i++) {
             var card = _cards[i]; if(card.FlowHidden||card.Step.Kind==WindowsStepKind.EndIf)continue; int top = i == _dragIndex ? _origin.Top : card.Top;
             if (y < top + card.Height / 2) return i;
-            // "Eğer sonu" işareti gizli olduğundan kendi başına bir bırakma noktası yoktu: Değilse kolunun son kartının alt yarısı işaretin önüne (kolun içine) bırakır.
+            // Hidden EndIf has no drop target, so dropping on the lower half of the last Else card inserts inside that branch.
             if (i + 1 < _cards.Count && _cards[i + 1].Step.Kind == WindowsStepKind.EndIf && y < top + card.Height + Px(5)) return i + 1;
         }
         return _cards.Count;
@@ -296,7 +296,7 @@ internal sealed class MacroBlockSequence : Panel
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
-        // Taslak değişir değişmez (kartlar Sync ile yetişmeden) gelen boyama, kart listesi dışına taşan indekse dokunmaz; Sync yeniden çizdirir.
+        // Guard paint calls that fire before Sync updates the card list.
         if(_cards.Count!=_draft.Steps.Count)return;
         using var line = new Pen(UiTheme.Border, Px(2));
         using var groupPen=new Pen(Color.FromArgb(171,101,216),Px(3));
@@ -304,7 +304,7 @@ internal sealed class MacroBlockSequence : Panel
         for(int i=0;i<_cards.Count;i++)if(!_cards[i].FlowHidden&&WindowsDraft.GroupBegin(_cards[i].Step.Kind)) {
             int end=_draft.GroupEnd(i);if(end<0||end>=_cards.Count)continue;var card=_cards[i];int x=card.Left-Px(7);
             bool loop=card.Step.Kind!=WindowsStepKind.IfBegin;var pen=loop?loopPen:groupPen;
-            // Döngü ve süre grubunun alt şeridi görünür: çerçeve şeridin ortasında kapanır.
+            // Close the group frame across the middle of its visible footer bar.
             int endY=loop?_cards[end].Top+_cards[end].Height/2:_cards[end].Top;
             e.Graphics.DrawLine(pen,x,card.Top+Px(8),x,endY);e.Graphics.DrawLine(pen,x,endY,x+Px(18),endY);
         }

@@ -176,7 +176,7 @@ function preprocessAndResample(pts: Array<{ x: number; y: number }>, size: numbe
   }
   if (filtered.length < 2) return [];
 
-  // Keskin köşe tespiti (> 30 derece)
+  // Sharp corner detection (> 30 deg)
   const cuspIdx = new Set<number>([0, filtered.length - 1]);
   const cosThresh = Math.cos((30 * Math.PI) / 180);
   for (let i = 1; i < filtered.length - 1; i++) {
@@ -283,7 +283,7 @@ function intersectLines(
   return [p1[0] + d1[0] * t, p1[1] + d1[1] * t];
 }
 
-// Normal-eksenli + %42 alt tabanlı + keskin bevel/chisel köşeli zarf
+// Normal-offset envelope with 42% lower bias and sharp beveled corners
 function buildBevelCalligraphyPolygon(
   samples: SamplePoint[],
   size: number,
@@ -372,7 +372,7 @@ function tracePolygon(ctx: CanvasRenderingContext2D, poly: Array<[number, number
   ctx.closePath();
 }
 
-// Piksel bazlı ImageData FBM + Lu et al. kapalı-form tine-line ebru adveksiyonu
+// Per-pixel ImageData FBM with Lu et al. closed-form tine-line marbling advection
 function paintAdvectedMineralLayer(
   ctx: CanvasRenderingContext2D,
   size: number,
@@ -495,7 +495,7 @@ export function renderSignatureGestureV3(
   if (lod === "hero") {
     paintAdvectedMineralLayer(inkCtx, size, allSamples, palette);
 
-    // Kuru fırça kılcal ayrılması (son %25)
+    // Dry-brush bristle split over the final 25%
     inkCtx.save();
     inkCtx.globalCompositeOperation = "destination-out";
     for (const samples of allSamples) {
@@ -551,7 +551,7 @@ export function renderSignatureGestureV3(
 
   ctx.drawImage(inkCanvas, 0, 0);
 
-  // Başlangıç mühür odağı
+  // Starting focal dot
   const origin = allSamples[0][0];
   const sealR = lod === "badge" ? size * 0.036 : size * 0.016;
   ctx.save();

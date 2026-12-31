@@ -3,8 +3,8 @@ using System.Drawing;
 using System.Text.Json;
 namespace CustomTouchpad;
 
-// blok-5 C: ekransız testler. Gerçek pencere taşıma/kapatma, gerçek uygulama başlatma, gerçek ses aygıtı yok; yalnız sahte pencere ortamı.
-// Tek istisna: DrawToBitmap işçisi görünmeden çizer (en çok 2 PNG, audit/blok-5/ekran).
+// Headless tests: no real window move/close, app launch, or audio device; fake windowing environment only.
+// Only exception: DrawToBitmap worker renders hidden (up to 2 PNGs).
 internal static class MacroBlock5CVerification
 {
     private const int OwnPid = 4242;
@@ -105,7 +105,7 @@ internal static class MacroBlock5CVerification
                 var h = new Host(); var f = h.Fake; f.Add(20, Notepad, "Not"); f.Add(21, Calc, "Hesap"); f.Add(22, @"C:\Windows\mspaint.exe", "Boya");
                 var t20 = Target(20, f.Windows[20].ProcessId); f.CloseDelayMs = 400;
                 var r = Exec(h, Local("window.close", ("window", "ana")), t20); Check(r.Status == AutomationStatus.Verified && r.Sent && !f.Exists(20) && f.Calls.Contains("close 20"), "closed: " + r.Message);
-                // Kaydetme sorusu: pencere kapanmaz; 3 sn beklenir, Uncertain, zorla sonlandırma yok.
+                // Save prompt: window stays open; waits 3 s, returns Uncertain, never force-kills.
                 f.CloseDelayMs = -1; long before = f.VirtualMs; var t21 = Target(21, f.Windows[21].ProcessId);
                 r = Exec(h, Local("window.close", ("window", "ana")), t21);
                 Check(r.Status == AutomationStatus.Uncertain && r.Message == "Window did not close (a save prompt may be open)" && r.Sent && f.Exists(21), "uncertain: " + r.Message);
@@ -139,20 +139,20 @@ internal static class MacroBlock5CVerification
             test("block5c_layout_apply_single_candidate_ambiguous_skip_missing_skip_primary_monitor", () => {
                 var h = new Host(); var f = h.Fake; f.Add(40, Notepad, "Not"); f.Add(41, Calc, "Hesap 1"); f.Add(42, Calc, "Hesap 2"); f.Add(43, @"C:\Windows\mspaint.exe", "Boya", monitor: 1);
                 var entries = new[] {
-                    new LayoutEntry(Notepad, "", "DISPLAY2", 0.1, 0.2, 0.5, 0.5, "normal"),           // tek aday, ikinci monitör
-                    new LayoutEntry(Calc, "", "DISPLAY1", 0, 0, 0.5, 1, "normal"),                    // iki aday: dokunma
-                    new LayoutEntry(@"C:\Windows\winver.exe", "", "DISPLAY1", 0, 0, 0.5, 1, "normal"), // yok, açılmayacak
-                    new LayoutEntry(@"C:\Windows\mspaint.exe", "", "DISPLAY9", 0.5, 0, 0.5, 1, "normal") }; // monitör yok: birincil
+                    new LayoutEntry(Notepad, "", "DISPLAY2", 0.1, 0.2, 0.5, 0.5, "normal"),           // Single candidate, second monitor
+                    new LayoutEntry(Calc, "", "DISPLAY1", 0, 0, 0.5, 1, "normal"),                    // Two candidates: leave untouched
+                    new LayoutEntry(@"C:\Windows\winver.exe", "", "DISPLAY1", 0, 0, 0.5, 1, "normal"), // Missing, do not launch
+                    new LayoutEntry(@"C:\Windows\mspaint.exe", "", "DISPLAY9", 0.5, 0, 0.5, 1, "normal") }; // No matching monitor: fall back to primary
                 var r = MacroBlock5C.Apply(f, f, h, entries, false, default).GetAwaiter().GetResult();
                 Check(r.Message.StartsWith("2 window(s) placed, 2 skipped, 0 launched") && r.Message.Contains("1 ambiguous, skipped") && r.Message.Contains("primary monitor"), r.Message);
                 Check(r.Status == AutomationStatus.Verified && r.Sent, "status " + r.Status);
                 Check(f.Bounds[40] == new Rectangle(1920 + 256, 280, 1280, 700), "second monitor rect " + f.Bounds[40]);
                 Check(f.Bounds[43] == new Rectangle(960, 0, 960, 1040), "primary fallback rect " + f.Bounds[43]);
                 Check(f.Bounds[41] == new Rectangle(100, 100, 800, 600) && f.Bounds[42] == new Rectangle(100, 100, 800, 600) && h.Opened.Count == 0, "ambiguous windows untouched, nothing launched");
-                // Başlık metni belirsizliği çözer.
+                // Window title disambiguates.
                 var narrowed = MacroBlock5C.Apply(f, f, h, new[] { new LayoutEntry(Calc, "Hesap 2", "DISPLAY1", 0, 0, 0.5, 1, "normal") }, false, default).GetAwaiter().GetResult();
                 Check(narrowed.Message.StartsWith("1 window(s) placed") && f.Bounds[42] == new Rectangle(0, 0, 960, 1040) && f.Bounds[41] == new Rectangle(100, 100, 800, 600), "title narrows to one: " + narrowed.Message);
-                // N'nin kendi penceresi aday olmaz; simge durumundaki pencere geri yüklenir; büyük durum büyütülür.
+                // N's own window is never a candidate; minimized restores; maximized stays maximized.
                 var own = f.Add(44, Notepad, "N içi", OwnPid); f.Add(45, @"C:\Windows\winver.exe", "Sürüm"); f.Min.Add(45);
                 var big = MacroBlock5C.Apply(f, f, h, new[] { new LayoutEntry(@"C:\Windows\winver.exe", "", "DISPLAY1", 0, 0, 1, 1, "büyük") }, false, default).GetAwaiter().GetResult();
                 Check(big.Status == AutomationStatus.Verified && f.Max.Contains(45) && !f.Min.Contains(45) && f.Calls.IndexOf("restore 45") < f.Calls.IndexOf("max 45"), "maximized entry: " + big.Message);
@@ -168,18 +168,18 @@ internal static class MacroBlock5CVerification
                 var r = MacroBlock5C.Apply(f, f, h, new[] { entry }, true, default).GetAwaiter().GetResult();
                 Check(h.Opened.SequenceEqual(new[] { Calc }) && r.Message.StartsWith("1 window(s) placed, 0 skipped, 1 launched") && f.VirtualMs is >= 5000 and < 15000, "launched after 5 s: " + r.Message + " t=" + f.VirtualMs);
                 Check(f.Bounds[50] == new Rectangle(0, 0, 960, 1040), "launched window placed: " + f.Bounds.GetValueOrDefault(50));
-                // 15 sn içinde pencere çıkmazsa atlanır.
+                // Skips if window does not appear within 15 s.
                 var late = new Host(); var lf = late.Fake; late.OnOpen = _ => lf.Pending.Add((lf.VirtualMs + 20000, new WorkWindow(51, 151, Calc, "Hesap")));
                 r = MacroBlock5C.Apply(lf, lf, late, new[] { entry }, true, default).GetAwaiter().GetResult();
                 Check(r.Message.StartsWith("0 window(s) placed, 1 skipped, 0 launched") && lf.VirtualMs >= 15000 && r.Status == AutomationStatus.Uncertain, "late window skipped: " + r.Message + " t=" + lf.VirtualMs);
-                // İki yeni pencere = belirsiz: hiçbirine dokunulmaz.
+                // Two new windows = ambiguous: touch neither.
                 var two = new Host(); var tf = two.Fake; two.OnOpen = _ => { tf.Pending.Add((tf.VirtualMs + 500, new WorkWindow(52, 152, Calc, "A"))); tf.Pending.Add((tf.VirtualMs + 500, new WorkWindow(53, 153, Calc, "B"))); };
                 r = MacroBlock5C.Apply(tf, tf, two, new[] { entry }, true, default).GetAwaiter().GetResult();
                 Check(r.Message.Contains("1 ambiguous") && !tf.Bounds.ContainsKey(52) && !tf.Bounds.ContainsKey(53), "two new windows skipped: " + r.Message);
-                // launchMissing hayır: açılmaz. Başlatma hatası: atlanır.
+                // launchMissing=false does not launch; launch error skips.
                 var off = new Host(); MacroBlock5C.Apply(off.Fake, off.Fake, off, new[] { entry }, false, default).GetAwaiter().GetResult(); Check(off.Opened.Count == 0, "no launch without launchMissing");
                 var broken = new Host { OpenFails = true }; r = MacroBlock5C.Apply(broken.Fake, broken.Fake, broken, new[] { entry }, true, default).GetAwaiter().GetResult(); Check(r.Message.StartsWith("0 window(s) placed, 1 skipped"), "launch error skips: " + r.Message);
-                // Aynı pencere iki satıra yerleştirilmez: ikinci satır için yeni pencere açılır.
+                // Same window is never assigned to two rows: launches a new window for the second row.
                 var dup = new Host(); var df = dup.Fake; df.Add(60, Calc, "Hesap"); dup.OnOpen = _ => df.Pending.Add((df.VirtualMs + 200, new WorkWindow(61, 161, Calc, "Hesap 2")));
                 r = MacroBlock5C.Apply(df, df, dup, new[] { entry, entry with { x = 0.5 } }, true, default).GetAwaiter().GetResult();
                 Check(r.Message.StartsWith("2 window(s) placed, 0 skipped, 1 launched") && dup.Opened.Count == 1, "second entry gets its own window: " + r.Message);
@@ -244,7 +244,7 @@ internal static class MacroBlock5CVerification
                 Check(none.Status == AutomationStatus.Failed && none.Message.Contains("No layout named"), "unknown layout: " + none.Message);
                 var skipped = Run(h, Local("layout.save", ("name", "Çalışma"), ("entries", entries)) with { Skip = true }, Local("layout.apply", ("name", "Çalışma")));
                 Check(skipped.Status == AutomationStatus.Failed, "skipped save step gives no layout");
-                // Eski JSON: yeni alan eklenmedi; layout.save verisi adımın kendi metninde, model alanı yok.
+                // Legacy JSON: no new fields added; layout.save data stays in step text, no model field.
                 var plan = WindowsVerification.Plan(); string json = JsonSerializer.Serialize(plan);
                 Check(!json.Contains("layout") && !json.Contains("Layout"), "old macro json grew");
                 var step = WLocal("layout.save", ("name", "Çalışma"), ("entries", entries)); var back = JsonSerializer.Deserialize<WindowsMacroStep>(JsonSerializer.Serialize(step))!;
@@ -352,11 +352,11 @@ internal static class MacroBlock5CVerification
                     Check(SystemCommandCall.TryParse(apply.Text, out var applyCall, out _) && applyCall.Args["name"] == "Çalışma alanı", "layout.apply defaults to the saved layout's name");
                     using var applyForm = new BlockParameterForm(apply, draft: withSave, insertion: withSave.Steps.Count, environment: env);
                     var names = (MacroSectionInput)Find(applyForm, "blockParam_name"); Check(names.Text == "Çalışma alanı" && Find(applyForm, "blockParam_launchMissing") is ComboBox, "apply form lists saved layout names");
-                    // Hiçbir şey işaretlenmediyse kayıtlı veri korunur; kayıtlı yerleşimi görmeden yeniden yazmaz.
+                    // When nothing is checked, saved layout stays intact without blind rewrite.
                     using var keep = new BlockParameterForm(form.Result, draft: d, insertion: n, environment: env); var kept = (MacroLayoutInput)Find(keep, "blockParam_entries");
                     Check(kept.CheckedWindows().Count == 0 && kept.Text == call.Args["entries"], "stored layout is kept when nothing is checked");
                 }
-                // Simge durumundaki pencere işaretliyse form hata gösterir ve kapanmaz.
+                // Form shows an error and refuses to close if a minimized window is checked.
                 f.Min.Add(81);
                 using (var form = new BlockParameterForm(save, draft: d, insertion: n, environment: env)) {
                     var layout = (MacroLayoutInput)Find(form, "blockParam_entries"); for (int i = 0; i < layout.List.Items.Count; i++) layout.List.SetItemChecked(i, layout.Windows[i].Handle == 81);
@@ -392,8 +392,8 @@ internal static class MacroBlock5CVerification
                 string log = stdout.GetAwaiter().GetResult() + stderr.GetAwaiter().GetResult(); Console.Write(log); Check(p.ExitCode == 0, log);
             });
             test("subwave_3c_window_title_shortcut_and_listed_pair_matching_fix27_28", () => {
-                // #27: Aynı canlı pencerede (SameSession) eski Alpha yerine güncel canlı Beta dönmeli;
-                // yeniden kullanılan tanıtıcıda (farklı PID) requireTitle=true reddedilmeli, requireTitle=false tek adayda kabul edilmeli.
+                // Same live window (SameSession) must return current Beta instead of stale Alpha;
+                // on a reused handle (different PID), requireTitle=true rejects and requireTitle=false accepts a single candidate.
                 var rec = new WindowsWindowTarget(501, 5001, 1, @"C:\Apps\Demo\demo.exe", "DemoWnd", "Alpha");
                 var liveBeta = new WindowsWindowTarget(501, 5001, 1, @"C:\Apps\Demo\demo.exe", "DemoWnd", "Beta");
                 var reusedBeta = new WindowsWindowTarget(501, 9999, 2, @"C:\Apps\Demo\demo.exe", "DemoWnd", "Beta");
@@ -412,7 +412,7 @@ internal static class MacroBlock5CVerification
                 Check(freeTitleResult.Title == "Beta" && freeTitleResult.Handle == 501 && freeTitleResult.ClassName == "DemoWnd",
                     $"#27: requireTitle=false iken canlı başlık Beta ve kayıtlı kısıtlar korunmalı; got={freeTitleResult.Title}");
 
-                // #28: Alpha-Doc1 ve Beta-Doc2 çiftleri çapraz eşleşmemeli (Code.exe -> RequiresTitle=true)
+                // Alpha-Doc1 and Beta-Doc2 pairs must not cross-match (Code.exe -> RequiresTitle=true)
                 string addedAt = DateTimeOffset.UtcNow.ToString("O");
                 var selWeb = new WindowsWindowSelection(
                     new[] { new WindowsElementSelector("", "", "Button", "", "OK") { Web = true, WebDocument = "https://example.test/doc1" } },
@@ -432,7 +432,7 @@ internal static class MacroBlock5CVerification
                 Check(WindowsListedDiscovery.Matches(recAlpha, selWeb, beta1, sameRecordedWindow: true), "#28: Aynı pencere istisnası korunmalı.");
             });
             test("subwave_3c_unresponsive_provider_late_success_and_single_close_fix29_30", () => {
-                // #29: Geç dönen iş başarı sayılmamalı, sırada süresi dolan B hiç başlamamalı, ardından C tek kez çalışmalı
+                // Late-returning work must not succeed, expired B in queue must never start, then C runs once
                 using var svc = new WindowsMacroService(Path.Combine(root, "fix29.windows.json"), () => new NoDesktop(), () => true);
                 int callsA = 0, callsB = 0, callsC = 0;
                 var taskA = svc.SubmitRunDriver((_, _) => { callsA++; Thread.Sleep(350); return 1; }, CancellationToken.None, 120);
@@ -447,7 +447,7 @@ internal static class MacroBlock5CVerification
                 Check(taskC.Status == TaskStatus.RanToCompletion && taskC.Result == 3 && callsC == 1,
                     $"#29: C tek kez çalışıp başarılı olmalı; status={taskC.Status}, callsC={callsC}");
 
-                // #30: RequestCloseCore tek-gönderim garantisi
+                // RequestCloseCore single-send guarantee
                 int wmSlow = 0;
                 bool rSlow = Win32Workspace.RequestCloseCore(mark => { mark(); Thread.Sleep(250); return true; }, () => { wmSlow++; return true; }, TimeSpan.FromMilliseconds(40));
                 Check(rSlow && wmSlow == 0, $"#30: Yavaş UIA onayında WM_CLOSE gönderilmemeli; wmSlow={wmSlow}");
@@ -461,7 +461,7 @@ internal static class MacroBlock5CVerification
                 Check(rErr && wmAfterErr == 0, $"#30: Çağrı sonrası hatada WM_CLOSE gönderilmemeli; wmAfterErr={wmAfterErr}");
             });
             test("subwave_3c_skipped_transition_web_scope_and_chromium_timeout_fix31_32_33", () => {
-                // #31: Atlanmış pencere geçişinden sonra B'ye bağlı page.info A üzerinde çalışmamalı
+                // After a skipped window switch, page.info bound to B must not execute on A
                 var h = new Host();
                 var baseDef = AutomationMapping.FromWindows(WindowsVerification.Plan());
                 var winB = new WindowsWindowTarget(902, 9002, 1, @"C:\Apps\B.exe", "BCls", "B");
@@ -474,7 +474,7 @@ internal static class MacroBlock5CVerification
                 Check(res31.Status == AutomationStatus.Failed && res31.Message.Contains("Window transition", StringComparison.Ordinal) && drv31.Steps.Count == 0,
                     $"#31: Atlanan geçiş sonrası B'ye bağlı page.info engellenmeli; status={res31.Status}, msg={res31.Message}");
 
-                // #32 & #33: Atlanan web adımı multiPageWeb açmamalı; OnlyListed web SetText CurrentDocument'a genişlememeli; Chromium 12s timeout alt sürücüye ulaşmalı
+                // Skipped web step must not open multiPageWeb; OnlyListed web SetText must not widen to CurrentDocument; Chromium 12 s timeout reaches inner driver
                 var webSelA = new WindowsElementSelector("", "", "Edit", "", "Alan") { Web = true, WebHost = "app.test", WebDocument = "https://app.test/a" };
                 var webSelB = new WindowsElementSelector("", "", "Button", "", "B") { Web = true, WebHost = "app.test", WebDocument = "https://app.test/b" };
                 var writeStep = new AutomationStep(WindowsStepKind.SetText, AutomationMapping.Selector(webSelA), "merhaba", 3000);
@@ -501,10 +501,10 @@ internal static class MacroBlock5CVerification
     private static IEnumerable<Control> AllControls(Control root) { foreach (Control c in root.Controls) { yield return c; foreach (var child in AllControls(c)) yield return child; } }
     private static Control Find(Control root, string name) => AllControls(root).FirstOrDefault(c => c.Name == name) ?? throw new InvalidOperationException("Denetim yok: " + name);
     private static Button Button(Control root, string text) => AllControls(root).OfType<Button>().First(b => b.Text == text);
-    // Gösterilmemiş formda Button.PerformClick çalışmaz (CanSelect yanlış); tıklama olayı doğrudan tetiklenir.
+    // Button.PerformClick no-ops on a hidden form (CanSelect is false); invoke OnClick directly.
     private static void Press(Control root, string text) => typeof(Control).GetMethod("OnClick", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(Button(root, text), new object[] { EventArgs.Empty });
 
-    // DrawToBitmap: 120 DPI, 1100x720, görünmeden; en çok 2 PNG audit/blok-5/ekran altında.
+    // DrawToBitmap worker: 120 DPI, 1100x720, hidden; writes up to 2 PNGs.
     internal static int BitmapWorker(string root) {
         try {
             Check(Path.GetFullPath(root).StartsWith(Path.Combine(Path.GetTempPath(), "CustomTouchpad-blok5-test") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase), "isolated folder required");

@@ -92,9 +92,7 @@ internal sealed class NativeThreeFingerMouseOutput : IThreeFingerMouseOutput
     }
 }
 
-/// <summary>
-/// macOS tarzı 3 parmakla pencere/metin sürükleme + 400 ms devamlı sürükleme (Locking Drag) motoru.
-/// </summary>
+/// <summary>macOS-style 3-finger drag engine with 400 ms locking drag continuation.</summary>
 public sealed class ThreeFingerDragEngine
 {
     private enum DragState { Idle, Pending3, Dragging, Locking }
@@ -206,7 +204,7 @@ public sealed class ThreeFingerDragEngine
                 return true;
             }
 
-            // 1 veya 2 parmak: parmakların kalkış/iniş asenkronizasyonu için kısa tölerans
+            // 1-2 fingers: brief tolerance for staggered lift/land.
             if (_staggerStartMs < 0) _staggerStartMs = nowMs;
             if (nowMs - _staggerStartMs > LiftGraceMs)
             {

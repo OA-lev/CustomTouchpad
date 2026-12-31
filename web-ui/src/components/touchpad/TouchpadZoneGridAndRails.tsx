@@ -92,7 +92,7 @@ export function TouchpadZoneGridAndRails({
       }}
     >
       <canvas ref={ebruCanvasRef} class="tp-ebru-canvas" aria-hidden="true" />
-      {/* Üst Kenar Rayı */}
+      {/* Top edge rail */}
       <button
         type="button"
         class="tp-edge-top"
@@ -107,7 +107,7 @@ export function TouchpadZoneGridAndRails({
       </button>
 
       <div class="tp-body-row">
-        {/* Sol Kenar Rayı */}
+        {/* Left edge rail */}
         <button
           type="button"
           class="tp-edge-left"
@@ -122,7 +122,7 @@ export function TouchpadZoneGridAndRails({
           )}
         </button>
 
-        {/* Ana Yüzey (3×2 Bölge Izgarası) */}
+        {/* Main surface (3x2 zone grid) */}
         <div class="tp-pad-surface">
           <div class="tp-region-grid">
             {REGION_META.map((cell) => {
@@ -189,7 +189,7 @@ export function TouchpadZoneGridAndRails({
           </div>
         </div>
 
-        {/* Sağ Kenar Rayı */}
+        {/* Right edge rail */}
         <button
           type="button"
           class="tp-edge-right"
@@ -205,7 +205,7 @@ export function TouchpadZoneGridAndRails({
         </button>
       </div>
 
-      {/* Alt Kenar Rayı */}
+      {/* Bottom edge rail */}
       <button
         type="button"
         class="tp-edge-bottom"
@@ -219,7 +219,7 @@ export function TouchpadZoneGridAndRails({
         )}
       </button>
 
-      {/* Fiziksel Sol / Sağ Tık Düğmeleri (Alt ClickPad Alanı) */}
+      {/* Physical left/right ClickPad buttons */}
       <div class="tp-clickpad-wrap">
         <div class="tp-clickpad-row" role="group" aria-label={t("map.physicalButtonsAria")}>
           {([
@@ -256,7 +256,7 @@ export function TouchpadZoneGridAndRails({
         </div>
       </div>
 
-      {/* 2 Parmak (Büz/Aç) / 3 Parmak / 4 Parmak Şeridi */}
+      {/* Multi-finger strip (2-finger pinch / 3-finger / 4-finger) */}
       <MultiFingerGestureStrip
         snapshot={snapshot}
         selection={selection}

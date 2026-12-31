@@ -5,11 +5,7 @@ using System.Linq;
 
 namespace CustomTouchpad;
 
-/// <summary>
-/// V2 Açık-Küme (Open-Set) Matematiksel Jest Tanıyıcı.
-/// Dört katmanlı karar: (1) Ön eleme, (2) Kısıtlı Procrustes + Çok-kanallı bantlı DTW,
-/// (3) Çift yönlü 3D Yönelimli Mesafe Alanı (OCM), (4) Sentetik 3-shot kalibrasyon + T-Norm Z_OOD + konformal veto.
-/// </summary>
+/// <summary>Open-set gesture recognizer: (1) pre-filter, (2) bounded Procrustes + multi-channel banded DTW, (3) bidirectional 3D OCM, (4) synthetic 3-shot calibration + T-Norm Z_OOD + conformal veto.</summary>
 public sealed class GestureRecognizerV2
 {
     public const float MaxPosErrorHardCap = 0.92f;
@@ -87,7 +83,7 @@ public sealed class GestureRecognizerV2
         if (grouped.Count == 0)
             return Empty;
 
-        // Adım 1: Her sınıf için kinematik sentetik pertürbasyon ve Ampirik Bayes kalibrasyonu
+        // Step 1: Kinematic synthetic perturbation and empirical Bayes calibration per class.
         var prelim = new List<CompiledGestureClass>(grouped.Count);
         var impostors = UniversalImpostorPool.Entries;
 
@@ -98,7 +94,7 @@ public sealed class GestureRecognizerV2
             prelim.Add(compiled);
         }
 
-        // Adım 2: En yakın rakip sınıf mesafesine göre TauComposite üst tıraşlama
+        // Step 2: Cap TauComposite using distance to nearest rival class.
         var finalClasses = new CompiledGestureClass[prelim.Count];
         for (int i = 0; i < prelim.Count; i++)
         {
@@ -164,11 +160,11 @@ public sealed class GestureRecognizerV2
         if (_classes.Length == 0)
             return new GestureRecognitionResult(Dollar1.NoMatch, 0f, 0f, false, "Kayıtlı jest şablonu yok.");
 
-        // Aşama 0: Ön işleme + uç çengel budama + diferansiyel geometri
+        // Stage 0: Preprocessing, hook trimming, differential geometry.
         if (!GestureDescriptor.TryExtract(rawPoints, trimHooks: true, out var query, out string err))
             return new GestureRecognitionResult(Dollar1.NoMatch, 0f, 0f, false, string.IsNullOrWhiteSpace(err) ? "Geçersiz çizim." : err);
 
-        // Aşama 1: Yumuşak yapısal ön eleme (çizgi sayısı + yol karmaşıklığı oranı)
+        // Stage 1: Soft structural pre-filter (stroke count + path complexity ratio).
         var dtwPass1 = new List<(CompiledGestureClass Cls, CompiledSample Sample, DtwAlignmentResult Dtw)>(_classes.Length * 3);
         for (int c = 0; c < _classes.Length; c++)
         {
@@ -192,7 +188,7 @@ public sealed class GestureRecognizerV2
         if (dtwPass1.Count == 0)
             return new GestureRecognitionResult(Dollar1.NoMatch, 0f, 0f, false, "Şeklin yapısı hiçbir kayıtlı jeste uymuyor.");
 
-        // Top-8 aday için ikinci tur açı rafinmanı
+        // Second-pass angle refinement for top-8 candidates.
         dtwPass1.Sort((a, b) =>
         {
             float sa = 0.58f * a.Dtw.MeanCost + 0.42f * a.Dtw.TailCostP90;
@@ -216,7 +212,7 @@ public sealed class GestureRecognizerV2
             return sa.CompareTo(sb);
         });
 
-        // Aşama 3: Sorgu 3D yönelimli mesafe alanını 1 kez kur ve Top-6 adayda çift yönlü doğrulama yap
+        // Stage 3: Build query 3D OCM once; bidirectional check on top-6 candidates.
         var queryField = OrientedChamferField.Build(query);
         int ocmLimit = Math.Min(6, refined.Count);
         var bestByClass = new Dictionary<string, SampleEval>(StringComparer.Ordinal);
@@ -252,7 +248,7 @@ public sealed class GestureRecognizerV2
             ? ToDisplayScore(ranked[1].Composite, ranked[1].ClassRef.TauComposite)
             : 0f;
 
-        // Aşama 4: Çok-kapılı açık-küme (OOD) kararı
+        // Stage 4: Multi-gate open-set (OOD) decision.
         if (best.Composite > best.ClassRef.TauComposite * tauScale)
             return new GestureRecognitionResult(best.ClassRef.Name, bestDisplay, secondDisplay, false, "Şekil yeterince benzemiyor.");
 
@@ -351,7 +347,7 @@ public sealed class GestureRecognizerV2
             sObs = maxPair;
         }
 
-        // Ampirik Bayes büzüştürme: prior s0=0.25, v0=2, vsyn=5, vobs=3
+        // Empirical Bayes shrinkage: prior s0=0.25, v0=2, vsyn=5, vobs=3.
         const float s0 = 0.25f;
         float tauIntra = MathF.Sqrt((2f * s0 * s0 + 5f * sSyn * sSyn + 3f * sObs * sObs) / 10f);
         float tauComposite = Math.Clamp(1.24f * tauIntra, 0.20f, 0.42f);
@@ -361,7 +357,7 @@ public sealed class GestureRecognizerV2
         var (ohMu, ohSig) = MeanStd(synOh, minStd: 0.10f);
         float ocmP95 = MathF.Max(0.20f, Percentile(synOcm, 0.95f));
 
-        // Bu sınıfa çok benzeyen evrensel sahtekarları T-Norm arka planından hariç tut
+        // Exclude universal impostors too close to this class from the T-Norm background.
         var excluded = new bool[impostors.Count];
         float exclLimit = 1.35f * ocmP95;
         int excludedCount = 0;
@@ -386,7 +382,7 @@ public sealed class GestureRecognizerV2
             }
         }
 
-        // Emniyet: havuzun aşırı daralmaması için en az 20 sahtekarı açık bırak
+        // Safety floor: keep at least 20 impostors active so the pool stays well-conditioned.
         if (impostors.Count - excludedCount < 20)
             Array.Fill(excluded, false);
 
@@ -429,7 +425,7 @@ public sealed class GestureRecognizerV2
             for (int k = 0; k < count; k++)
             {
                 float u = (float)k / Math.Max(1, count - 1);
-                // %3 uç kırpma + düzgün zaman bükülmesi
+                // 3% endpoint trim + smooth time warp.
                 float trimmed = trimStart + u * (1f - trimStart - trimEnd);
                 float gamma = Math.Clamp(
                     trimmed + warpA * MathF.Sin(MathF.PI * trimmed) + warpB * MathF.Sin(2f * MathF.PI * trimmed),
@@ -443,7 +439,7 @@ public sealed class GestureRecognizerV2
                 float px = src.X[start + i0] + (src.X[start + i1] - src.X[start + i0]) * frac;
                 float py = src.Y[start + i0] + (src.Y[start + i1] - src.Y[start + i0]) * frac;
 
-                // Düşük frekanslı yumuşak el titremesi + hafif anizotropik ölçek + bilek eğimi
+                // Low-frequency hand tremor + mild anisotropic scale + wrist tilt.
                 px += dx1 * MathF.Sin(MathF.PI * u) + dx2 * MathF.Sin(2f * MathF.PI * u);
                 py += dy1 * MathF.Sin(MathF.PI * u) + dy2 * MathF.Sin(2f * MathF.PI * u);
 

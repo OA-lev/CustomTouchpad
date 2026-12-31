@@ -9,10 +9,7 @@ using FlaUI.Core.Definitions;
 
 namespace CustomTouchpad;
 
-/// <summary>
-/// Chrome / Edge / Brave ve Electron (VSCode, Discord, Notion, Spotify vb.) pencerelerinde
-/// eklenti gerektirmeden sayfanın hâlâ yüklenip yüklenmediğini UIA sinyalleriyle yoklar.
-/// </summary>
+/// <summary>Probes Chrome / Edge / Brave and Electron windows (VSCode, Discord, Notion, Spotify, etc.) for page loading state using UIA signals without an extension.</summary>
 internal static class WebReadinessProbe
 {
     private static readonly HashSet<string> ChromiumExes = new(StringComparer.OrdinalIgnoreCase)
@@ -86,7 +83,7 @@ internal static class WebReadinessProbe
                 {
                     if (IsDocumentBusy(node))
                         return true;
-                    // Yalnız sığ tarama yapılır; DOM ağacının derinliklerine inilmez.
+                    // Shallow scan only; do not descend deep into the DOM tree.
                     continue;
                 }
 
@@ -107,7 +104,7 @@ internal static class WebReadinessProbe
         }
         catch
         {
-            // UIA okuma hatası makro çalıştırmasını kesmemeli.
+            // UIA read errors must not abort macro execution.
         }
         return false;
     }

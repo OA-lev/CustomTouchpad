@@ -11,10 +11,7 @@ using System.Windows.Forms;
 
 namespace CustomTouchpad;
 
-/// <summary>
-/// Ayrı PID'li HostileTarget üzerinde gerçek OS/UIA3/NCC/SendInput/Focus entegrasyonunu sınayan
-/// Katman 3 doğrulama koşucusu (Kapı 3 + Kapı 5).
-/// </summary>
+/// <summary>Live OS/UIA3/NCC/SendInput/Focus integration runner against a separate-PID HostileTarget.</summary>
 internal static class OsGauntletVerification
 {
     private const int VkEscape = 0x1B;

@@ -39,10 +39,10 @@ internal readonly record struct AriaMetadata(
     int? LandmarkType);
 
 /// <summary>
-/// Tek-IPC toplu önbellekli UIA3 (IUIAutomation6) tarayıcısı.
-/// COM kuralları (AR-GE PoC doğrulamalı):
-/// 1) IUIAutomationCacheRequest.TreeScope içine asla TreeScope_Parent eklenmez (ArgumentException).
-/// 2) Toplu salt-okuma taramalarında AutomationElementMode_None; canlı eylem/ebeveyn yürüyüşünde Mode_Full kullanılır.
+/// Single-IPC batch-cached UIA3 (IUIAutomation6) scanner.
+/// COM rules:
+/// 1) Never include TreeScope_Parent in IUIAutomationCacheRequest.TreeScope (throws ArgumentException).
+/// 2) Use AutomationElementMode_None for read-only batch scans; use Mode_Full for live actions and parent walks.
 /// </summary>
 internal static class FastUia3Scanner
 {
@@ -145,9 +145,7 @@ internal static class FastUia3Scanner
         }
     }
 
-    /// <summary>
-    /// Toplu salt-okuma taraması (AutomationElementMode_None — canlı COM vekili oluşturmaz).
-    /// </summary>
+    /// <summary>Read-only batch scan (AutomationElementMode_None — creates no live COM proxies).</summary>
     internal static IReadOnlyList<CachedUiaSnapshot> FindSnapshotsOnly(
         UIA3Automation automation,
         UIA.IUIAutomationElement scopeRoot,
@@ -158,7 +156,7 @@ internal static class FastUia3Scanner
         token.ThrowIfCancellationRequested();
         var uia = automation.NativeAutomation;
         var cache = uia.CreateCacheRequest();
-        cache.TreeScope = UIA.TreeScope.TreeScope_Element; // TreeScope_Parent GEÇERSİZDİR!
+        cache.TreeScope = UIA.TreeScope.TreeScope_Element; // TreeScope_Parent is invalid here.
         cache.AutomationElementMode = UIA.AutomationElementMode.AutomationElementMode_None;
         foreach (int pid in FullSnapshotProps) cache.AddProperty(pid);
 
@@ -178,9 +176,7 @@ internal static class FastUia3Scanner
         return list;
     }
 
-    /// <summary>
-    /// Tek COM IPC ile alt ağaçtaki tüm adayları önbellekli özellikleriyle birlikte döner.
-    /// </summary>
+    /// <summary>Returns all subtree candidates with cached properties in a single COM IPC call.</summary>
     internal static IReadOnlyList<CachedUiaCandidate> FindAllCached(
         UIA3Automation automation,
         AutomationElement root,
@@ -202,7 +198,7 @@ internal static class FastUia3Scanner
         var uia = automation.NativeAutomation;
         UIA.IUIAutomationCondition cond = BuildNativeCondition(uia, root, query, filterOffscreen);
         var cache = uia.CreateCacheRequest();
-        cache.TreeScope = UIA.TreeScope.TreeScope_Element; // TreeScope_Parent GEÇERSİZDİR!
+        cache.TreeScope = UIA.TreeScope.TreeScope_Element; // TreeScope_Parent is invalid here.
         cache.AutomationElementMode = UIA.AutomationElementMode.AutomationElementMode_Full;
         foreach (int pid in lightweightCache ? LightGear1Props : FullSnapshotProps)
             cache.AddProperty(pid);
@@ -248,8 +244,8 @@ internal static class FastUia3Scanner
     }
 
     /// <summary>
-    /// Bellek-içi (0 COM IPC) ön eleme. Okunamayan/eksik anlık görüntüler asla sessizce elenmez (true döner),
-    /// böylece WindowsObservation.Classify "Possible" ikiz korumasını sürdürür.
+    /// In-memory (0 COM IPC) pre-filter. Unreadable/incomplete snapshots are never silently dropped (returns true),
+    /// preserving WindowsObservation.Classify "Possible" twin protection.
     /// </summary>
     internal static bool PassesFastPrefilter(WindowsElementSelector selector, int scopeProcessId, in CachedUiaSnapshot snap)
     {

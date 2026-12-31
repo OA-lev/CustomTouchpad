@@ -185,7 +185,7 @@ namespace CustomTouchpad
                 ValidatePoints(template.Value, template.Key);
             }
             model.jest_profilleri ??= new Dictionary<string, JestProfili>();
-            // Şablonu silinmiş veya eski sürümde yeniden eğitilmiş (bayat) profil türetilmiş veridir; atılır, şablon korunur.
+            // Profiles for deleted or retrained templates are derived data; drop stale ones and keep the template.
             foreach (string stale in model.jest_profilleri.Where(pair => pair.Value == null
                 || !model.ozel_sablonlar.TryGetValue(pair.Key, out var current) || !SamePoints(pair.Value.sablon, current)).Select(pair => pair.Key).ToList())
                 model.jest_profilleri.Remove(stale);
@@ -254,8 +254,8 @@ namespace CustomTouchpad
         }
     }
 
-    // Ek, isteğe bağlı jest bilgisi. Eski sürümler bu alanı JsonExtensionData ile korur ama güncellemez;
-    // bu yüzden profil yalnız `sablon` alanı ozel_sablonlar'daki şablonla birebir aynıysa geçerlidir.
+    // Optional extra gesture metadata. Older builds preserve this via JsonExtensionData without updating it,
+    // so a profile is valid only when its `sablon` matches the corresponding entry in ozel_sablonlar.
     public class JestProfili
     {
         public bool yon_duyarli { get; set; }
@@ -272,15 +272,15 @@ namespace CustomTouchpad
         public Dictionary<string, Dictionary<string, MakroHedefi>> uygulamalar { get; set; } = new Dictionary<string, Dictionary<string, MakroHedefi>>();
         public bool bloke_jestleri { get; set; } = true;
         public bool imlec_yakalama { get; set; } = true;
-        // Touchpad'in fiziksel tıkları Windows'a gitmez, yalnız makroya bağlanır (TouchpadClickGuard; varsayılan kapalı).
+        // Route physical touchpad clicks only to macros instead of Windows (TouchpadClickGuard; off by default).
         public bool tik_engelleme { get; set; }
         public bool tepsiye_kucult { get; set; } = true;
-        public string baslangic_modu { get; set; } = "Tani";   // "Tani" veya "Duraklatildi"; Etkin otomatik seçilemez
+        public string baslangic_modu { get; set; } = "Tani";   // "Tani" or "Duraklatildi"; Etkin is never auto-selected
         public string tema { get; set; } = "Koyu";              // "Koyu", "Acik", "Sistem"
-        public bool oyun_korumasi { get; set; } = true;   // tam ekran oyun / hile koruması varken makro gönderilmez
-        public bool pano_onizleme { get; set; } = true;   // pano kaplamasında yuva içerik önizlemesi
-        public bool ses_yayin { get; set; }               // sesler VB-Cable üzerinden karşı tarafa da gider (mikrofonla karışık)
-        public bool ses_oyunlarda { get; set; }           // oyun korumasında yalnız ses makroları çalışır; diğerleri yine durur
+        public bool oyun_korumasi { get; set; } = true;   // Pause macros during fullscreen games / anti-cheat
+        public bool pano_onizleme { get; set; } = true;   // Slot content previews in the clipboard overlay
+        public bool ses_yayin { get; set; }               // Route soundboard output through VB-Cable (mixed with mic)
+        public bool ses_oyunlarda { get; set; }           // Allow only sound macros under game guard
         public string sol_kenar_modu { get; set; } = "Volume";
         public string alt_kenar_modu { get; set; } = "Brightness";
         [JsonExtensionData] public Dictionary<string, JsonElement>? ek_alanlar { get; set; }

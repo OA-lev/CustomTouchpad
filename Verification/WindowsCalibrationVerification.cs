@@ -223,7 +223,7 @@ internal static class WindowsCalibrationVerification
             WindowsContinuityVerification.RecordFixture(unknown, target, uncertain);
             Check(unknown.Selected!.Kind == WindowsStepKind.InvokeElement && unknown.Selected.Method == WindowsActionMethod.Auto, "unknown methods treated as absent Invoke");
             Check(Draft("Edit", WindowsStepKind.FocusElement, WindowsStepKind.SetText).Selected!.Kind == WindowsStepKind.FocusElement, "edit focus not prominent");
-            // A focusable push button must still default to a click, not to Focus (live Edge report, 30 Oct).
+            // A focusable push button must still default to a click, not to Focus.
             Check(Draft("Button", WindowsStepKind.FocusElement, WindowsStepKind.InvokeElement).Selected!.Kind == WindowsStepKind.InvokeElement, "focusable button defaulted to Focus");
             Check(Draft("ListItem", WindowsStepKind.FocusElement, WindowsStepKind.InvokeElement).Selected!.Kind == WindowsStepKind.InvokeElement, "focusable bookmark defaulted to Focus");
             var empty = Draft("Text", WindowsStepKind.WaitForElement, WindowsStepKind.WaitForElementGone);

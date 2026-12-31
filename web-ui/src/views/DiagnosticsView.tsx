@@ -212,7 +212,7 @@ export function DiagnosticsView({ onOpenLogsFolder }: DiagnosticsViewProps) {
 
   return (
     <section class="surface-panel diag-console" aria-label={t("diag.aria")}>
-      {/* Tek Satır Filtre & Eylem Çubuğu */}
+      {/* Single-row filter and action bar */}
       <div class="diag-toolbar">
         <div class="diag-toolbar-left">
           <div class="diag-filter-anchor" ref={filterAnchorRef}>
@@ -313,7 +313,7 @@ export function DiagnosticsView({ onOpenLogsFolder }: DiagnosticsViewProps) {
         </div>
       ) : null}
 
-      {/* Renkli seviye şeritli canlı günlük akışı */}
+      {/* Live log stream with severity stripes */}
       <div class="diag-stream" role="log" aria-live="polite">
         {!hasRows && !hasBundles ? (
           <div class="diag-empty">

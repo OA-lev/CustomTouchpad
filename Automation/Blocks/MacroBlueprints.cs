@@ -80,10 +80,7 @@ public sealed record BlueprintPack(
     int Priority,
     IReadOnlyList<string> BlueprintIds);
 
-/// <summary>
-/// Odak çalmayan hazır Taslak Makrolar kataloğu (Paket 1 Müzik + Paket 2 Toplantı + Paket 3 Windows Hızlı Araçlar)
-/// ve standart WindowsMacroDefinition derleyicisi.
-/// </summary>
+/// <summary>Catalog of focus-safe blueprint macros and their WindowsMacroDefinition compiler.</summary>
 internal static class BlueprintCatalog
 {
     private static readonly BlueprintSelectOption[] MediaTargetOptions =
@@ -288,7 +285,7 @@ internal static class BlueprintCatalog
             },
             new BlueprintTriggerPreset(TriggerKind.RegionHold, Region: 6, Count: 0, default(SwipeDirection), Fingers: 0, "Region 6 Hold")),
 
-        // Pack 2: Meetings & Comms
+        // Meetings & Comms
         new MacroBlueprint(
             "meeting.mic_mute",
             "pack.meeting_comms",
@@ -355,7 +352,7 @@ internal static class BlueprintCatalog
             },
             new BlueprintTriggerPreset(TriggerKind.RegionTap, Region: 3, Count: 1, default(SwipeDirection), Fingers: 0, "Top-Right Tap")),
 
-        // Pack 3: Windows Quick Tools
+        // Windows Quick Tools
         new MacroBlueprint(
             "win.dictation_ptt",
             "pack.windows_gems",

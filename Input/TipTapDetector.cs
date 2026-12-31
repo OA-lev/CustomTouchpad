@@ -5,9 +5,7 @@ using System.Linq;
 
 namespace CustomTouchpad;
 
-/// <summary>
-/// TipTap (1+1) algılayıcısı: bir parmak sabit dururken diğer parmağın soluna/sağına yaptığı hızlı dokunuşu yakalar.
-/// </summary>
+/// <summary>TipTap (1+1) detector: catches a quick left/right tap by a second finger while an anchor finger stays down.</summary>
 public sealed class TipTapDetector
 {
     public int AnchorMinLeadMs { get; set; } = 50;
@@ -139,7 +137,7 @@ public sealed class TipTapDetector
                 return;
             }
 
-            // Çapa parmağı kalkmış, yalnız 2. parmak kalmış → artık 1+1 değil
+            // Anchor finger lifted with only the second remaining -> no longer 1+1.
             ResetCandidate();
             _suppressedUntilAllUp = true;
             return;
@@ -148,7 +146,7 @@ public sealed class TipTapDetector
         // touching.Count == 2
         if (_anchorId == null)
         {
-            // İki parmak ilk karede aynı anda indi (eşzamanlı 2 parmak jesti)
+            // Both fingers landed on the same frame (simultaneous 2-finger gesture).
             ResetCandidate();
             _suppressedUntilAllUp = true;
             return;

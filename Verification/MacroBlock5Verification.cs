@@ -1,7 +1,7 @@
 using System.Text.Json;
 namespace CustomTouchpad;
 
-// blok-5 A: ekransız testler. Gerçek saat, güç/ağ durumu, pencere ve makro deposu yok; sahte sürücü ve sahte kütüphane.
+// Headless tests: no real clock, power/network state, windows, or macro store; fake driver and library.
 internal static class MacroBlock5Verification
 {
     private sealed class FakeInfo : ISystemInfo
@@ -24,7 +24,7 @@ internal static class MacroBlock5Verification
         public void Open(string path, string args) => throw new InvalidOperationException("Test başlatmaz.");
         public string? ForegroundApp() => null;
     }
-    // Delay metni sahte davranış seçer: "1" başarısız, "2" tamam, "3" iptal gelene kadar bekler.
+    // Delay text selects fake outcome: "1" fails, "2" succeeds, "3" waits until cancelled.
     private sealed class Driver : IAutomationDriver
     {
         public AutomationTechnology Technology => AutomationTechnology.Windows;
@@ -52,7 +52,7 @@ internal static class MacroBlock5Verification
     private static readonly AutomationStep EndIf = new(WindowsStepKind.EndIf, null);
     private static AutomationMacroDefinition Macro(string id, params AutomationStep[] steps) {
         var p = AutomationMapping.FromWindows(WindowsVerification.Plan()); p.Id = id; p.Name = "Makro " + id;
-        // Windows depolarında her adımın bir seçicisi vardır; çağrılan makro kayıt doğrulamasından (Validate) geçer.
+        // Every Windows store step carries a selector; called macros pass Validate.
         var element = p.Steps[0].Element; p.Steps = steps.Select(s => s with { Element = s.Element ?? element }).ToList(); return p;
     }
     private static IMacroLibrary Library(params AutomationMacroDefinition[] macros) => new DelegateMacroLibrary(id => macros.FirstOrDefault(m => m.Id == id));
@@ -407,7 +407,7 @@ internal static class MacroBlock5Verification
             var brk = Local("flow.break");
             var cont = Local("flow.continue");
 
-            // #11: Atlanmış Break ve Continue yan etki üretmemeli
+            // Skipped Break and Continue must produce no side effects
             var mSkip = Macro("skip_bc",
                 loopRep(3),
                     brk with { Skip = true },
@@ -418,7 +418,7 @@ internal static class MacroBlock5Verification
             Check(rSkip.Status == AutomationStatus.Verified && rSkip.Steps.Count(s => s.Message.StartsWith("sayac = ", StringComparison.Ordinal)) == 3,
                 $"Atlanan Break/Continue döngüyü kesmemeli; status={rSkip.Status}, msg={rSkip.Message}");
 
-            // #11: İç içe döngüde etkin break yalnız iç döngüyü kesmeli, if içindeki yanlış dal break'i çalışmamalı
+            // In nested loops, active break exits only the inner loop; break in a false if-branch must not run
             var mNested = Macro("nested_bc",
                 Set("d", "0"),
                 loopRep(2),
@@ -441,7 +441,7 @@ internal static class MacroBlock5Verification
                 && rNested.Steps.Count(s => s.Message.StartsWith("sonra = ", StringComparison.Ordinal)) == 2,
                 $"İç içe Break/If dalı tur sayıları hatalı; status={rNested.Status}, msg={rNested.Message}");
 
-            // #12: İç içe repeat(100) x forEach(50) -> 100 * 50 = 5000 adım sınırı içinde geçer; 51 öğede 5001. adımda Failed
+            // Nested repeat(100) x forEach(50) = 5000 steps passes; 51 items fails on step 5001
             var lines50 = string.Join("\n", Enumerable.Range(1, 50).Select(i => "x" + i));
             var lines51 = string.Join("\n", Enumerable.Range(1, 51).Select(i => "x" + i));
             var forEachItems = new AutomationStep(WindowsStepKind.LoopBegin, null, "{\"kind\":\"forEach\",\"source\":\"lines\",\"value\":\"liste\"}") { Output = "kalem" };
@@ -466,7 +466,7 @@ internal static class MacroBlock5Verification
             Check(r5001.Status == AutomationStatus.Failed && r5001.Message.Contains("5000", StringComparison.Ordinal),
                 $"5001. adımda Failed dönmeli; got={r5001.Status}: {r5001.Message}");
 
-            // Boş liste + erken break + iki bağımsız ardışık döngü > 5000
+            // Empty list + early break + two independent sequential loops > 5000
             var mEmpty = Macro("cap_empty", Set("liste", ""), forEachItems, Set("son", "{{kalem}}"), loopEnd);
             Check(Run(h, mEmpty).Status == AutomationStatus.Verified, "Boş liste Verified olmalı.");
             var lines30 = string.Join("\n", Enumerable.Range(1, 30).Select(i => "y" + i));
@@ -482,7 +482,7 @@ internal static class MacroBlock5Verification
             var tlBegin = new AutomationStep(WindowsStepKind.TimeLimitBegin, null, "{\"seconds\":30}");
             var tlEnd = new AutomationStep(WindowsStepKind.TimeLimitEnd, null);
 
-            // #22: Atlanan süre grubunun yeni çıktısı sızmamalı; önceden tanımlı değişken korunmalı; etkin grup taşımalı
+            // New output of a skipped timer group must not leak; pre-existing variable preserved; active group carries through
             var errSkippedNew = MacroFlow.Error(new[] { tlBegin with { Skip = true }, Set("yalnizIcerde", "1"), tlEnd, Notify("{{yalnizIcerde}}") });
             Check(errSkippedNew != null, "Atlanan süre grubundaki yeni değişken sonraki adımda reddedilmeli.");
 
@@ -492,7 +492,7 @@ internal static class MacroBlock5Verification
             var errActive = MacroFlow.Error(new[] { tlBegin, Set("icerden", "1"), tlEnd, Notify("{{icerden}}") });
             Check(errActive == null, "Etkin süre grubunun değişkeni sonraki adıma taşınmalı: " + errActive);
 
-            // #23: flow.while boş/boşluk değişken adıyla reddedilmeli; geçerli değişken ve değişken gerektirmeyen koşullar geçmeli
+            // flow.while rejects empty/whitespace variable names; valid variables and variable-free conditions pass
             var whileEnd = Local("flow.endWhile");
             foreach (string kind in new[] { "equals", "empty", "greater" }) {
                 var badW = new[] { Local("flow.while", null, ("conditionKind", kind), ("value", "   "), ("arg", "1")), whileEnd };
@@ -503,7 +503,7 @@ internal static class MacroBlock5Verification
             var goodNoVarW = new[] { Local("flow.while", null, ("conditionKind", "foregroundApp"), ("arg", "notepad.exe"), ("maxRounds", "2")), whileEnd };
             Check(MacroFlow.Error(goodNoVarW) == null, "Değişken gerektirmeyen while koşulu kabul edilmeli.");
 
-            // #24: TypeText içinde eksik değişken adım hata sınırında yakalanmalı (geçmiş korunur, tuş gönderilmez)
+            // Missing variable in TypeText must be caught at the step error boundary (history preserved, no keys sent)
             var drv = new Driver();
             var mKb = Macro("kb_missing_var",
                 Notify("ilk"),
@@ -517,7 +517,7 @@ internal static class MacroBlock5Verification
                 $"#24: ilk adım Verified, ikinci adım Failed ve 0 sürücü çağrısı olmalı; status={rKb.Status}, steps={rKb.Steps.Count}, calls={drv.Calls}");
         });
         test("subwave_3b_run_budget_delay_and_submacro_stop_vs_timeout_fix20_25", () => {
-            // #20: ComputeRunDeadlineMs bütçe kontrolü
+            // ComputeRunDeadlineMs budget check
             Check(WindowsMacroService.ComputeRunDeadlineMs(new[] { Wait("s:119") }, out var err119) == 120000 && err119 == null, "119s geçmeli: " + err119);
             WindowsMacroService.ComputeRunDeadlineMs(new[] { Wait("s:121") }, out var err121);
             Check(err121 != null && err121.Contains("120s", StringComparison.Ordinal), "121s reddedilmeli: " + err121);
@@ -529,7 +529,7 @@ internal static class MacroBlock5Verification
             var psCall = Local("script.powershell", null, ("timeoutSec", "60"));
             Check(WindowsMacroService.ComputeRunDeadlineMs(new[] { psCall }, out var errPs) == 185000 && errPs == null, "script.powershell özel bütçesi korunmalı.");
 
-            // #25: Bilinçli durdurma üst makroyu durdurmaz; TimeLimitExpired üst makroyu Failed ile durdurur; Cancelled yayılır
+            // Explicit stop does not halt caller macro; TimeLimitExpired fails caller; Cancelled propagates
             var h = new Host();
             var stopMacro = Macro("delib_stop", Local("flow.stop", null, ("mesaj", "bilincli")));
             var timeoutMacro = Macro("tl_expired",

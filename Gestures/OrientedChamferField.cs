@@ -3,10 +3,7 @@ using System;
 
 namespace CustomTouchpad;
 
-/// <summary>
-/// 32x32x8 boyutlu 3D Yönelimli Mesafe Alanı (Oriented Chamfer Matching / Directional SDF).
-/// Ayrılabilir 1D Felzenszwalb-Huttenlocher karesel mesafe dönüşümü ile yaklaşık 0.2 ms'de kurulur.
-/// </summary>
+/// <summary>32x32x8 3D Oriented Chamfer distance field built via separable 1D Felzenszwalb-Huttenlocher squared distance transform (~0.2 ms).</summary>
 public sealed class OrientedChamferField
 {
     public const int GridSize = 32;
@@ -16,7 +13,7 @@ public sealed class OrientedChamferField
     private const float CellScale = (2f * Extent) / (GridSize - 1);
     private const float MaxDistSq = 1e5f;
 
-    private readonly float[] _dist; // Boyut: GridSize * GridSize * AngleBins (RMS biriminde)
+    private readonly float[] _dist; // Layout: GridSize * GridSize * AngleBins (in RMS units).
 
     private OrientedChamferField(float[] dist)
     {
@@ -48,7 +45,7 @@ public sealed class OrientedChamferField
             }
         }
 
-        // Geçiş 1: X ekseni boyunca 1D karesel mesafe dönüşümü
+        // Pass 1: 1D squared distance transform along X.
         Span<float> src = stackalloc float[GridSize];
         Span<float> dst = stackalloc float[GridSize];
         for (int y = 0; y < GridSize; y++)
@@ -63,7 +60,7 @@ public sealed class OrientedChamferField
             }
         }
 
-        // Geçiş 2: Y ekseni boyunca 1D karesel mesafe dönüşümü
+        // Pass 2: 1D squared distance transform along Y.
         for (int x = 0; x < GridSize; x++)
         {
             for (int b = 0; b < AngleBins; b++)
@@ -76,7 +73,7 @@ public sealed class OrientedChamferField
             }
         }
 
-        // Geçiş 3: Dairesel yön ekseni (B=8) + RMS birimine ölçekleme
+        // Pass 3: Circular orientation axis (B=8) + scale to RMS units.
         Span<float> bSrc = stackalloc float[AngleBins];
         for (int y = 0; y < GridSize; y++)
         {
@@ -150,7 +147,7 @@ public sealed class OrientedChamferField
         float fx = ((x + Extent) / (2f * Extent)) * (GridSize - 1);
         float fy = ((y + Extent) / (2f * Extent)) * (GridSize - 1);
 
-        // Izgara dışına taşmalar için taşma mesafesini ekle (uzak noktaları bastırma)
+        // Add out-of-grid overflow distance so far points are not suppressed.
         float outX = 0f;
         if (fx < 0f) { outX = -fx * CellScale; fx = 0f; }
         else if (fx > GridSize - 1) { outX = (fx - (GridSize - 1)) * CellScale; fx = GridSize - 1; }

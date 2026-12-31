@@ -133,7 +133,7 @@ internal static class AdaptiveSelectorScorer
         double wAvail = 0.0;
         double weightedSum = 0.0;
 
-        // Sinyal 1: Kararlı AutomationId (35)
+        // Signal 1: stable AutomationId (35)
         string expId = WindowsSelectorMatching.IdentifyingId(expected);
         if (expId.Length > 0)
         {
@@ -153,7 +153,7 @@ internal static class AdaptiveSelectorScorer
             weightedSum += 35.0 * s;
         }
 
-        // Sinyal 2: Semantik Name / HelpText (30)
+        // Signal 2: semantic Name / HelpText (30)
         string expName = WindowsNameRule.Pattern(expected);
         bool hasName = !string.IsNullOrWhiteSpace(expName);
         bool hasHelp = !string.IsNullOrWhiteSpace(expected.HelpText);
@@ -168,7 +168,7 @@ internal static class AdaptiveSelectorScorer
             weightedSum += 30.0 * s;
         }
 
-        // Sinyal 3: Çapa / Komşu Tutarlılığı (20)
+        // Signal 3: anchor / neighbor consistency (20)
         int anchorCount = 0;
         double anchorSum = 0.0;
         if (!string.IsNullOrWhiteSpace(expected.PreviousSiblingName))
@@ -206,7 +206,7 @@ internal static class AdaptiveSelectorScorer
             weightedSum += 20.0 * (anchorSum / anchorCount);
         }
 
-        // Sinyal 4: Skip-Level Anlamsal Atalar + Göreli Geometri (15)
+        // Signal 4: skip-level semantic ancestors + relative geometry (15)
         var expAnc = (expected.Ancestors ?? new List<WindowsSelectorPart>())
             .Where(a => IsSemanticContainer(a.ControlType)).ToArray();
         var actAnc = (actual.Ancestors ?? new List<WindowsSelectorPart>())
@@ -238,7 +238,7 @@ internal static class AdaptiveSelectorScorer
             weightedSum += 15.0 * s;
         }
 
-        // Çapraz-modalite görsel kanıt (+30)
+        // Cross-modal visual evidence (+30)
         bool usedVisual = false;
         if (visualNcc is { } ncc && ncc >= MinVisualNcc)
         {

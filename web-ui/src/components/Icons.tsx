@@ -1,4 +1,4 @@
-/* Tüm ikonlar tek set: 16x16 viewBox, strokeWidth 1.5, currentColor */
+/* Shared icon set: 16x16 viewBox, strokeWidth 1.5, currentColor */
 
 type IconProps = {
   size?: number;

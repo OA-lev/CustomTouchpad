@@ -13,7 +13,7 @@ export type MiniTraceKind =
   | "gate-table";
 
 export interface StageCursorState {
-  /** Yüzde bazlı koordinat (0..100) */
+  /** Percentage coordinate (0..100) */
   x: number;
   y: number;
   clicking?: boolean;

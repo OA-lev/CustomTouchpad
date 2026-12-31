@@ -15,8 +15,8 @@ public sealed record WindowGeometrySnapshot(
     bool HasMaximizeBox);
 
 /// <summary>
-/// Win32/DWM tabanlı pencere durumu tespiti ve güvenli büyütme/geri yükleme kurtarması.
-/// Kör F11 veya stil değiştirme yapmaz; tam ekran D3D oyunlarında müdahale etmez.
+/// Win32/DWM window-state detection and safe maximize/restore recovery.
+/// Avoids blind F11 or style mutation and leaves fullscreen D3D games untouched.
 /// </summary>
 public static class WindowGeometryInspector
 {
@@ -168,8 +168,8 @@ public sealed record ScrollMotionMetrics(
     double BestShiftSad);
 
 /// <summary>
-/// 8×8 ızgara L1 fark oranı ve 1D dikey kayma korelasyonuyla kaydırma/durgunluk/sayfa sonu ölçümü.
-/// Köşedeki GIF/imleç titreşimi sayfa kayıyor sanılmaz.
+/// Measures scroll movement, settling, and end-of-page via an 8x8 tile L1 diff ratio and 1D vertical shift correlation
+/// so corner GIFs or cursor blink are not mistaken for scrolling.
 /// </summary>
 public static class ScrollMotionAnalyzer
 {

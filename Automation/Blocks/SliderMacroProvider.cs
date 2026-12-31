@@ -7,9 +7,6 @@ using System.Threading.Tasks;
 
 namespace CustomTouchpad;
 
-/// <summary>
-/// Kayıtlı uygulama çubuğunu / kaydırıcısını belirli yüzdeye getiren veya artıran/azaltan sistem komutu (slider.set).
-/// </summary>
 public sealed class SliderMacroProvider : ISystemCommandProvider
 {
     private readonly Func<SliderTargetStore> _storeFactory;

@@ -85,7 +85,7 @@ export function ExampleMacrosView({ busy, catalog, onCopyExample }: ExampleMacro
   const firstActiveIndex = (stage: (typeof activeStages)[number]) =>
     stage.stepIndices.find((idx) => !dimmedSet?.has(idx)) ?? stage.stepIndices[0] ?? 0;
 
-  // Varyant değiştiğinde aktif indeks soluk dalda kalmışsa ilk aktif adıma geç
+  // If the active step falls in a dimmed branch after switching variants, jump to the first active step.
   useEffect(() => {
     if (!activeSpec || !dimmedSet || activeStages.length === 0) return;
     if (dimmedSet.has(activeRealIndex)) {
@@ -93,14 +93,14 @@ export function ExampleMacrosView({ busy, catalog, onCopyExample }: ExampleMacro
     }
   }, [variant, activeSpec, dimmedSet, activeStages]);
 
-  // Sahne karesini aktif gerçek blok indeksinden bul
+  // Resolve stage frame from the active real block index.
   const activeStageIndex = useMemo(() => {
     if (!activeSpec) return 0;
     const found = activeSpec.steps.findIndex((s) => s.stepIndices.includes(activeRealIndex));
     return found >= 0 ? found : 0;
   }, [activeSpec, activeRealIndex]);
 
-  // Otomatik oynatma: yalnız seçili varyantın soluk olmayan aktif sahnelerini gezer
+  // Autoplay cycles only through active (non-dimmed) steps of the selected variant.
   useEffect(() => {
     if (!activeSpec || !playing || inspectingStepIndex !== null || activeStages.length === 0) return;
     const timer = window.setInterval(() => {
@@ -113,7 +113,7 @@ export function ExampleMacrosView({ busy, catalog, onCopyExample }: ExampleMacro
     return () => window.clearInterval(timer);
   }, [activeSpec, playing, inspectingStepIndex, activeStages, dimmedSet]);
 
-  // Klavye kısayolları
+  // Keyboard shortcuts
   useEffect(() => {
     if (!activeSpec) return;
     const onKeyDown = (e: KeyboardEvent) => {

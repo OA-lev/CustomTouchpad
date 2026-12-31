@@ -5,10 +5,7 @@ using System.Linq;
 
 namespace CustomTouchpad;
 
-/// <summary>
-/// Yeni ve boş profiller için düşük riskli, odak çalmayan varsayılan başlangıç makroları ve bağlarını kurar.
-/// Mevcut kullanıcı profillerine kesinlikle dokunmaz.
-/// </summary>
+/// <summary>Seeds low-risk, non-focus-stealing starter macros for new empty profiles; never modifies existing user profiles.</summary>
 internal static class StarterProfileSeeder
 {
     private static readonly (int Region, string BlueprintId, string BindingId)[] StarterBlueprintHolds =
@@ -83,7 +80,7 @@ internal static class StarterProfileSeeder
             return false;
         }
 
-        // Yeni / boş profil: odak çalmayan başlangıç makrolarını oluştur
+        // New/empty profile: create non-focus-stealing starter macros.
         foreach (var entry in StarterBlueprintHolds)
         {
             var blueprint = BlueprintCatalog.FindBlueprint(entry.BlueprintId);
@@ -141,7 +138,7 @@ internal static class StarterProfileSeeder
             doc = profile.Snapshot();
         }
 
-        // Kullanıcı tercihi: Sol-alt basılı tutma = Test/Tanı, Orta-alt basılı tutma = Duraklat/Uyandır
+        // User default: bottom-left hold = Test/Diagnostics, bottom-center hold = Pause/Resume.
         TryAddHoldBinding(StarterHold4BindingId, 4, WindowsMacroService.BuiltInTouchpadTestId);
         TryAddHoldBinding(StarterHold5BindingId, 5, WindowsMacroService.BuiltInAppTogglePauseId);
 

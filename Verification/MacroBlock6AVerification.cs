@@ -283,13 +283,13 @@ internal static class MacroBlock6AVerification
             var direct = ScreenOcrReader.ResolveTemplateRoiLocal(frame150, tpl, MacroBlock6B.AnchorModeDirect, null, 0, 0, 0, 0);
             Check(direct == new Rectangle(30, 900 - 15 - 36, 150, 36), $"direct DPI 1.5x ROI mismatch: {direct}");
 
-            // Görsel çapa 2x büyüdüğünde (height 24 → 48) ofset ve kutu genişliği de 2x ölçeklenmeli
+            // When visual anchor doubles in height (24 -> 48), offset and box width also scale 2x
             var matchRect = new Rectangle(100, 700, 48, 48);
             var match = new MatchCandidate(matchRect, matchRect, new Point(124, 724), 0.98, 2.0, 0, 0);
             var vis = ScreenOcrReader.ResolveTemplateRoiLocal(frame150, tpl, MacroBlock6B.AnchorModeVisualOffset, match, 10, 2, 120, 30);
             Check(vis == new Rectangle(168, 704, 240, 60), $"visual 2x offset ROI mismatch: {vis}");
 
-            // Bug OCR DPI double-scaling regression: when frame.DpiScale == CaptureDpiScale (1.25f),
+            // OCR DPI double-scaling regression: when frame.DpiScale == CaptureDpiScale (1.25f),
             // Anchor margins must NOT be multiplied by frame.Width / CaptureWindowWidth.
             var geom125 = new TemplateGeometry(
                 ButtonWidth: 381,
@@ -307,7 +307,7 @@ internal static class MacroBlock6AVerification
             var roi125 = ScreenOcrReader.ResolveTemplateRoiLocal(frame1920, tpl125, MacroBlock6B.AnchorModeDirect, null, 0, 0, 0, 0);
             Check(roi125 == new Rectangle(220, 232, 381, 57), $"OCR ROI must not double-scale when DPI matches: {roi125}");
 
-            // Bug OCR-DPI (Bottom-anchored VirtualDesktop template, e.g. tpl-r2-ocr-dw):
+            // Bottom-anchored VirtualDesktop template (e.g. tpl-r2-ocr-dw):
             // Must use WindowRatioRect * CaptureWindowSize * dpiRatio instead of Bottom margin from 1200px frame.
             var geomBottomVd = new TemplateGeometry(
                 ButtonWidth: 688,
@@ -366,7 +366,7 @@ internal static class MacroBlock6AVerification
                 {
                     int o = (y * w + x) * 4;
                     bool bright = x >= 10 && x <= 30 && y >= 5 && y <= 10;
-                    byte v = bright ? (byte)240 : (byte)20; // koyu zemin, açık yazı
+                    byte v = bright ? (byte)240 : (byte)20; // Dark background, light text
                     pixels[o] = v; pixels[o + 1] = v; pixels[o + 2] = v; pixels[o + 3] = 255;
                 }
             }
@@ -375,7 +375,7 @@ internal static class MacroBlock6AVerification
             Check(bmp.Width >= 64 && bmp.Height >= 64, $"preprocessed size too small: {bmp.Width}x{bmp.Height}");
             var corner = bmp.GetPixel(2, 2);
             Check(corner.R >= 250 && corner.G >= 250 && corner.B >= 250, $"white border missing: {corner}");
-            // Ters çevrilen koyu zemin artık açık (>= 200) olmalı
+            // Inverted dark background must now be light (>= 200)
             var bgInside = bmp.GetPixel(bmp.Width / 2 - 40, bmp.Height / 2);
             Check(bgInside.R >= 200, $"dark background was not inverted: {bgInside}");
         });
@@ -476,7 +476,7 @@ internal static class MacroBlock6AVerification
 
         test("fazc_flow_while_break_continue_and_scope", () =>
         {
-            // Döngü dışında flow.break reddedilmeli
+            // flow.break outside a loop must be rejected
             Check(MacroFlow.Error(new[] { Local("flow.break") }) != null, "break outside loop must fail");
             Check(MacroFlow.Error(new[] { Local("flow.continue") }) != null, "continue outside loop must fail");
 
@@ -508,7 +508,7 @@ internal static class MacroBlock6AVerification
             var host = new CaptureWebHost(_ => { }, notices);
             var res = AutomationMacroRunner.ExecuteAsync(new SystemAutomationDriver(), def, () => true, _ => { }, CancellationToken.None, null, host).GetAwaiter().GetResult();
             Check(res.Status == AutomationStatus.Verified, "while runner failed: " + res.Message);
-            // n=1 (+1), n=2 (continue), n=3 (+3), n=4 (+4), n=5 (break) => n=5, toplam=8
+            // n=1 (+1), n=2 (continue), n=3 (+3), n=4 (+4), n=5 (break) => n=5, total=8
             Check(notices.LastOrDefault() == "5|8", $"expected 5|8, got '{notices.LastOrDefault()}'");
         });
 

@@ -11,28 +11,28 @@ public sealed record MultiFingerGesture(MultiFingerKind Kind, int Fingers, Swipe
 
 public sealed class MultiContactClassifier
 {
-    // eşikler (yüzdeler TouchContactEngine.Width/Height'e göre)
-    public int TapMaxMs { get; set; } = 250;          // ilk iniş → son kalkış
-    public int DownSpreadMs { get; set; } = 100;      // tüm parmakların iniş farkı
-    public int LiftSpreadMs { get; set; } = 120;      // ilk kalkış → son kalkış
-    public float TapMovePercent { get; set; } = 2f;   // dokunuşta her parmağın en çok yer değiştirmesi (x: %w, y: %h ayrı ayrı)
-    public int HoldMinMs { get; set; } = 500;         // basılı tutma en az (ms)
-    public bool AllowTwoFingerHold { get; set; }      // yalnız kalıcı Pano Modu etkinken açık
-    public int TwoFingerHoldMinMs { get; set; } = 1200; // 2 parmak hareketsiz uzun basma (tüm panoyu sil)
-    public float SwipeMinPercent { get; set; } = 12f; // kaydırmada merkez ana eksen hareketi en az (ana eksenin %'si)
+    // Thresholds (percentages are relative to TouchContactEngine.Width/Height).
+    public int TapMaxMs { get; set; } = 250;          // first down to last lift
+    public int DownSpreadMs { get; set; } = 100;      // max spread across finger downs
+    public int LiftSpreadMs { get; set; } = 120;      // first lift to last lift
+    public float TapMovePercent { get; set; } = 2f;   // max per-finger drift for a tap (x: %w, y: %h)
+    public int HoldMinMs { get; set; } = 500;
+    public bool AllowTwoFingerHold { get; set; }      // enabled only in persistent Clipboard Mode
+    public int TwoFingerHoldMinMs { get; set; } = 1200; // clears clipboard history
+    public float SwipeMinPercent { get; set; } = 12f; // min centroid travel along primary axis (%)
     public int SwipeMaxMs { get; set; } = 700;
-    public float SwipeAxisRatio { get; set; } = 2f;   // ana/yan hareket oranı (ikisi de yüzde cinsinden)
-    public float SpreadChangePercent { get; set; } = 20f; // parmakların merkeze ortalama uzaklığındaki değişim en çok (sıkıştırma/yakınlaştırma reddi)
+    public float SwipeAxisRatio { get; set; } = 2f;   // primary/cross movement ratio (in %)
+    public float SpreadChangePercent { get; set; } = 20f; // max mean-radius change (rejects pinch/zoom)
     public int PinchMaxMs { get; set; } = 800;
     public float PinchMinChangePercent { get; set; } = 25f;
     public float PinchMaxCenterMovePercent { get; set; } = 14f;
     public float PinchMinInitialSpread { get; set; } = 30f;
 
     public event Action<MultiFingerGesture>? Recognized;
-    public event Action<string>? Rejected;   // Türkçe kısa neden; 2 parmak için ASLA çağrılmaz (2 parmak Windows'undur, sessiz)
+    public event Action<string>? Rejected;   // Short Turkish reason; never raised for 2 fingers (owned by Windows).
 
-    public bool IsTracking { get; private set; }          // en az 2 eşzamanlı temas görülmüş aday sürüyor
-    public long LastMultiContactAt { get; private set; } = long.MinValue;  // ≥2 güvenilir eşzamanlı temasın görüldüğü son çerçeve zamanı; başlangıç long.MinValue
+    public bool IsTracking { get; private set; }          // candidate with >=2 simultaneous contacts active
+    public long LastMultiContactAt { get; private set; } = long.MinValue;  // last frame with >=2 confident simultaneous contacts
 
     private sealed class ContactTrack
     {

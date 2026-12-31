@@ -15,7 +15,7 @@ public sealed record WindowsWindowTarget(long Handle, int ProcessId, long Proces
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? Aumid { get; init; }
     // At most one verified content root of ANOTHER process embedded in this window (UWP CoreWindow inside
-    // ApplicationFrameHost). Null = the original single-process behaviour. DEVIR-REHBERI §18.
+    // ApplicationFrameHost). Null = the original single-process behaviour.
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public WindowsHostedContent? HostedContent { get; init; }
     public override string ToString() => Title + " • " + System.IO.Path.GetFileName(HostedContent?.ExecutablePath ?? ExecutablePath);
@@ -97,7 +97,7 @@ public enum WindowsStepKind
     Expand, Collapse, SetRangeValue, WaitForElement, WaitForElementGone, FocusWindow, Delay, ScrollIntoView, ClearText,
     // Electron page dialogs; append only to preserve the Windows persisted values.
     AcceptDialog, DismissDialog,
-    // Sistem makrosu komutu; Text = JSON {"id":..., "args":{...}}
+    // System macro command; Text = JSON {"id":..., "args":{...}}
     SystemCommand,
     WaitForNewWindow,
     FocusElement,
@@ -105,9 +105,9 @@ public enum WindowsStepKind
     SendShortcut, TypeText, ReadSelection,
     PointClick, PointDrag,
     ContextMenu,
-    // blok-4: doğrusal grup işaretçileri (Eğer ile aynı model); yalnız sona eklenir.
+    // Linear group markers (same model as If); append only.
     LoopBegin, LoopEnd, TimeLimitBegin, TimeLimitEnd,
-    // blok-4 B: seçili metni yazılan metinle değiştirir (hedefe bağlı klavye, seçim okunamazsa gönderim yok).
+    // Replaces selected text with the typed text (target-bound keyboard; skips sending if selection is unreadable).
     ReplaceSelection
 }
 

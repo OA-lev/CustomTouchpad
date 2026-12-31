@@ -15,8 +15,7 @@ using WinStorage = Windows.Storage;
 
 namespace CustomTouchpad;
 
-// Ses efektleri (soundboard). Gizlilik: mikrofon sesi kaydedilmez, diske yazılmaz, yalnız canlı yönlendirilir;
-// ses dosyası yolları duruma/günlüğe yazılmaz (yalnız ses adı).
+// Soundboard. Privacy: mic audio is routed live only (never recorded or written to disk); file paths are never logged (sound name only).
 
 public enum SoundRepeatMode { Restart, Overlap, Toggle }
 
@@ -40,13 +39,13 @@ public interface ISoundVoice
 
 public interface ISoundOutput : IDisposable
 {
-    // Hata metni (Türkçe) ya da null.
+    // Turkish error message, or null.
     Task<string?> InitializeAsync(string? deviceId);
     ISoundVoice Play(string soundId, string filePath, double gain, bool loop);
     void StopAll(double fadeMs);
     bool Ready { get; }
     bool MicrophoneAttached => false;
-    // Hazır ama kısıtlı çalışma (ör. mikrofon erişimi yok) için uyarı; yoksa null.
+    // Warning for degraded mode (e.g. no mic access), or null.
     string? Warning { get; }
     event Action<ISoundVoice>? VoiceEnded;
     event Action? OutputFaulted { add { } remove { } }
@@ -71,7 +70,7 @@ internal sealed class SoundLibrary
 
     public string CatalogPath { get; }
     public string SoundsDirectory { get; }
-    // Katalog okunamadıysa dolu; bu durumda katalog dosyasının üzerine yazılmaz.
+    // Set when catalog load fails so the file is never overwritten.
     public string? Error { get; private set; }
     public event Action? Changed;
 
@@ -190,7 +189,7 @@ internal sealed class SoundLibrary
         return new(item, null);
     }
 
-    // Hata metni ya da null. Dosya kullanımdaysa katalogdan yine silinir; uyarı Warning'e yazılır.
+    // Error message or null. Still removes the entry if the file is in use (sets Warning).
     public string? Remove(string id, out string? warning)
     {
         warning = null;
@@ -210,7 +209,7 @@ internal sealed class SoundLibrary
         return null;
     }
 
-    // Ad/düzey/mod/döngü değişikliği.
+    // Updates name, level, mode, or loop flag.
     public string? Update(SoundItem item) => Update(item, out _);
 
     public string? Update(SoundItem item, out string? oldName)
@@ -392,7 +391,7 @@ internal sealed class SoundBoard : IDisposable
 
     public Task ApplyAsync(bool broadcast) => ApplyAsync(broadcast, withMicrophone: true);
 
-    // Tik değişince yayın grafiğini kurar/kaldırır. Hiçbir zaman fırlatmaz.
+    // Builds or tears down the broadcast graph on toggle. Never throws.
     public async Task ApplyAsync(bool broadcast, bool withMicrophone)
     {
         await _gate.WaitAsync().ConfigureAwait(false);
@@ -633,7 +632,7 @@ internal sealed class SoundBoard : IDisposable
         old.VoiceEnded -= OnVoiceEnded;
         if (faultHandler != null) old.OutputFaulted -= faultHandler;
         try { old.StopAll(0); } catch (Exception) { }
-        try { old.Dispose(); } catch (Exception) { } // mikrofon girişi grafikle birlikte bırakılır
+        try { old.Dispose(); } catch (Exception) { } // Mic input is disposed with the graph.
     }
 
     private void OnVoiceEnded(ISoundVoice voice)
@@ -682,7 +681,7 @@ internal sealed class SoundBoard : IDisposable
     }
 }
 
-// Windows.Media.Audio.AudioGraph arka ucu: çıkış başına bir grafik, çalma başına bir dosya düğümü.
+// AudioGraph backend: one graph per output, one file node per playback.
 internal sealed class AudioGraphSoundOutput : ISoundOutput
 {
     private readonly bool _withMicrophone;
@@ -708,8 +707,7 @@ internal sealed class AudioGraphSoundOutput : ISoundOutput
         return all.Where(d => d.IsEnabled).Select(d => new SoundDevice(d.Id, d.Name)).ToArray();
     }
 
-    // --sound-probe: salt okunur tanı. Çıkış aygıtı adlarını listeler, AudioGraph + çıkış düğümünü kurar ama
-    // grafiği BAŞLATMAZ (ses çalınmaz); mikrofon açılmaz. Dosya yolu yazmaz.
+    // --sound-probe: read-only diagnostic. Lists outputs and builds AudioGraph without starting playback or opening the mic; never logs file paths.
     internal static int RunProbe()
     {
         try
@@ -921,7 +919,7 @@ internal sealed class AudioGraphSoundOutput : ISoundOutput
             }
         }
 
-        // Tık sesi olmasın: düzey 5 adımda sıfıra iner, sonra düğüm durdurulur ve bırakılır.
+        // Ramp gain down in 5 steps to avoid clicks before stopping and disposing.
         public void Stop(double fadeMs)
         {
             WinAudio.AudioFileInputNode? node;
@@ -931,7 +929,7 @@ internal sealed class AudioGraphSoundOutput : ISoundOutput
                 _stopping = true;
                 node = _node;
             }
-            if (node == null) { Finish(); return; } // oluşturma sürüyor; Attach reddedip düğümü bırakır
+            if (node == null) { Finish(); return; } // Creation in flight; Attach will reject and dispose the node.
             _ = Task.Run(async () =>
             {
                 try
@@ -993,7 +991,7 @@ internal static class SoundEngine
         }
     }
 
-    // Tembel: oluşturmak ses aygıtını açmaz; çıkışlar ilk çalmada / yayın ayarında açılır.
+    // Lazy: constructing does not open audio devices; outputs open on first play or broadcast toggle.
     public static SoundBoard Board
     {
         get
@@ -1012,7 +1010,7 @@ internal static class SoundEngine
         try { board?.Dispose(); } catch (Exception) { }
     }
 
-    // Oyun korumasında izin verilen tek makro türü: Sistem makrosu ve bütün adımları sound.* komutu ya da Bekleme.
+    // Only macro type allowed under the game guard: System macros with only sound.* steps or Wait.
     internal static bool IsSoundOnlyMacro(AutomationMacroDefinition d)
     {
         if (d?.Target == null || d.Target.Technology != AutomationTechnology.System || d.Steps == null || d.Steps.Count == 0) return false;
@@ -1040,7 +1038,7 @@ internal sealed class SoundCommandProvider : ISystemCommandProvider
         _board = board ?? (() => SoundEngine.Board);
     }
 
-    // Her erişimde kütüphanedeki güncel ses adları.
+    // Current sound names from the library on each access.
     public IReadOnlyList<SystemCommandInfo> Commands
     {
         get

@@ -39,7 +39,7 @@ function paintStrokeGuides(
   const strokes = normalizeGestureStrokes(points, size, "hero");
   if (strokes.length === 0) return;
 
-  // Ana mürekkebi hafifçe bastırıp kılavuz katmanını belirginleştir
+  // Slightly dim the main ink so the guide overlay stands out.
   ctx.save();
   ctx.fillStyle = isLight ? "rgba(237, 229, 214, 0.58)" : "rgba(11, 10, 9, 0.56)";
   ctx.fillRect(0, 0, size, size);
@@ -57,7 +57,7 @@ function paintStrokeGuides(
     if (stroke.length === 0) continue;
 
     if (stroke.length >= 2) {
-      // Kesikli yön izi
+      // Dashed direction trail
       ctx.save();
       ctx.strokeStyle = guideLine;
       ctx.lineWidth = 1.8;
@@ -70,7 +70,7 @@ function paintStrokeGuides(
       ctx.stroke();
       ctx.restore();
 
-      // Orta noktada yön oku
+      // Midpoint direction arrow
       let totalLen = 0;
       for (let i = 1; i < stroke.length; i++) {
         totalLen += Math.hypot(stroke[i].x - stroke[i - 1].x, stroke[i].y - stroke[i - 1].y);
@@ -92,7 +92,7 @@ function paintStrokeGuides(
         }
       }
 
-      // Bitiş oku: son segment yönünde gürültüye dayanıklı vektör
+      // End arrow aligned to a noise-tolerant final segment vector
       const end = stroke[stroke.length - 1];
       let prevIdx = stroke.length - 2;
       while (prevIdx > 0 && Math.hypot(end.x - stroke[prevIdx].x, end.y - stroke[prevIdx].y) < 8) {
@@ -103,7 +103,7 @@ function paintStrokeGuides(
       drawArrowHead(ctx, end.x, end.y, endAngle, 12.5, 6.2, endFill, halo);
     }
 
-    // Başlangıç noktası: yeşil daire (çok parçalıda parça numarası)
+    // Start marker: green dot (segment index for multi-stroke gestures)
     const start = stroke[0];
     const r = multi ? 8.5 : 6.2;
     ctx.save();
@@ -130,7 +130,7 @@ function paintStrokeGuides(
     ctx.restore();
   }
 
-  // Basılı tutulurken tuval alt kenarında sade mini lejand
+  // Compact legend along the bottom edge while held
   ctx.save();
   const pillH = 20;
   const pillW = multi ? 186 : 138;
@@ -188,11 +188,11 @@ function paintSignatureCanvas(
   ctx.clearRect(0, 0, size, size);
 
   if (isLarge) {
-    // Mat Sıcak İs / Aharlı Kâğıt zemini
+    // Matte canvas background
     ctx.fillStyle = isLight ? "#ede5d6" : "#0b0a09";
     ctx.fillRect(0, 0, size, size);
 
-    // 4 köşede mikro Murakkaa pirinç köşe çentiği
+    // Corner registration ticks
     ctx.save();
     ctx.strokeStyle = isLight ? "rgba(154, 92, 8, 0.36)" : "rgba(212, 163, 94, 0.38)";
     ctx.lineWidth = 1;
@@ -214,7 +214,7 @@ function paintSignatureCanvas(
     ctx.stroke();
     ctx.restore();
 
-    // Çok ince merkez koordinat eksenleri
+    // Subtle center coordinate axes
     ctx.save();
     ctx.strokeStyle = isLight ? "rgba(38, 30, 20, 0.08)" : "rgba(240, 234, 222, 0.055)";
     ctx.lineWidth = 1;
@@ -227,7 +227,7 @@ function paintSignatureCanvas(
     ctx.stroke();
     ctx.restore();
 
-    // Hayalet referans çizgisi (varsa)
+    // Reference ghost stroke
     if (ghostPoints && ghostPoints.length > 0) {
       const ghostStrokes = normalizeGestureStrokes(
         ghostPoints.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y)),

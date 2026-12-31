@@ -394,7 +394,7 @@ internal static class ProfileVerification
             var settings = JsonSerializer.Deserialize<JsonVeriModeli>(File.ReadAllText(path))!;
             store.Initialize(settings, service);
 
-            // 1. Yetim jest ekleyip settings'ten çıkarınca budanmalı
+            // Orphan gesture added and removed from settings must be pruned
             settings.ozel_sablonlar["ORPHAN"] = new();
             store.Synchronize(settings, service.AutomationDefinitions);
             Check(store.Snapshot().Gestures.Any(g => g.Name == "ORPHAN"), "ORPHAN eklenmeli");
@@ -403,7 +403,7 @@ internal static class ProfileVerification
             store.Synchronize(settings, service.AutomationDefinitions);
             Check(!store.Snapshot().Gestures.Any(g => g.Name == "ORPHAN"), "Bağda kullanılmayan yetim jest budanmalı");
 
-            // 2. Bağda kullanılan jest settings'ten çıksa bile Gestures içinde kalmalı
+            // Bound gesture stays in Gestures even after removal from settings
             settings.ozel_sablonlar["BOUND"] = new();
             store.Synchronize(settings, service.AutomationDefinitions);
             var boundGesture = store.Snapshot().Gestures.Single(g => g.Name == "BOUND");
@@ -431,7 +431,7 @@ internal static class ProfileVerification
             Check(docBefore.MigrationIds.ContainsKey(missingKey), "MigrationIds missing-gesture anahtarını içermeli");
             string expectedId = docBefore.MigrationIds[missingKey];
 
-            // Kullanıcı sonradan MISSING jestini öğretti
+            // User later trained the MISSING gesture
             settings.ozel_sablonlar["MISSING"] = new();
             store.Synchronize(settings, service.AutomationDefinitions);
 
@@ -456,21 +456,21 @@ internal static class ProfileVerification
             var validTrigger = TriggerRef.Gesture("valid-gesture-id");
             var missingTrigger = TriggerRef.Gesture("unresolved-gesture-id");
 
-            // 1. Etkin ve legacy makro -> reddedilmeli
+            // Enabled legacy macro -> rejected
             Check(Reject(() => ProfileBindingsPage.ValidateBindingForSave(legacyMacro, validTrigger, true, available, gestures)), "Etkin legacy makro reddedilmeli");
 
-            // 2. Etkin ve çözümlenmemiş jest -> reddedilmeli
+            // Enabled unresolved gesture -> rejected
             Check(Reject(() => ProfileBindingsPage.ValidateBindingForSave(windowsMacro, missingTrigger, true, available, gestures)), "Etkin çözümlenmemiş jest reddedilmeli");
 
-            // 3. Etkin ve depoda olmayan makro -> reddedilmeli
+            // Enabled macro missing from store -> rejected
             Check(Reject(() => ProfileBindingsPage.ValidateBindingForSave(missingMacro, validTrigger, true, available, gestures)), "Etkin depoda olmayan makro reddedilmeli");
 
-            // 4. Devre dışı iken (enabled = false) tümü kabul edilmeli (hata vermemeli)
+            // Disabled (enabled = false) accepts all without error
             ProfileBindingsPage.ValidateBindingForSave(legacyMacro, validTrigger, false, available, gestures);
             ProfileBindingsPage.ValidateBindingForSave(windowsMacro, missingTrigger, false, available, gestures);
             ProfileBindingsPage.ValidateBindingForSave(missingMacro, validTrigger, false, available, gestures);
 
-            // 5. Etkin ve geçerli bağ -> kabul edilmeli
+            // Enabled valid binding -> accepted
             ProfileBindingsPage.ValidateBindingForSave(windowsMacro, validTrigger, true, available, gestures);
         });
     }

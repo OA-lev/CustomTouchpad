@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace CustomTouchpad.Electron;
 
-// Real Electron acceptance, write/click phase (user approval 27 Oct 2026: "test everything, setup is unimportant, don't delete").
+// Real Electron acceptance (write/click phase).
 // Production-service acceptance. Own AnythingLLM instance, throwaway --user-data-dir (kept afterwards), random loopback CDP port. Never touches the user's
 // instance or data, never clicks external links. Test-only JS (button injection, read-backs) runs through Runtime.evaluate.
 internal static class ElectronAnythingLlmVerification

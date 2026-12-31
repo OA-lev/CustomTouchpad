@@ -39,7 +39,7 @@ internal sealed record RadialThemePalette(
     Color ContextDiamond,
     Color EmptyDot)
 {
-    // Koyu tema: Sıcak İs & Parşömen (Zırnık Safranı + Firuze Oksit)
+    // Dark theme
     public static readonly RadialThemePalette Dark = new(
         IsDark: true,
         ShadowRgb: Color.FromArgb(10, 8, 6),
@@ -70,7 +70,7 @@ internal sealed record RadialThemePalette(
         ContextDiamond: Color.FromArgb(215, 62, 178, 192),
         EmptyDot: Color.FromArgb(42, 240, 234, 222));
 
-    // Açık tema: Aharlı Kâğıt & Demir-Mazı Mürekkebi
+    // Light theme
     public static readonly RadialThemePalette Light = new(
         IsDark: false,
         ShadowRgb: Color.FromArgb(29, 26, 22),
@@ -104,11 +104,7 @@ internal sealed record RadialThemePalette(
     public static RadialThemePalette Current => UiTheme.Dark ? Dark : Light;
 }
 
-/// <summary>
-/// Merkez B ("Tek Mühür + Boya Hilali") Ebru halka menü overlay'i.
-/// Odak çalmayan, kalıcı 32-bit premultiplied DIB + UpdateLayeredWindow +
-/// ön-pişirilmiş Ebru damar katmanı ve yalnız geçiş anlarında çalışan 60 FPS zamanlayıcı (boşta %0 CPU).
-/// </summary>
+/// <summary>Non-activating radial menu overlay rendered to a 32-bit premultiplied DIB via UpdateLayeredWindow; animates only during transitions.</summary>
 internal sealed class RadialRingOverlay : NativeWindow, IDisposable
 {
     private const int WsPopup = unchecked((int)0x80000000);
@@ -151,13 +147,12 @@ internal sealed class RadialRingOverlay : NativeWindow, IDisposable
     private bool _visible;
     private bool _disposed;
 
-    // Ön-pişirilmiş statik halka yüzeyi (yalnız boyut/DPI/tema değişince yeniden çizilir)
+    // Cached static ring layer (rebuilt only on size, DPI, or theme change).
     private Bitmap? _staticRingCache;
     private int _cachedW;
     private int _cachedH;
     private bool _cachedDarkTheme;
 
-    // Animasyon durumu
     private readonly System.Windows.Forms.Timer _animTimer;
     private AnimKind _animKind = AnimKind.None;
     private long _animStartTick;
@@ -251,7 +246,7 @@ internal sealed class RadialRingOverlay : NativeWindow, IDisposable
         _prevSlot = _activeSlot;
         _activeSlot = activeSlot;
         if (_animKind == AnimKind.Reveal)
-            return; // Açılış animasyonu sırasında seçimi anında yansıtır
+            return; // Reflect selection immediately during the reveal animation.
 
         _animKind = AnimKind.Crossfade;
         _animStartTick = Environment.TickCount64;
@@ -312,7 +307,7 @@ internal sealed class RadialRingOverlay : NativeWindow, IDisposable
             case AnimKind.Reveal:
             {
                 float t = Math.Clamp(elapsed / RevealMs, 0f, 1f);
-                float ease = 1f - MathF.Pow(1f - t, 4f); // EaseOutQuart (kitre sönümlemesi)
+                float ease = 1f - MathF.Pow(1f - t, 4f); // EaseOutQuart
                 DrawFrame(masterAlpha: ease, ringScale: 0.92f + 0.08f * ease, activeWeight: 1f, prevWeight: 0f, confirmExpandDip: 0f);
                 if (t >= 1f) { _animKind = AnimKind.None; _animTimer.Stop(); }
                 break;
@@ -359,7 +354,7 @@ internal sealed class RadialRingOverlay : NativeWindow, IDisposable
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             g.InterpolationMode = Math.Abs(ringScale - 1f) < 0.001f ? InterpolationMode.NearestNeighbor : InterpolationMode.Bilinear;
-            // Premultiplied alpha yüzeyde ClearType siyah hale üretir; AntiAliasGridFit zorunludur.
+            // ClearType leaves black halos on premultiplied alpha surfaces; use AntiAliasGridFit.
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
 
             float cx = _widthPx / 2f;
@@ -375,7 +370,6 @@ internal sealed class RadialRingOverlay : NativeWindow, IDisposable
                 g.TranslateTransform(-cx, -cy);
             }
 
-            // 1. Ön-pişirilmiş statik halka + Ebru damarları + çift kenar + tek merkez mührü
             if (_staticRingCache != null)
             {
                 if (masterAlpha >= 0.995f && confirmFadingOthers <= 0.001f)
@@ -390,7 +384,6 @@ internal sealed class RadialRingOverlay : NativeWindow, IDisposable
                 }
             }
 
-            // 2. Boş dilimleri sakinleştir (metinsiz/kutusuz, hafif geri çekilmiş)
             for (int i = 0; i < RadialCompassBuilder.SlotCount; i++)
             {
                 if (_slots[i] != null) continue;
@@ -399,17 +392,14 @@ internal sealed class RadialRingOverlay : NativeWindow, IDisposable
                 g.FillPath(emptyBrush, wp);
             }
 
-            // 3. Aktif ve önceki dilim boya taşması + dış yay + Merkez B boya hilali
             if (_prevSlot >= 0 && _prevSlot < RadialCompassBuilder.SlotCount && prevWeight > 0.01f)
                 DrawSlotHighlight(g, palette, cx, cy, innerR, outerR, sealR, _prevSlot, prevWeight * masterAlpha, 0f);
 
             if (_activeSlot >= 0 && _activeSlot < RadialCompassBuilder.SlotCount && activeWeight > 0.01f)
                 DrawSlotHighlight(g, palette, cx, cy, innerR, outerR, sealR, _activeSlot, activeWeight * masterAlpha, confirmExpandDip * _scale);
 
-            // 4. Etiketler, context elması (◇) ve boş slot noktaları (0° yatay sabit)
             DrawLabelsAndMarkers(g, palette, cx, cy, outerR, masterAlpha, confirmFadingOthers);
 
-            // 5. Merkez mühür metni (yalnız aktif başlık + alt etiket veya bağlam adı)
             DrawCenterSealText(g, palette, cx, cy, sealR, masterAlpha);
         }
 
@@ -446,7 +436,6 @@ internal sealed class RadialRingOverlay : NativeWindow, IDisposable
         Color arcColor = isContext ? p.ContextArc : p.CardinalArc;
         Color meniscusColor = isContext ? p.ContextMeniscus : p.CardinalMeniscus;
 
-        // Dilim içi merkezden dışa sıcak/firuze boya yıkaması
         using (var wedgePath = BuildWedgePath(cx, cy, innerR, outerR + arcExpandPx * 0.35f, slot))
         using (var grad = new LinearGradientBrush(
             PointAtAngle(cx, cy, innerR, slot * 45f - 90f),
@@ -457,7 +446,6 @@ internal sealed class RadialRingOverlay : NativeWindow, IDisposable
             g.FillPath(grad, wedgePath);
         }
 
-        // Dış kenarda mühür yayı (3 DIP, onayda hafif dışa açılır)
         float arcR = outerR + arcExpandPx;
         using (var arcPen = new Pen(ScaleAlpha(arcColor, weight), Math.Max(2f, 3f * _scale)))
         {
@@ -466,13 +454,12 @@ internal sealed class RadialRingOverlay : NativeWindow, IDisposable
             g.DrawArc(arcPen, cx - arcR, cy - arcR, arcR * 2f, arcR * 2f, startAngle + 1.2f, 42.6f);
         }
 
-        // Merkez B: Tek mühürün yalnız aktif tarafında zarif 56° boya hilali (meniscus)
         DrawCenterMeniscus(g, cx, cy, sealR, slot * 45f - 90f, ScaleAlpha(meniscusColor, weight));
     }
 
     private void DrawCenterMeniscus(Graphics g, float cx, float cy, float sealR, float centerAngleDeg, Color color)
     {
-        const float halfSpanDeg = 28f; // toplam 56°
+        const float halfSpanDeg = 28f;
         const int steps = 16;
         float peakThick = 3.2f * _scale;
         float baseR = sealR - 0.6f * _scale;
@@ -484,7 +471,6 @@ internal sealed class RadialRingOverlay : NativeWindow, IDisposable
             float u = i / (float)steps;
             float angleDeg = centerAngleDeg - halfSpanDeg + u * (halfSpanDeg * 2f);
             float rad = angleDeg * MathF.PI / 180f;
-            // Smooth sin profile -> uçlara doğru organik incelen hilal
             float thickness = MathF.Sin(u * MathF.PI) * peakThick;
             float rOut = baseR + thickness * 0.65f;
             float rIn = baseR - thickness * 0.35f;
@@ -528,7 +514,6 @@ internal sealed class RadialRingOverlay : NativeWindow, IDisposable
 
             if (item == null)
             {
-                // Boş slot: kutu yok, metin yok; yalnız dışa yakın sakin nokta
                 float dotR = outerR - 10f * _scale;
                 float ds = 2.6f * _scale;
                 using var emptyDotBrush = new SolidBrush(ScaleAlpha(p.EmptyDot, itemFade));
@@ -546,8 +531,7 @@ internal sealed class RadialRingOverlay : NativeWindow, IDisposable
 
             if (item.IsContextSlot)
             {
-                // Uygulama bağlam slotu: ince Firuze Oksit mikro-elmas (◇)
-                float d = 2.5f * _scale;
+                    float d = 2.5f * _scale;
                 float dy = ly - 15f * _scale;
                 var pts = new[]
                 {
@@ -623,7 +607,6 @@ internal sealed class RadialRingOverlay : NativeWindow, IDisposable
             float innerR = InnerRadiusDip * _scale;
             float sealR = CenterSealRadiusDip * _scale;
 
-            // Dış yumuşak gölge (beyaz belge üstünde halkayı temiz ayırır)
             for (int step = 6; step >= 1; step--)
             {
                 float expand = step * 2.1f * _scale;
@@ -634,7 +617,6 @@ internal sealed class RadialRingOverlay : NativeWindow, IDisposable
                 g.FillEllipse(shadowBrush, cx - r, cy - r + 1.5f * _scale, r * 2f, r * 2f);
             }
 
-            // Halka gövdesi + içine kırpılmış organik yumuşak Ebru damarları
             using (var ringPath = new GraphicsPath(FillMode.Alternate))
             {
                 ringPath.AddEllipse(cx - outerR, cy - outerR, outerR * 2f, outerR * 2f);
@@ -649,7 +631,6 @@ internal sealed class RadialRingOverlay : NativeWindow, IDisposable
                 g.Clip = prevClip;
             }
 
-            // 8 yüzen ayırıcı çizgi (inner+7 ile outer-7 arasında nefes alan)
             using (var divPen = new Pen(p.DividerHairline, Math.Max(1f, 1f * _scale)))
             {
                 float r0 = innerR + 7f * _scale;
@@ -663,14 +644,12 @@ internal sealed class RadialRingOverlay : NativeWindow, IDisposable
                 }
             }
 
-            // Çift-kontrast dış sınır (koyu kontur + hemen içinde ince parşömen/ışık cetveli)
             using (var outerPen = new Pen(p.OuterContour, Math.Max(1.1f, 1.25f * _scale)))
                 g.DrawEllipse(outerPen, cx - outerR, cy - outerR, outerR * 2f, outerR * 2f);
             float rimR = outerR - 1.2f * _scale;
             using (var rimPen = new Pen(p.InnerRimLight, Math.Max(1f, 1f * _scale)))
                 g.DrawEllipse(rimPen, cx - rimR, cy - rimR, rimR * 2f, rimR * 2f);
 
-            // Merkez B: Tek, düz, çerçevesiz sakin merkez mührü (sıfır iç içe halka!)
             using (var haloBrush = new SolidBrush(p.CenterSealHalo))
             {
                 float hr = sealR + 2f * _scale;
@@ -684,7 +663,6 @@ internal sealed class RadialRingOverlay : NativeWindow, IDisposable
 
     private void DrawPrebakedEbruVeins(Graphics g, RadialThemePalette p, float cx, float cy, float outerR)
     {
-        // Yumuşak, sakin, düşük opaklıklı kitre akışı şeritleri (gözü yormaz, doku derinliği verir)
         float s = outerR;
         using var penA = new Pen(p.VeinPrimary, 18f * _scale) { StartCap = LineCap.Round, EndCap = LineCap.Round };
         using var penB = new Pen(p.VeinSecondary, 11f * _scale) { StartCap = LineCap.Round, EndCap = LineCap.Round };

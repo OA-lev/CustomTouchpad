@@ -56,7 +56,6 @@ async function waitForCdpTarget(timeoutMs = 15000) {
         if (hit) return hit.webSocketDebuggerUrl;
       }
     } catch {
-      // keep polling
     }
     await sleep(200);
   }
@@ -124,7 +123,6 @@ function createCdpClient(socket) {
         const val = await evalJson(expression);
         if (val) return val;
       } catch {
-        // retry
       }
       await sleep(pollMs);
     }

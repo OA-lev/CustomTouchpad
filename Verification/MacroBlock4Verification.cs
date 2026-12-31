@@ -2,7 +2,7 @@ using System.Text;
 using System.Text.Json;
 namespace CustomTouchpad;
 
-// blok-4 A: ekransız testler. Gerçek pano, gerçek saat ve gerçek bekleme yok; geçici dosyalar yalnız %TEMP% altında.
+// Headless tests: no real clipboard, clock, or waits; temp files stay under %TEMP%.
 internal static class MacroBlock4Verification
 {
     private sealed class FakeClipboard : IClipboardBackend

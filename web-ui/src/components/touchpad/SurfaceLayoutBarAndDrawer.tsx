@@ -38,7 +38,7 @@ export function SurfaceLayoutBarAndDrawer({
 
   return (
     <>
-      {/* Yüzey Düzeni Seçici Barı — Tam Yüzey / Hibrit Çerçeve ortalanmış */}
+      {/* Surface layout bar (Full Surface / Hybrid Frame) */}
       <div class="tp-surface-bar">
         <div class="segment-group tp-surface-segment" role="group" aria-label={t("map.surfaceAria")}>
           <button
@@ -60,7 +60,7 @@ export function SurfaceLayoutBarAndDrawer({
         </div>
       </div>
 
-      {/* Hibrit Hızlı Düzen Ayarları — Yumuşak Açılır Pencere */}
+      {/* Hybrid quick layout popover */}
       {isHybrid && drawerOpen && hybrid && (
         <div
           class="tp-hybrid-modal-backdrop"

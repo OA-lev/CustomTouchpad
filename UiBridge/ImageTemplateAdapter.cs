@@ -12,9 +12,7 @@ using System.Windows.Forms;
 
 namespace CustomTouchpad;
 
-/// <summary>
-/// WebView2 Blok Editörü için görsel şablon yönetimi, AltGr ile pencere seçip dondurma, PNG içe aktarma ve canlı test köprüsü.
-/// </summary>
+/// <summary>Bridge for image template management, AltGr window freeze-capture, PNG import, and live matching in the Block Editor.</summary>
 internal sealed class ImageTemplateAdapter
 {
     private readonly Func<ImageMacroEngine> _engineFactory;
@@ -304,7 +302,7 @@ internal sealed class ImageTemplateAdapter
             if (pickedHwnd is not { } hwnd || hwnd == IntPtr.Zero)
                 return null;
 
-            // AltGr seçim kenarlığının ekrandan tamamen temizlenmesi için kısa bekleme
+            // Brief wait so the AltGr selection border clears before capturing.
             await Task.Delay(60);
 
             if (anchor != null && anchor.InvokeRequired)

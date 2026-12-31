@@ -3,7 +3,7 @@ using System.Windows.Forms;
 
 namespace CustomTouchpad;
 
-// duzeltme-13 A1: kayıtlı hâline dön (RevertToBaseline) ve kapatırken kaydedilmemiş değişiklik uyarısı testleri.
+// RevertToBaseline and unsaved-changes prompt tests on close.
 internal static class MacroBlockFix13Verification
 {
     private sealed class Driver : IWindowsDriver
@@ -79,7 +79,7 @@ internal static class MacroBlockFix13Verification
         {
             var plan = WindowsVerification.Plan();
 
-            // 1. Görünmez (ekransız) formda Dirty iken Close() uyarı açmamalı.
+            // Hidden (headless) form must not prompt on Close() when Dirty.
             {
                 using var service = new WindowsMacroService(Profile(), () => new Driver(), () => true);
                 service.Save(plan);
@@ -96,7 +96,7 @@ internal static class MacroBlockFix13Verification
                 Check(prompts == 0, "invisible form triggered close prompt");
             }
 
-            // 2. Görünür formda temiz taslakta (Dirty == false) Close() uyarı açmamalı.
+            // Visible form with clean draft (Dirty == false) must not prompt on Close().
             {
                 using var service = new WindowsMacroService(Profile(), () => new Driver(), () => true);
                 service.Save(plan);
@@ -113,7 +113,7 @@ internal static class MacroBlockFix13Verification
                 Check(prompts == 0 && (form.IsDisposed || !form.Visible), "clean visible form prompted or stayed open");
             }
 
-            // 3. Görünür formda Dirty iken Cancel engellemeli, No kapatmalı.
+            // Visible Dirty form: Cancel blocks close, No closes.
             {
                 using var service = new WindowsMacroService(Profile(), () => new Driver(), () => true);
                 service.Save(plan);
@@ -137,7 +137,7 @@ internal static class MacroBlockFix13Verification
                 Check(prompts == 2 && (form.IsDisposed || !form.Visible), "No did not close visible dirty form");
             }
 
-            // 4. Görünür formda Dirty iken Yes önce kaydedip sonra kapatmalı.
+            // Visible Dirty form: Yes saves before closing.
             {
                 using var service = new WindowsMacroService(Profile(), () => new Driver(), () => true);
                 service.Save(plan);
@@ -163,7 +163,7 @@ internal static class MacroBlockFix13Verification
                 Check(service.FindDefinition(plan.Id)?.Name == "Kaydedilip Kapanacak", "Yes path did not persist updated macro name");
             }
 
-            // 5. "Ayrıntılı düzenleyici" geçişi Dirty iken bile uyarı açmadan kapatmalı.
+            // Switching to "Ayrıntılı düzenleyici" closes without prompting even when Dirty.
             {
                 using var service = new WindowsMacroService(Profile(), () => new Driver(), () => true);
                 service.Save(plan);
@@ -412,7 +412,7 @@ internal static class MacroBlockFix13Verification
         {
             var baseStep = WindowsVerification.Plan().Steps[0] with { Kind = WindowsStepKind.TypeText, Text = "abc" };
 
-            // 1. Geri okuma olmayan alanda (ExpectedText veya ReadText null) temiz gönderim -> Dispatched (Uncertain == false).
+            // Without readback (ExpectedText or ReadText null), clean send returns Dispatched (Uncertain == false).
             {
                 var s1 = new FakeKeyboardSession { Expected = null, Actual = null };
                 var r1 = TargetKeyboard.Execute(s1, baseStep, default);
@@ -423,14 +423,14 @@ internal static class MacroBlockFix13Verification
                 Check(r2.Sent && !r2.Verified && !r2.Uncertain, "null ReadText should dispatch without halting");
             }
 
-            // 2. Geri okuma olan alanda okunan metin beklenenle uyuşmazsa -> Uncertain == true (durmalı).
+            // With readback, mismatch between read and expected text returns Uncertain == true (must stop).
             {
                 var s = new FakeKeyboardSession { Expected = "abc", Actual = "xyz" };
                 var r = TargetKeyboard.Execute(s, baseStep, default);
                 Check(r.Sent && !r.Verified && r.Uncertain, "mismatched readback must remain Uncertain");
             }
 
-            // 3. ReadSelection pano değişimini okuyamazsa -> Uncertain == true (durmalı).
+            // If ReadSelection cannot observe clipboard change, return Uncertain == true (must stop).
             {
                 var s = new FakeKeyboardSession { Copied = null };
                 var r = TargetKeyboard.Execute(s, baseStep with { Kind = WindowsStepKind.ReadSelection, Output = "sel" }, default);
@@ -450,7 +450,7 @@ internal static class MacroBlockFix13Verification
                 Steps = new() { step1, step2 }
             };
 
-            // 1. Adım Dispatched -> 2. adım da çalışmalı, sonuç Dispatched olmalı.
+            // Step 1 Dispatched -> step 2 runs and result is Dispatched.
             {
                 var driver = new RunnerDriver((_, _) =>
                     Task.FromResult(driverCallCount(out _) == 1
@@ -469,7 +469,7 @@ internal static class MacroBlockFix13Verification
                     $"Dispatched step halted next step: {res.Status}, steps={res.Steps.Count}, calls={driver.Calls}");
             }
 
-            // 2. Adım Uncertain -> 2. adım çalışmamalı, sonuç Uncertain olarak durmalı.
+            // Step 2 Uncertain -> later step does not run and stops as Uncertain.
             {
                 var driver = new RunnerDriver((_, _) => Task.FromResult(new AutomationActionResult(AutomationStatus.Uncertain, "belirsiz", true)));
                 var res = AutomationMacroRunner.ExecuteAsync(driver, plan, () => true, _ => { }, default).GetAwaiter().GetResult();
@@ -530,7 +530,7 @@ internal static class MacroBlockFix13Verification
             var roundtrip = System.Text.Json.JsonSerializer.Deserialize<WindowsMacroStep>(relaxedJson)!;
             Check(roundtrip.Visual!.RelaxedVisual, "RelaxedVisual=true lost on deserialize");
 
-            // Çapa boyutu (%20 büyümüş), istemci boyutu, DPI, görünüm ve patch farklı olsa bile gevşek kip temiz göndermeli.
+            // Relaxed mode sends cleanly even if anchor size (+20%), client size, DPI, appearance, or patch differ.
             var session = new FakeVisualSession
             {
                 Observation = new VisualObservation(
@@ -549,7 +549,7 @@ internal static class MacroBlockFix13Verification
             Check(res.Sent && !res.Uncertain && session.Downs == 1 && session.Ups == 1 && !session.Held && session.Position == session.Original,
                 "Relaxed visual did not send cleanly and restore pointer");
 
-            // Temel korkuluklar (Foreground=false, Anchors!=1, Uncovered=false, KeysDown=true) gevşek kipte de 0 gönderimle reddedilmeli.
+            // Core guards (Foreground=false, Anchors!=1, Uncovered=false, KeysDown=true) still reject with 0 sends in relaxed mode.
             foreach (var bad in new[]
             {
                 session.Observation with { Foreground = false },
@@ -628,17 +628,17 @@ internal static class MacroBlockFix13Verification
             string cloudRoot = @"C:\Temp\OneDriveMock";
             string fileInCloud = @"C:\Temp\OneDriveMock\Belgeler\rapor.txt";
 
-            // 1. Üst klasörde OneDrive benzeri ReparsePoint var ama hedefi null -> izin verilmeli.
+            // OneDrive-like ReparsePoint on parent directory with null target -> allowed.
             MacroFileSystem.ValidateReparseChain(fileInCloud,
                 at => at.Equals(cloudRoot, StringComparison.OrdinalIgnoreCase),
                 _ => null);
 
-            // 2. Üst klasördeki junction güvenli bir klasöre işaret ediyorsa -> izin verilmeli.
+            // Parent junction targeting a safe directory -> allowed.
             MacroFileSystem.ValidateReparseChain(fileInCloud,
                 at => at.Equals(cloudRoot, StringComparison.OrdinalIgnoreCase),
                 _ => @"C:\Temp\GercekHedef");
 
-            // 3. Üst klasördeki junction korunan Windows klasörüne işaret ediyorsa -> reddedilmeli.
+            // Parent junction targeting a protected Windows directory -> rejected.
             bool rejectedProtected = false;
             try
             {
@@ -649,7 +649,7 @@ internal static class MacroBlockFix13Verification
             catch (InvalidDataException) { rejectedProtected = true; }
             Check(rejectedProtected, "Junction pointing to Windows folder was not rejected");
 
-            // 4. Doğrudan silinecek yolun kendisi symlink ise (at == full, hedef != null) -> reddedilmeli.
+            // Target path itself is a symlink (at == full, target != null) -> rejected.
             bool rejectedDirect = false;
             try
             {

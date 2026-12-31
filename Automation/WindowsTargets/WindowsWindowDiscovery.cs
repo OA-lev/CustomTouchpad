@@ -173,7 +173,7 @@ internal static class WindowsWindowDiscovery
                 TraceFrame(window, cls, state, WindowsPackageIdentity.Id(target), candidate, "");
                 if (!candidate) continue;
             }
-            // Identified hidden frames still veto duplicate launches, as in fix4.
+            // Identified hidden frames still veto duplicate launches.
             if (frame && (!shown || state!.Iconic || WindowsPackageIdentity.Id(target) == null)
                 || resolve(window) == window) result.Add(target);
         }

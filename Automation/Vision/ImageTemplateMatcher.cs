@@ -7,9 +7,7 @@ using System.Runtime.Intrinsics;
 
 namespace CustomTouchpad;
 
-/// <summary>
-/// Integral Image O(1) varyans, Vector256 SIMD NCC, 2 kademeli piramit ve 5-bolge renk/kenar kapili gorsel eslestirici.
-/// </summary>
+/// <summary>Template matcher using integral-image O(1) variance, Vector256 SIMD NCC, a 2-level pyramid, and 5-region color/edge gates.</summary>
 public sealed class ImageTemplateMatcher
 {
     private readonly record struct PreparedTemplate(
@@ -767,10 +765,7 @@ public sealed class ImageTemplateMatcher
         return new PreparedTemplate(width, height, luma, zeroMean, sumSq, stdDev, mask, validCount);
     }
 
-    /// <summary>
-    /// Discord/Slack/Teams kırmızı bildirim rozeti bölgelerini (sağ-üst ve sağ-alt %36 köşe)
-    /// maskeler; böylece rozet geldiğinde yanlış ikon seçimi engellenir.
-    /// </summary>
+    /// <summary>Masks top-right and bottom-right 36% corners so red notification badges (Discord/Slack/Teams) do not break icon matching.</summary>
     internal static bool[] BuildBadgeCornerMask(int width, int height, out int validCount)
     {
         var mask = new bool[width * height];
@@ -854,7 +849,7 @@ public sealed class ImageTemplateMatcher
 
     private static double ComputeBadgeSafeColorDelta(ColorRegionSummary a, ColorRegionSummary b)
     {
-        // Yalnız sol-üst (0), sol-alt (2) ve merkez (4) bölgelerini karşılaştır; sağ köşe rozetlerini yok say.
+        // Compare only top-left (0), bottom-left (2), and center (4) to ignore right-corner badges.
         ReadOnlySpan<int> safeRegions = [0, 2, 4];
         double total = 0;
         int count = 0;

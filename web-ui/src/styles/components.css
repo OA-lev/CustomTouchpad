@@ -17,8 +17,8 @@ textarea {
   border: 0;
 }
 
-/* Kabuk Yerleşimi */
-/* Tek katmanlı, 0-CPU organik kitre/ahar lif dokusu */
+/* Shell layout */
+/* Single-layer static paper grain texture */
 .app-shell::before {
   content: "";
   position: fixed;
@@ -56,7 +56,7 @@ textarea {
   box-shadow: 0 0 0 1.5px var(--bg-rail), 0 0 0 2.5px rgba(163, 157, 147, 0.35);
 }
 
-/* Eş merkezli segmentli seçici: dış r=8px, padding=2px, iç r=6px */
+/* Concentric segmented control: outer r=8px, padding=2px, inner r=6px */
 .segment-group {
   display: inline-flex;
   align-items: center;
@@ -147,7 +147,7 @@ textarea {
   border-color: var(--border-strong);
 }
 
-/* Ortak Butonlar */
+/* Buttons */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -235,7 +235,7 @@ textarea {
   transform: scale(0.985);
 }
 
-/* Genel Bakış (OverviewView) */
+/* Overview */
 .surface-panel {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
@@ -289,7 +289,7 @@ textarea {
   font-size: 12.5px;
 }
 
-/* Bölüm Başlıkları */
+/* Section headers */
 .section-block {
   display: flex;
   flex-direction: column;
@@ -359,7 +359,7 @@ textarea {
   transition: transform var(--t-fast) var(--ease-out);
 }
 
-/* Son Durum Akışı */
+/* Recent status feed */
 .event-list {
   display: flex;
   flex-direction: column;
@@ -401,7 +401,7 @@ textarea {
   line-height: 1.5;
 }
 
-/* Sıradaki dilimler için dürüst bilgilendirme */
+/* Upcoming feature notice */
 .pending-slice-card {
   display: flex;
   flex-direction: column;
@@ -432,9 +432,7 @@ textarea {
   flex-wrap: wrap;
 }
 
-/* =========================================================
-   Dilim 2B.2 — Touchpad Haritası ve Bağ Denetçisi
-   ========================================================= */
+/* Touchpad map & binding inspector */
 .btn--danger {
   color: var(--danger);
   border-color: rgba(229, 83, 75, 0.36);
@@ -480,7 +478,7 @@ textarea {
   min-width: 0;
 }
 
-/* Çoklu Parmak Şeridi */
+/* Multi-finger strip */
 .tp-multi-strip {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -556,7 +554,7 @@ textarea {
   color: var(--text-secondary);
 }
 
-/* Fiziksel Touchpad Kabuğu */
+/* Touchpad shell */
 .tp-shell {
   padding: 8px;
   display: flex;
@@ -618,7 +616,7 @@ textarea {
   text-align: center;
 }
 
-/* Merkez Touchpad Yüzeyi: 4 Köşe + 3x2 Izgara */
+/* Touchpad surface: 4 corners + 3x2 grid */
 .tp-pad-surface {
   position: relative;
   border-radius: var(--r-card);
@@ -745,7 +743,7 @@ textarea {
   opacity: 0.5;
 }
 
-/* 4 Köşe Dokunma Sıcak Noktaları */
+/* Corner touch hotspots */
 .tp-corner {
   position: absolute;
   width: 28px;
@@ -792,7 +790,7 @@ textarea {
   background-color: var(--accent-soft);
 }
 
-/* Tık Bilgi Şeridi + Alt Kenar Rayı */
+/* Click info strip & bottom edge rail */
 .tp-click-strip {
   display: flex;
   align-items: center;
@@ -861,7 +859,7 @@ textarea {
   gap: 8px;
 }
 
-/* Sağ 340px Bağ Denetçisi */
+/* Binding inspector (340px) */
 .tp-inspector {
   padding: 14px;
   display: flex;
@@ -1054,7 +1052,7 @@ textarea {
   color: var(--text-muted);
 }
 
-/* Form Alanları */
+/* Form fields */
 .tp-form {
   display: flex;
   flex-direction: column;
@@ -1178,7 +1176,7 @@ textarea {
   color: var(--text-muted);
 }
 
-/* Sınıflar & Taslaklar */
+/* App classes & blueprints */
 .tp-classes-grid {
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr);
@@ -1281,9 +1279,7 @@ textarea {
   }
 }
 
-/* =========================================================
-   Dilim 2B.3 — Jest Stüdyosu (Ferah, SVG Odaklı)
-   ========================================================= */
+/* Gesture studio */
 .btn--warn {
   background-color: var(--mode-diag-active-bg);
   border-color: var(--mode-diag-active-border);
@@ -1594,7 +1590,7 @@ textarea {
   transform: scale(0.95);
 }
 
-/* Yerinde Makro bağla penceresi */
+/* Inline bind-macro modal */
 .gs-bind-backdrop {
   position: fixed;
   inset: 0;
@@ -1748,7 +1744,7 @@ textarea {
   color: var(--success);
 }
 
-/* --- Macro Groups panel --- */
+/* Macro groups panel */
 .macro-groups-layout {
   display: grid;
   grid-template-columns: 260px minmax(0, 1fr);
@@ -1911,7 +1907,7 @@ textarea {
   white-space: nowrap;
 }
 
-/* --- Grouped Macro Select dropdown --- */
+/* Grouped macro select dropdown */
 .grouped-select {
   position: relative;
   width: 100%;
@@ -2165,9 +2161,7 @@ textarea {
   gap: 6px;
 }
 
-/* ============================================================
-   HelpTip — Kalıcı '?' Açıklama Balonu
-   ============================================================ */
+/* HelpTip popover */
 
 .helptip {
   position: relative;
@@ -2264,9 +2258,7 @@ textarea {
   color: var(--text-muted);
 }
 
-/* ============================================================
-   Dilim 2B.4 — Makro Kütüphanesi ve Modern Blok Editörü
-   ============================================================ */
+/* Macro library & block editor */
 
 .macro-view {
   display: flex;
@@ -2437,7 +2429,7 @@ textarea {
   color: var(--text-secondary);
 }
 
-/* Editör Üst Çubuk ve Bağlam Ayar Şeridi */
+/* Editor toolbar & context strip */
 
 .macro-editor-shell {
   height: 100%;
@@ -2590,7 +2582,7 @@ textarea {
   width: 110px;
 }
 
-/* 2 Bölümlü Çalışma Alanı: 264px Palet + Geniş Ağaç */
+/* Two-pane workspace: 264px palette + tree canvas */
 
 .macro-editor-workspace {
   display: grid;
@@ -2798,7 +2790,7 @@ textarea {
   color: var(--accent);
 }
 
-/* Sağ Blok Ağacı Tuvali */
+/* Block tree canvas */
 
 .macro-canvas {
   padding: 12px;
@@ -3203,7 +3195,7 @@ body.is-dragging-block {
   color: var(--danger);
 }
 
-/* Sürüklenebilir Kompakt Parametre Penceresi & Değişken Seçici */
+/* Draggable parameter drawer & variable picker */
 
 .param-floating-window {
   position: fixed;
@@ -3955,7 +3947,7 @@ body.is-dragging-block {
   line-height: 1;
 }
 
-/* Touchpad Çerçeve İçi Çoklu Parmak ve Alt ClickPad / Özel Çizim Vitrini */
+/* In-frame multi-finger strip, ClickPad buttons, and custom drawing preview */
 .tp-filter-bar {
   display: flex;
   align-items: center;
@@ -4273,9 +4265,7 @@ body.is-dragging-block {
   margin: 0;
 }
 
-/* ============================================================
-   Dilim 2B.5 — Ayarlar ve Canlı Günlük
-   ============================================================ */
+/* Settings & live log */
 
 .settings-view {
   display: flex;
@@ -4398,7 +4388,7 @@ body.is-dragging-block {
   flex-wrap: wrap;
 }
 
-/* Pano Yuvaları 3x2 Izgara */
+/* Clipboard slots 3x2 grid */
 .clipboard-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -4454,7 +4444,7 @@ body.is-dragging-block {
   margin-top: auto;
 }
 
-/* Ses Listesi */
+/* Sound list */
 .sound-list {
   display: flex;
   flex-direction: column;
@@ -4497,7 +4487,7 @@ body.is-dragging-block {
   flex-shrink: 0;
 }
 
-/* Canlı Günlük (MacroTrace) */
+/* Live log (MacroTrace) */
 .logs-toolbar {
   display: flex;
   flex-direction: column;
@@ -4875,9 +4865,7 @@ body.is-dragging-block {
 }
 
 
-/* =========================================================
-   Hazır Taslak Paketleri (Dilim T3)
-   ========================================================= */
+/* Ready blueprint packs */
 
 .bp-page {
   display: flex;
@@ -5389,9 +5377,7 @@ body.is-dragging-block {
 }
 
 
-/* =========================================================================
-   Dilim E1.5 — Murakkaa Paspartu + Prosedürel Ebru Pervazı
-   ========================================================================= */
+/* Framed panels & pigment trim */
 
 .ebru-backdrop-canvas {
   position: fixed;
@@ -5404,7 +5390,7 @@ body.is-dragging-block {
   filter: var(--ebru-canvas-filter);
 }
 
-/* Murakkaa Paspartu: sade, tek saç-teli çerçeveli mat levhalar (çift çerçeve / köşebent yok) */
+/* Matte panels with a single hairline border */
 .surface-panel,
 .bp-pack-header,
 .bp-inspector,
@@ -5423,14 +5409,13 @@ body.is-dragging-block {
   border-color: var(--border-strong);
 }
 
-/* Köşebent çentikleri kaldırıldı */
 .bp-pack-header::after,
 .surface-panel--hero::after {
   content: none;
   display: none;
 }
 
-/* Bölüm başlıklarında incelen biz çekimi ayracı */
+/* Tapered divider beneath section headers */
 .section-title {
   display: flex;
   align-items: center;
@@ -5447,7 +5432,7 @@ body.is-dragging-block {
   background: linear-gradient(90deg, var(--cetvel-corner) 0%, var(--border-subtle) 35%, transparent 100%);
 }
 
-/* Organik battal damla mührü (çalışma modu noktaları) */
+/* Work mode status dot */
 .mode-dot {
   width: 10px;
   height: 10px;
@@ -5455,7 +5440,7 @@ body.is-dragging-block {
   box-shadow: 0 0 0 2px rgba(242, 192, 87, 0.22);
 }
 
-/* Hızlı anahtarlar: temiz kapsül kanal + üst kenar parlamalı sürgü */
+/* Toggle switches */
 .switch-track {
   width: 40px;
   height: 21px;
@@ -5488,13 +5473,8 @@ body.is-dragging-block {
 }
 
 
-/* =========================================================================
-   Dilim E2A — Murakkaa Şiraze Kuşağı + Asimetrik Atölye Tezgâhı
-   ========================================================================= */
 
-/* =========================================================================
-   Açılır-Kapanır Sol Ray (Inset Sidebar) + Murakkaa Çalışma Levhası
-   ========================================================================= */
+/* Collapsible sidebar & workspace sheet */
 
 .app-shell--inset {
   position: relative;
@@ -5657,7 +5637,7 @@ body.is-dragging-block {
   color: var(--accent);
 }
 
-/* Aktif sol sekme: Inset Sidebar tonlu arka plan + dikey vurgu şeridi */
+/* Active sidebar tab */
 .nav-item[aria-current="page"] {
   position: relative;
   background: var(--nav-active-bg);
@@ -5723,7 +5703,7 @@ body.is-dragging-block {
   background: linear-gradient(135deg, var(--bg-rail) 50%, var(--accent) 50%);
 }
 
-/* Daraltılmış 58px Ray Durumu */
+/* Collapsed rail (58px) */
 .app-shell--inset[data-collapsed="true"] .nav-rail {
   padding: 12px 7px 10px;
 }
@@ -5765,7 +5745,7 @@ body.is-dragging-block {
   font-size: 10px;
 }
 
-/* Sağ Çalışma Levhası (stacking context tuzağı olmaması için z-index verilmez) */
+/* Right workspace sheet (no z-index to avoid trapping popovers in a stacking context) */
 .shell-main {
   grid-column: 2;
   grid-row: 1;
@@ -5925,7 +5905,7 @@ body.is-dragging-block {
   box-shadow: var(--btn-shadow-active);
 }
 
-/* ASİMETRİK ATÖLYE TEZGÂHI (Genel Bakış) */
+/* Overview workbench layout */
 .overview-workbench {
   display: grid;
   grid-template-columns: minmax(0, 1.48fr) minmax(320px, 1fr);
@@ -5975,7 +5955,7 @@ body.is-dragging-block {
   color: var(--text-secondary);
 }
 
-/* CANLI MİNİ EBRU TEKNESİ */
+/* Mini touchpad preview */
 .mini-tekne-wrap {
   display: grid;
   grid-template-columns: 36px minmax(0, 1fr) 36px;
@@ -6161,7 +6141,7 @@ body.is-dragging-block {
   color: var(--text-primary);
 }
 
-/* ENVANTER KETEBESİ (Tek Satır) */
+/* Single-row summary bar */
 .stage-ketebe {
   display: flex;
   flex-wrap: wrap;
@@ -6214,7 +6194,7 @@ body.is-dragging-block {
   font-size: 11px;
 }
 
-/* SAĞ ZANAAT SÜTUNU: FİZİK RAFI + ATÖLYE DEFTERİ */
+/* Right column: quick toggles & recent events */
 .workbench-aside {
   display: grid;
   grid-template-rows: auto minmax(160px, 1fr);
@@ -6316,9 +6296,7 @@ body.is-dragging-block {
 }
 
 
-/* =========================================================================
-   Dilim E2B — Touchpad Haritası (16:10 Sakin Kitre Teknesi) & Jest Fırçası
-   ========================================================================= */
+/* Touchpad surface & gesture brush */
 
 .tp-body-row {
   grid-template-columns: 28px minmax(0, 1fr) 28px;
@@ -6351,7 +6329,7 @@ body.is-dragging-block {
   line-height: 1.1;
 }
 
-/* Boşta mat Sıcak İs teknesi + 4 köşede mikro Murakkaa pirinç çentikleri */
+/* Matte surface with corner registration ticks */
 .tp-pad-surface {
   background-color: var(--bg-basin);
   background-image:
@@ -6422,7 +6400,7 @@ body.is-dragging-block {
   );
 }
 
-/* K1–K4 Köşe Sıcak Noktaları: Dolu = Zırnık Safranı, Seçili = Firuze Oksit */
+/* Corner hotspots: assigned = saffron, selected = turquoise */
 .tp-corner {
   position: absolute;
   overflow: hidden;
@@ -6444,7 +6422,7 @@ body.is-dragging-block {
   box-shadow: 0 0 0 1px var(--accent-ring);
 }
 
-/* Seçim anında tek-atımlık pigment yayılım halkası (compositor-only, %0 boşta CPU) */
+/* One-shot selection ripple (compositor-only) */
 @keyframes ebru-ink-bloom {
   0% {
     opacity: 0.40;
@@ -6472,7 +6450,7 @@ body.is-dragging-block {
   animation: ebru-ink-bloom var(--t-bloom) var(--ease-meniscus) 1 forwards;
 }
 
-/* Büyük Jest önizleme tuvali: sakin mat Sıcak İs / Aharlı Kâğıt teknesi */
+/* Gesture preview canvas */
 .gesture-svg--basin {
   border-radius: 6px;
   background: var(--bg-basin);
@@ -6488,11 +6466,9 @@ body.is-dragging-block {
   }
 }
 
-/* =========================================================================
-   Dilim IA-1 — Şiraze/Ketebe Temizliği, Araçlar, Tek Sütun Ayarlar, Tam Ekran Tanı
-   ========================================================================= */
+/* Tools, single-column settings & diagnostics */
 
-/* Üst Şiraze Sağ: Arama (Ctrl+K) İkonu + Ayarlar İkon-Sekmesi */
+/* Top header actions: search (Ctrl+K) & settings */
 .siraze-cmd-badge {
   display: inline-flex;
   align-items: center;
@@ -6533,7 +6509,7 @@ body.is-dragging-block {
   position: relative;
 }
 
-/* Alt Ketebe Sol: Tıklanabilir Durum → Tam Ekran Tanı */
+/* Footer status link to diagnostics */
 .ketebe-status-btn {
   display: inline-flex;
   align-items: center;
@@ -6578,7 +6554,7 @@ body.is-dragging-block {
   color: var(--accent);
 }
 
-/* Yan Araçlar Kabuğu (ToolsView) */
+/* Tools shell */
 .tools-shell {
   display: flex;
   flex-direction: column;
@@ -6618,7 +6594,7 @@ body.is-dragging-block {
   color: var(--text-secondary);
 }
 
-/* Pano Modülü: Asimetrik 6 Yuvalı Şerit + Geniş Önizleme (3x2 Kart YASAK) */
+/* Clipboard module: 6-slot strip & preview */
 .clip-panel {
   display: flex;
   flex-direction: column;
@@ -6826,7 +6802,7 @@ body.is-dragging-block {
   font-size: 12.5px;
 }
 
-/* Ses Tahtası: Ses Kitaplığı vs VB-Cable Yayın Konsolu Ayrımı */
+/* Soundboard: library and virtual mic output */
 .sound-panel-wrap {
   display: flex;
   flex-direction: column;
@@ -6943,7 +6919,7 @@ body.is-dragging-block {
   color: var(--text-muted);
 }
 
-/* Ayarlar: Tek Odaklı Okuma Sütunu (max-width: 780px, 3 Dikey Bölüm) */
+/* Settings: single reading column (max-width: 780px) */
 .settings-column {
   display: flex;
   flex-direction: column;
@@ -7037,7 +7013,7 @@ body.is-dragging-block {
   border-top: 1px solid var(--border-subtle);
 }
 
-/* Tanı: Kart İçinde Kart Olmayan Tam Ekran Canlı Günlük Konsolu */
+/* Diagnostics: full-bleed live log console */
 .diag-console {
   display: flex;
   flex-direction: column;
@@ -7458,9 +7434,7 @@ body.is-dragging-block {
   flex-shrink: 0;
 }
 
-/* =========================================================================
-   Dilim IA-2 — Harita & Makrolar Açık Alt-Sekmeleri, Görsel Şablon Stüdyosu, Hafif Çekmece
-   ========================================================================= */
+/* Sub-tabs, image template studio & drawer picker */
 
 .map-view-shell {
   display: flex;
@@ -7525,7 +7499,7 @@ body.is-dragging-block {
   border-radius: 6px;
 }
 
-/* Görsel Şablon Stüdyosu (ImageTemplateLibraryPanel) */
+/* Image template studio */
 .imgtpl-shell {
   display: flex;
   flex-direction: column;
@@ -7770,7 +7744,7 @@ body.is-dragging-block {
   flex-wrap: wrap;
 }
 
-/* Hafifletilmiş BlockParamDrawer Şablon Seçicisi */
+/* Compact template picker in BlockParamDrawer */
 .tpl-compact-box {
   display: flex;
   flex-direction: column;
@@ -7799,9 +7773,7 @@ body.is-dragging-block {
   flex-wrap: wrap;
 }
 
-/* =========================================================================
-   Dilim IA-3 — Ctrl+K Komut Paleti & Runtime Koruma Şeritleri
-   ========================================================================= */
+/* Command palette (Ctrl+K) & runtime guard banners */
 
 .siraze-tab:disabled,
 .siraze-cmd-badge:disabled,
@@ -7834,7 +7806,7 @@ body.is-dragging-block {
   flex-wrap: wrap;
 }
 
-/* Komut Paleti (backdrop-filter yok, sıfır boşta GPU/CPU) */
+/* Command palette (no backdrop-filter) */
 .cmdp-backdrop {
   position: fixed;
   inset: 0;
@@ -7960,9 +7932,7 @@ body.is-dragging-block {
   color: var(--text-muted);
 }
 
-/* =========================================================================
-   Ana Ekran Dağıtım Merkezi (Hub) & Makrolar İçi Paketler Hizası
-   ========================================================================= */
+/* Overview hub & in-macro blueprint alignment */
 
 .macro-view .bp-page {
   padding: 0;
@@ -8195,9 +8165,7 @@ body.is-dragging-block {
   flex-shrink: 0;
 }
 
-/* =========================================================================
-   YÜZEY DÜZENİ KARŞILAMA SAHNESİ (Sıcak İs & Parşömen, Anti-AI-Slop)
-   ========================================================================= */
+/* Surface layout onboarding */
 .ob-root {
   position: absolute;
   inset: 0;
@@ -9080,7 +9048,7 @@ body.is-dragging-block {
   right: auto;
 }
 
-/* İnce kenar kaydırma rayları: normalde kesikli & blok boşluklarında kesik, hover'da tek parça */
+/* Thin edge scroll rails: segmented when idle, solid on hover */
 .tp-hrail {
   position: absolute;
   z-index: 6;
@@ -9724,9 +9692,7 @@ body.is-dragging-block {
   }
 }
 
-/* =========================================================================
-   Makrolar IA Redesign — 2'li Sekme, Hazır Paketler Çekmece, Ekran Hedefleri, Uygulama Grupları Modalı
-   ========================================================================= */
+/* Macros layout, blueprint drawer, screen targets & app groups modal */
 
 .alert-banner {
   transition: opacity 380ms var(--ease-ebru);
@@ -9737,7 +9703,7 @@ body.is-dragging-block {
   pointer-events: none;
 }
 
-/* Touchpad Haritası Tek Satır Araç Çubuğu + Uygulama Grupları Modalı */
+/* Touchpad map toolbar & app groups modal */
 .map-toolbar-row {
   display: flex;
   align-items: center;
@@ -9766,7 +9732,7 @@ body.is-dragging-block {
   min-height: 0;
 }
 
-/* Makrolar Üst 2'li Alt Çizgili Sekme (ortalı) + Sağda Yeni Makro */
+/* Macros top underline tabs & New Macro action */
 .macro-primary-subnav {
   position: relative;
   justify-content: center;
@@ -9793,7 +9759,7 @@ body.is-dragging-block {
   }
 }
 
-/* Makrolarım Tek Sütun Sade Satır Listesi */
+/* Macro library single-column list */
 .macro-lib-toolbar {
   display: flex;
   align-items: center;
@@ -9879,7 +9845,7 @@ body.is-dragging-block {
   margin-top: 8px;
 }
 
-/* Hazır Paketler — Dikey Paket Rayı + Tek Sütun Liste + Sağdan Açılan Çekmece */
+/* Ready packs: vertical rail, row list & right drawer */
 .bp-shell {
   position: relative;
 }
@@ -10092,7 +10058,7 @@ body.is-dragging-block {
   flex-shrink: 0;
 }
 
-/* Sağdan Kayan Bağlama Çekmecesi */
+/* Slide-over binding drawer */
 .bp-drawer-backdrop {
   position: fixed;
   inset: 0;
@@ -10186,9 +10152,7 @@ body.is-dragging-block {
   gap: 8px;
 }
 
-/* =========================================================================
-   Ekran Hedefleri (Eski Görsel Şablonlar) — Vitrin ve Çalışma Alanı
-   ========================================================================= */
+/* Screen targets (image templates) */
 
 .targets-shell {
   display: flex;
@@ -10574,9 +10538,7 @@ body.is-dragging-block {
   border-top: 1px solid var(--border-subtle);
 }
 
-/* =========================================================================
-   Sürekli Ebru Nehri Arka Planı (Makro Adımları + Bağ Listesi) & Bölge Anahtarı
-   ========================================================================= */
+/* Ambient river backdrop & zone toggle */
 
 .ebru-river-host {
   position: relative;
@@ -10868,9 +10830,7 @@ body.is-dragging-block {
   color: var(--text-muted);
 }
 
-/* =========================================================================
-   Touchpad Haritası — Yalnız Tıklanabilir Blokların Arkasında Seyrek Ebru
-   ========================================================================= */
+/* Sparse pigment traces behind clickable Touchpad Map blocks */
 
 .tp-shell--ebru {
   position: relative;
@@ -10936,7 +10896,7 @@ body.is-dragging-block {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
-/* --- Inline onboarding guide card --- */
+/* Inline onboarding guide card */
 .onboarding-guide {
   display: flex;
   flex-direction: column;
@@ -11193,7 +11153,7 @@ body.is-dragging-block {
   margin-bottom: 8px;
 }
 
-/* --- Hybrid recommendation banner on Layout screen --- */
+/* Hybrid recommendation banner on Layout screen */
 .ob-rec-banner {
   display: flex;
   flex-direction: column;
@@ -11224,7 +11184,7 @@ body.is-dragging-block {
   line-height: 1.35;
 }
 
-/* --- Sticky scrollable 3-row guide checklist --- */
+/* Sticky scrollable 3-row guide checklist */
 .guide-list-panel {
   position: sticky;
   top: 0;
@@ -11376,7 +11336,7 @@ body.is-dragging-block {
   color: var(--text-secondary);
 }
 
-/* --- Soundboard inline editor & status --- */
+/* Soundboard inline editor & status */
 .sound-row-card {
   display: flex;
   flex-direction: column;
@@ -11529,7 +11489,7 @@ body.is-dragging-block {
   gap: 4px;
 }
 
-/* --- Mission Intro Modal --- */
+/* Mission intro modal */
 .guide-intro-backdrop {
   position: fixed;
   inset: 0;

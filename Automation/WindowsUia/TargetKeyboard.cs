@@ -112,7 +112,7 @@ internal static class TargetKeyboard
             }
             Guard(true);
             if (step.Kind == WindowsStepKind.ReplaceSelection) {
-                // Seçim okunamıyorsa ya da boşsa hiçbir şey gönderilmez; yazma seçimi değiştirir.
+                // Do not send anything if the selection is unreadable or empty; typing mutates selection.
                 if (!session.TrySelection(out string selected)) throw new WindowsOperationException("Seçili metin okunamadı; gönderilmedi.");
                 if (selected.Length == 0) throw new WindowsOperationException("Seçili metin yok; gönderilmedi.");
             }

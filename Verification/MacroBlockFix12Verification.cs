@@ -3,7 +3,7 @@ using System.Reflection;
 using System.Text.Json;
 namespace CustomTouchpad;
 
-// duzeltme-12: toplu tur 1 bulguları için ekransız testler (bırakma noktaları, parametre penceresi, örnekler, menü, zamanlayıcı, günlük).
+// Headless tests for batch findings (drop targets, parameter dialog, examples, menu, timer, log).
 internal static class MacroBlockFix12Verification
 {
     private sealed class Driver : IWindowsDriver {
@@ -56,7 +56,7 @@ internal static class MacroBlockFix12Verification
         test("fix12_a_drop_position_reaches_else_arm_end_and_empty_else", () => {
             var d = Draft(); int n = d.Steps.Count;
             d.InsertIfGroup(IfHeader(d), n); d.InsertPalette(Local(d, "speech.say", ("text", "a")), n + 1); d.InsertPalette(Local(d, "speech.say", ("text", "b")), n + 3);
-            int e = d.Steps.Count; d.InsertIfGroup(IfHeader(d), e); // boş Değilse kolu: Eğer, Değilse, Eğer sonu
+            int e = d.Steps.Count; d.InsertIfGroup(IfHeader(d), e); // Empty Else branch: If, Else, End If
             using var form = Form(d, out var editor, out var service); using var _1 = editor; using var _2 = service;
             var cards = form.Sequence.Cards;
             Check(cards.Count == d.Steps.Count && cards[n + 4].Step.Kind == WindowsStepKind.EndIf && cards[n + 4].FlowHidden, "layout");
@@ -102,7 +102,7 @@ internal static class MacroBlockFix12Verification
             var d = Draft(); int n = d.Steps.Count;
             using var form = Form(d, out var editor, out var service); using var _1 = editor; using var _2 = service;
             var live = editor.DraftModel; live.InsertIfGroup(IfHeader(live), live.Steps.Count);
-            // Kartlar çizim sırasında taslaktan geride kalsa bile boyama istisna atmaz.
+            // Painting must not throw even when cards lag behind the draft.
             var cards = (System.Collections.IList)typeof(MacroBlockSequence).GetField("_cards", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(form.Sequence)!;
             while (cards.Count > n + 1) { var c = (Control)cards[^1]!; cards.RemoveAt(cards.Count - 1); form.Sequence.Controls.Remove(c); c.Dispose(); }
             Check(cards.Count < live.Steps.Count, "stale setup"); Paint(form.Sequence); form.Sequence.Sync(); Paint(form.Sequence);

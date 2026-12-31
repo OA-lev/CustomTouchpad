@@ -15,12 +15,7 @@ public enum SliderRailPhase
     Releasing
 }
 
-/// <summary>
-/// Touchpad kenar rayından kayıtlı uygulama çubuğuna tek oturumlu canlı köprü.
-/// HID iş parçacığından yalnız PushDelta çağrılır; UIA/SendInput tüketici zamanlayıcıda
-/// hız sınırlı (PointerDrag/WASAPI ~60 Hz, UIA ~20 Hz inFlight kilitli) çalışır.
-/// 300 ms paket gelmezse, Esc basılırsa veya ön plan penceresi değişirse sol tık güvenle bırakılır.
-/// </summary>
+/// <summary>Live single-session bridge from the touchpad edge rail to a saved slider. Only PushDelta runs on the HID thread; UIA/SendInput run on the consumer timer (PointerDrag/WASAPI ~60 Hz, UIA ~20 Hz with an in-flight guard). Left button is released on 300 ms idle, Esc, or foreground change.</summary>
 public sealed class SliderRailSession : IDisposable
 {
     public const int PointerIntervalMs = 16;
@@ -112,7 +107,7 @@ public sealed class SliderRailSession : IDisposable
         ArgumentNullException.ThrowIfNull(spec);
         ForceRelease();
 
-        // #45: Fixed target process must never fall back to an unrelated foreground window.
+        // Fixed target process must never fall back to an unrelated foreground window.
         IntPtr hwnd = SliderExecutionEngine.ResolveTargetWindow(_pointer, spec.ProcessName);
         if (spec.PreferredBackend != SliderBackendHint.WasapiAppVolume
             && SliderExecutionEngine.IsPinnedProcess(spec.ProcessName)
@@ -171,7 +166,7 @@ public sealed class SliderRailSession : IDisposable
                 t0Pct = LookupRecentPercent(spec.Id, now) ?? 50.0;
 
             Point startPt = SliderExecutionEngine.Lerp(p0, p1, t0Pct / 100.0);
-            // #46: Verify the actual press point is uncovered, not just the midpoint.
+            // Verify the actual press point is uncovered, not just the midpoint.
             if (hwnd != IntPtr.Zero && !_pointer.IsPointOnWindow(startPt, hwnd))
             {
                 SessionEnded?.Invoke("BarBulunamadı: slider start point is covered.");
@@ -252,7 +247,7 @@ public sealed class SliderRailSession : IDisposable
             if (_phase is SliderRailPhase.Idle or SliderRailPhase.Releasing)
                 return;
 
-            // #39: On normal release (not Esc/ForceRelease), flush remaining pending delta once.
+            // On normal release (not Esc/ForceRelease), flush remaining pending delta once.
             if (!escDown && _phase == SliderRailPhase.Active && Math.Abs(_pendingDelta) >= 1e-6 && _spec != null
                 && !(_activeBackend == SliderBackendHint.UiaRangeValue && _uiaInFlight))
             {
@@ -400,9 +395,7 @@ public sealed class SliderRailSession : IDisposable
             SessionEnded?.Invoke("");
     }
 
-    /// <summary>
-    /// Testler ve dahili zamanlayıcı tarafından çağrılan tek tüketici adımı.
-    /// </summary>
+    /// <summary>Single consumer tick invoked by the internal timer and tests.</summary>
     internal void Tick()
     {
         long now = _clockMs();
@@ -419,10 +412,10 @@ public sealed class SliderRailSession : IDisposable
             if (_phase == SliderRailPhase.Idle)
                 return;
 
-            // Watchdog: Esc, ön plan değişimi veya 300 ms paketsiz kalma
+            // Watchdog: Esc, foreground change, or 300 ms without packets
             if (_isEscPressed())
             {
-                // lock dışında ForceRelease çağır
+                // Call ForceRelease outside the lock.
                 goto ReleaseNow;
             }
             if (_activeBackend == SliderBackendHint.PointerDrag && _hwnd != IntPtr.Zero)
@@ -432,7 +425,7 @@ public sealed class SliderRailSession : IDisposable
                     _seenTargetForeground = true;
                 else if (fg != IntPtr.Zero && (_seenTargetForeground || now - _sessionStartTick >= ForegroundGraceMs))
                     goto ReleaseNow;
-                // #46: Release safely if the target window moved or resized during drag.
+                // Release safely if the target window moved or resized during drag.
                 if (_windowBoundsAtStart != Rectangle.Empty
                     && _pointer.GetWindowBounds(_hwnd, out var curBounds)
                     && curBounds != _windowBoundsAtStart)
@@ -499,7 +492,7 @@ public sealed class SliderRailSession : IDisposable
             Point targetPt = SliderExecutionEngine.Lerp(p0, p1, nextPct / 100.0);
             if (Math.Abs(targetPt.X - lastCursor.X) < 1 && Math.Abs(targetPt.Y - lastCursor.Y) < 1)
                 return;
-            // #46: Abort safely before moving if the target point is now covered.
+            // Abort safely before moving if the target point is now covered.
             if (hwnd != IntPtr.Zero && !_pointer.IsPointOnWindow(targetPt, hwnd))
             {
                 ForceRelease();
@@ -515,7 +508,7 @@ public sealed class SliderRailSession : IDisposable
             return;
         }
 
-        // UIA RangeValue (inFlight korumalı)
+        // UIA RangeValue (in-flight guarded)
         try
         {
             if (_uia.TryReadRange(spec, hwnd, out double min, out double max, out _, out _) && max > min)

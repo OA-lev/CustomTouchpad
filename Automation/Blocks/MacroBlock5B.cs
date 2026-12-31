@@ -3,8 +3,6 @@ using System.Runtime.InteropServices;
 
 namespace CustomTouchpad;
 
-// blok-5 B: mikrofon, ses çıkışı aygıtı, sesli okuma, durum sakla/geri getir, ekranda büyük yazı.
-// Aygıt, konuşucu ve pencere işleri küçük arayüzlerin arkasında durur; testler yalnız sahtelerini kullanır.
 internal interface IAudioControl
 {
     bool GetMicMute(); void SetMicMute(bool mute);
@@ -18,7 +16,7 @@ internal interface IAudioControl
 internal interface ISpeaker
 {
     IReadOnlyList<string> Voices(); string? TurkishVoice();
-    // Okuma bitene kadar bekler; iptalde susturur ve OperationCanceledException fırlatır.
+    // Blocks until speech finishes; cancels audio and throws OperationCanceledException on abort.
     void Speak(string text, string? voice, int rate, CancellationToken token);
 }
 internal interface IOverlayWindow { void Show(); void Close(); }
@@ -27,7 +25,7 @@ internal interface IMacroSpeechHost { ISpeaker Speaker { get; } }
 internal interface IMacroOverlayHost { void ShowOverlay(string text, int seconds, string size, string position); }
 internal interface IMacroStateHost { MacroStateService States { get; } }
 
-// Adlı ses durumları yalnız N çalışırken yaşar; makrolar arası ortaktır (blok-4 zamanlayıcı deposu gibi).
+// Named audio snapshots live for the process lifetime and are shared across macros.
 internal sealed class MacroStateService
 {
     internal static readonly MacroStateService Shared = new();
@@ -37,7 +35,7 @@ internal sealed class MacroStateService
     private readonly Dictionary<string, Snapshot> _items = new(StringComparer.OrdinalIgnoreCase);
     private static string Norm(string name) => name.Trim().Length == 0 ? DefaultName : name.Trim();
     private static T? Try<T>(Func<T> read, List<string> failed, string field) where T : struct { try { return read(); } catch (Exception ex) when (ex is not OperationCanceledException) { failed.Add(field); return null; } }
-    // Her alan ayrı okunur; okunamayan alan atlanır ve sayılır.
+    // Each field is read independently; unreadable fields are skipped and counted.
     internal (int Saved, IReadOnlyList<string> Unreadable) Save(string name, IAudioControl audio) {
         name = Norm(name); var failed = new List<string>();
         var snap = new Snapshot(Try(audio.GetSystemVolume, failed, "volume"), Try(audio.GetSystemMute, failed, "mute"), Try(audio.GetMicMute, failed, "microphone"), Try(audio.GetExternalBrightness, failed, "brightness"));
@@ -67,7 +65,7 @@ internal sealed class MacroStateService
     internal void Clear() { lock (_sync) _items.Clear(); }
 }
 
-// Aynı anda en çok bir kaplama: yenisi eskisini kapatıp yerine geçer. İş parçacığı sorumluluğu çağırana (arayüz iş parçacığı) aittir.
+// At most one overlay at a time (a new one replaces the previous). Caller owns UI-thread affinity.
 internal sealed class MacroOverlayManager(Func<string, int, string, string, IOverlayWindow> factory)
 {
     private IOverlayWindow? _current;
@@ -145,7 +143,7 @@ internal static class MacroBlock5B
         static Task<AutomationActionResult> Done(string message, bool sent = false) => Task.FromResult(new AutomationActionResult(AutomationStatus.Verified, message, sent));
     }
 
-    // Üç kip; sonra geri okunur, tutmazsa Uncertain.
+    // Apply mode and read back; return Uncertain if the state does not match.
     internal static AutomationActionResult MicMute(IAudioControl audio, string state) {
         if (!MicStates.Contains(state)) throw new InvalidDataException("Invalid microphone state.");
         bool want;
@@ -176,7 +174,7 @@ internal static class MacroBlock5B
         return new(AutomationStatus.Verified, $"Microphone volume set to {actual}%.", true);
     }
 
-    // Tam ad eşleşmesi; arayüz hatasında yalnız hata (soru yok), gönderim sayılmaz.
+    // Exact name match only; return error on device failure without retrying or counting as sent.
     internal static AutomationActionResult SetOutput(IAudioControl audio, string deviceName) {
         string wanted = deviceName.Trim();
         IReadOnlyList<string> devices;
@@ -205,7 +203,6 @@ internal static class MacroBlock5B
     }
 }
 
-// ---- gerçek uygulamalar (testte kullanılmaz) ----
 internal sealed class MacroOverlayForm : Form, IOverlayWindow
 {
     internal const int NoActivate = 0x08000000, Transparent = 0x00000020, ToolWindow = 0x00000080, TopMostStyle = 0x00000008;
@@ -298,7 +295,7 @@ internal sealed class RealAudioControl : IAudioControl
         [PreserveSig] int SetValue(ref PropertyKey key, ref PropVariant value);
         [PreserveSig] int Commit();
     }
-    // Belgesiz arayüz (IPolicyConfig, Vista düzeni): yalnız SetDefaultEndpoint kullanılır; öncesindeki yuvalar sıra için durur.
+    // Undocumented Vista IPolicyConfig vtable: only SetDefaultEndpoint is called; preceding slots preserve layout.
     [ComImport, Guid("F8679F50-850A-41CF-9C72-430F290290C8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IPolicyConfig
     {
@@ -333,7 +330,7 @@ internal sealed class RealAudioControl : IAudioControl
             try { return value.Type == 31 ? Marshal.PtrToStringUni(value.Data1) ?? "" : ""; } finally { PropVariantClear(ref value); }
         } finally { Release(store); }
     }
-    // Varsayılan uç noktanın IAudioEndpointVolume'u üzerinde iş yapar.
+    // Operates on the default endpoint's IAudioEndpointVolume.
     private static T OnDefault<T>(int flow, int role, Func<IAudioEndpointVolume, T> work, string missing) {
         IEnumerator? e = null; IDevice? d = null; object? v = null;
         try {
@@ -343,7 +340,7 @@ internal sealed class RealAudioControl : IAudioControl
             return work(v as IAudioEndpointVolume ?? throw new InvalidDataException("Volume control is not supported."));
         } finally { Release(v); Release(d); Release(e); }
     }
-    // Varsayılan kayıt aygıtı: Console ve Communications aynıysa bir kez.
+    // Default capture device; update once when Console and Communications match.
     private static List<string> CaptureIds() {
         IEnumerator? e = null; var ids = new List<string>();
         try {

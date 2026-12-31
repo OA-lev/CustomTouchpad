@@ -15,10 +15,7 @@ namespace CustomTouchpad;
 internal readonly record struct OcrMatchResult(bool Found, Rectangle ScreenBounds, Point ClickPoint, string MatchedText);
 internal readonly record struct OcrWordBox(string Text, double X, double Y, double Width, double Height);
 
-/// <summary>
-/// Sıfır-NuGet yerleşik Windows.Media.Ocr son çare kurtarıcısı (LibreAutomate/OcrWin10 kalıbı).
-/// Win10 OCR &lt; 50x50 kırpımları sessizce reddettiği için 2x Bicubic büyütme + &gt;= 64x64 padding uygular.
-/// </summary>
+/// <summary>Built-in Windows.Media.Ocr fallback. Upscales 2x bicubic and pads to >= 64x64 because Win10 OCR silently rejects crops smaller than 50x50.</summary>
 internal static class WinRtOcrFallback
 {
     private static readonly CompareInfo TurkishCompare = CultureInfo.GetCultureInfo("tr-TR").CompareInfo;
@@ -118,7 +115,7 @@ internal static class WinRtOcrFallback
         string[] needleTokens = trimmed.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         int k = needleTokens.Length;
 
-        // Geçiş 0: Tam sözcük ardışık pencere (tüm adayları topla; birden fazla tam eşleşme belirsizdir)
+        // Pass 0: exact contiguous word window (multiple exact hits count as ambiguous).
         if (k > 0 && words.Count >= k)
         {
             var exactStarts = new List<int>();
@@ -144,7 +141,7 @@ internal static class WinRtOcrFallback
             }
         }
 
-        // Geçiş 1: Bilinçli içerir — ardışık kelime penceresi
+        // Pass 1: substring match on a contiguous word window.
         if (k > 0 && words.Count >= k)
         {
             for (int start = 0; start <= words.Count - k; start++)
@@ -163,7 +160,7 @@ internal static class WinRtOcrFallback
             }
         }
 
-        // Geçiş 2: En kısa ardışık alt-aralık (boşluklu veya birleşik)
+        // Pass 2: shortest contiguous sub-span (spaced or joined).
         for (int len = 1; len <= words.Count; len++)
         {
             for (int start = 0; start <= words.Count - len; start++)
@@ -182,7 +179,7 @@ internal static class WinRtOcrFallback
             }
         }
 
-        // Son çare: birleşik satır metni içeriyorsa tüm satır
+        // Last resort: whole line if joined text contains the query.
         var allWords = new string[words.Count];
         for (int i = 0; i < words.Count; i++)
             allWords[i] = words[i].Text ?? "";

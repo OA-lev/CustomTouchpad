@@ -8,8 +8,8 @@ using System.Threading.Tasks;
 
 namespace CustomTouchpad;
 
-// --sound-self-test: yalnız sahte ses arka ucu; gerçek aygıta çalmaz, mikrofonu açmaz, pencere açmaz,
-// gerçek ayar dosyasına / AppData'ya dokunmaz (geçici klasör).
+// --sound-self-test: fake audio backend only; never plays to real devices, opens mic, shows UI,
+// or touches real settings / AppData (temp folder only).
 internal static class SoundVerification
 {
     private static int _failures;
@@ -453,7 +453,7 @@ internal static class SoundVerification
             var item = library.Add(box.Source("async.wav")).Item!;
             var devices = new List<SoundDevice> { new("dev-cable", "Hoparlör (VB-Audio Virtual Cable)") };
 
-            // 1) Broadcast init beklerken Dispose deadlock yaratmamalı ve oluşan çıkış bırakılmalı
+            // Dispose while Broadcast init is pending must not deadlock and must release the created output
             var bcastTcs = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
             var bcastOutputs = new List<FakeSoundOutput>();
             var bcastBoard = new SoundBoard(
@@ -472,7 +472,7 @@ internal static class SoundVerification
             Check(applyTask.Wait(2000), "ApplyAsync Dispose sonrası tamamlanmalı.");
             Check(bcastOutputs[0].Disposed && !bcastBoard.BroadcastActive, "Dispose sırasında açılan broadcast çıkışı bırakılmalı.");
 
-            // 2) InitializeAsync istisna fırlattığında çıkış bırakılmalı
+            // Output must be released when InitializeAsync throws
             var errOutputs = new List<FakeSoundOutput>();
             using (var errBoard = new SoundBoard(
                 () => library,
@@ -489,7 +489,7 @@ internal static class SoundVerification
                     "InitializeAsync hata yolunda çıkış bırakılmalı.");
             }
 
-            // 3) Monitor init beklerken Dispose deadlock yaratmamalı, monitor bırakılmalı ve PlayAsync Failed dönmeli
+            // Dispose while Monitor init is pending must not deadlock, must release monitor, and PlayAsync returns Failed
             var monTcs = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
             var monOutputs = new List<FakeSoundOutput>();
             var monBoard = new SoundBoard(
@@ -554,7 +554,7 @@ internal static class SoundVerification
             Check(board.BroadcastActive && board.GetBroadcastState().OutputReady && board.BroadcastStatus.StartsWith(SoundBoard.StatusOn, StringComparison.Ordinal),
                 "Late fault from old disposed output must not disrupt active new broadcast.");
 
-            // 2) #15 distinct microphone states
+            // 2) Distinct microphone states
             // a) Intentionally off
             var outNoMic = new FakeSoundOutput(null);
             nextCfg = outNoMic;
@@ -662,7 +662,7 @@ internal static class SoundVerification
             LastFadeMs = fadeMs;
             if (!Playing) return;
             Playing = false;
-            _owner.RaiseEnded(this); // eşzamanlı olay: SoundBoard'un yeniden girişe dayanıklılığını da sınar
+            _owner.RaiseEnded(this); // Concurrent event: also exercises SoundBoard re-entrancy
         }
 
         public void Complete()

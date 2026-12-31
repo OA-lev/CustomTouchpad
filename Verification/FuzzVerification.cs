@@ -124,7 +124,7 @@ internal static class FuzzVerification
         var tipTap = new TipTapDetector();
         var drag = new ThreeFingerDragEngine(mouseOut);
 
-        int? disabledRegion = rng.Next(4) == 0 ? rng.Next(1, 5) : null; // 5 (merkez) her zaman açık kalsın ki canlılık probu çalışsın
+        int? disabledRegion = rng.Next(4) == 0 ? rng.Next(1, 5) : null; // Keep slot 5 (center) enabled so the liveness probe runs
         contacts.IsRegionDisabled = r => disabledRegion == r;
         contacts.IsCornerPullWanted = _ => true;
         contacts.IsLongHoldAllowed = r => r == 6;
@@ -196,7 +196,7 @@ internal static class FuzzVerification
             multiFiredThisStep = false;
             multiRejectedThisStep = null;
 
-            // Zaman adımı (seyrek geri sıçrama da dahil)
+            // Time step (including occasional backward jumps)
             int rDt = rng.Next(100);
             int dt = rDt switch
             {
@@ -213,7 +213,7 @@ internal static class FuzzVerification
 
             int actionRoll = rng.Next(100);
 
-            // Rastgele harici fare müdahalesi
+            // Random external mouse interference
             if (actionRoll < 7)
             {
                 Record($"t={now} EXT_MOUSE");
@@ -223,7 +223,7 @@ internal static class FuzzVerification
                 if (cursor.IsCaptured || cursorBackend.CurrentClip != null)
                     throw new InvalidOperationException(DumpFail("Harici fare sonrası imleç yakalama serbest kalmadı."));
             }
-            // Rastgele UAC / kilit ekranı masaüstü değişimi
+            // Random UAC / lock-screen desktop switch
             else if (actionRoll < 10)
             {
                 cursorBackend.IsInputDesktopCurrent = !cursorBackend.IsInputDesktopCurrent;
@@ -232,7 +232,7 @@ internal static class FuzzVerification
                 drag.Tick(now);
                 contacts.Tick(now);
             }
-            // Rastgele mod aç/kapa veya 3-parmak sürükleme modu değiştirme
+            // Random mode toggle or 3-finger drag mode change
             else if (actionRoll < 14)
             {
                 if (rng.Next(2) == 0)
@@ -257,7 +257,7 @@ internal static class FuzzVerification
                 }
             }
 
-            // Parmak ekle/kaldır/oynat
+            // Add/lift/move finger
             int fOp = rng.Next(100);
             if (fOp < 24 && fingers.Count < 5)
             {
@@ -282,7 +282,7 @@ internal static class FuzzVerification
                 var f = fingers[i];
                 if (rng.Next(100) < 2)
                 {
-                    // Kasıtlı bozuk/sınır dışı koordinat testi
+                    // Deliberately malformed / out-of-bounds coordinates
                     f.X = rng.Next(3) switch { 0 => float.NaN, 1 => -50f, _ => 2200f };
                 }
                 else
@@ -293,10 +293,10 @@ internal static class FuzzVerification
                 if (rng.Next(25) == 0) f.Confident = !f.Confident;
             }
 
-            bool isComplete = rng.Next(20) != 0; // %5 eksik devam paketi
+            bool isComplete = rng.Next(20) != 0; // 5% truncated continuation packet
             int reportedCount = fingers.Count;
-            if (isComplete && rng.Next(40) == 0) reportedCount = Math.Max(0, fingers.Count + rng.Next(-1, 3)); // %2.5 uyumsuz count
-            IntPtr dev = rng.Next(35) == 0 ? (IntPtr)2 : (IntPtr)1; // %3 ikinci harici touchpad cihazı
+            if (isComplete && rng.Next(40) == 0) reportedCount = Math.Max(0, fingers.Count + rng.Next(-1, 3)); // 2.5% mismatched count
+            IntPtr dev = rng.Next(35) == 0 ? (IntPtr)2 : (IntPtr)1; // 3% second external touchpad device
 
             bool hasBtn = rng.Next(5) == 0;
             bool leftBtn = hasBtn && rng.Next(3) == 0;
@@ -315,7 +315,7 @@ internal static class FuzzVerification
             if (dev == router.SelectedDevice && isComplete && fingers.Count > maxFingersSinceAllUp)
                 maxFingersSinceAllUp = fingers.Count;
 
-            // Seçili cihaz + üretim hattı sırası (AppRuntime.AcceptReport ile birebir)
+            // Selected device + production pipeline order (matches AppRuntime.AcceptReport)
             if (dev == router.SelectedDevice)
                 clickGuard.Observe(frame, now);
 
@@ -343,12 +343,12 @@ internal static class FuzzVerification
                 contacts.Tick(now);
             }
 
-            // ClickGuard karar metotları hiçbir zaman exception atmamalı
+            // ClickGuard decision methods must never throw
             _ = TouchpadClickGuard.ShouldBlockMove(true, false, IntPtr.Zero, fingers.Count == 1, prevLeftBtn || prevRightBtn,
                 clickGuard.LastContactAt, now - 1000, now - 2000, now);
             _ = TouchpadClickGuard.ShouldBlockPress(true, false, IntPtr.Zero, clickGuard.LastContactAt, now);
 
-            // ADIM SONU DEĞİŞMEZLERİ (INVARIANTS)
+            // Step invariants
             if (drag.IsButtonHeld != (mouseOut.NetHeld == 1))
                 throw new InvalidOperationException(DumpFail($"Sanal sol tuş uyumsuzluğu: drag.IsButtonHeld={drag.IsButtonHeld}, mouseOut.NetHeld={mouseOut.NetHeld}"));
             if (consumedByDrag && (multiFiredThisStep || tipTapFiredThisStep))
@@ -361,7 +361,7 @@ internal static class FuzzVerification
                 maxFingersSinceAllUp = 0;
         }
 
-        // OTURUM SONU TOPARLANMA & TAKILI DURUM YOKLAMASI (Zero Stuck State)
+        // End-of-session recovery and stuck-state check
         cursorBackend.IsInputDesktopCurrent = true;
         router.Enabled = true;
         contacts.Enabled = true;
@@ -393,7 +393,7 @@ internal static class FuzzVerification
         if (cursor.IsCaptured || cursorBackend.CurrentClip != null)
             throw new InvalidOperationException(DumpFail($"Oturum sonu kilitli imleç: captured={cursor.IsCaptured}, clip={cursorBackend.CurrentClip}"));
 
-        // CANLILIK PROBU (Zombie Check): Temiz bir merkez tap kesinlikle geri algılanmalı
+        // Liveness probe (zombie check): a clean center tap must still be recognized
         lastCompletedKind = null;
         now += 100;
         var downProbe = new TouchpadReport(primaryDev, new List<TouchpadContact> { new(9999, new PointF2D(750, 450), true, true) }, 1, false, false, false, true);
@@ -418,7 +418,7 @@ internal static class FuzzVerification
 
     private static int RunGeometryAndRecognizerFuzz(Random rng)
     {
-        // Basit bir V şablonu ile GestureRecognizerV2 + TouchpadExtras'ı uç/bozuk girdilerle sına
+        // Exercise GestureRecognizerV2 + TouchpadExtras with edge/malformed inputs using a simple V template
         var vPoints = new List<PointF2D>();
         for (int i = 0; i <= 20; i++)
         {

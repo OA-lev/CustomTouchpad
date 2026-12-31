@@ -419,7 +419,7 @@ internal sealed class TouchpadMapAdapter
         });
     }
 
-    // DEPRECATED / DEACTIVATED (legacy App Groups — kept for backward compatibility)
+    // Legacy App Groups — kept for backward compatibility.
     private Task<object?> SaveClassAsync(JsonElement? payload)
     {
         var obj = RequireObject(payload, "App group data is required.");
@@ -458,7 +458,7 @@ internal sealed class TouchpadMapAdapter
         return Task.FromResult<object?>(new { savedId = cls.Id, snapshot = BuildSnapshot() });
     }
 
-    // DEPRECATED / DEACTIVATED (legacy App Groups — kept for backward compatibility)
+    // Legacy App Groups — kept for backward compatibility.
     private Task<object?> DeleteClassAsync(JsonElement? payload)
     {
         var obj = RequireObject(payload, "App group ID is required.");
@@ -469,7 +469,7 @@ internal sealed class TouchpadMapAdapter
         return Task.FromResult<object?>(new { snapshot = BuildSnapshot() });
     }
 
-    // DEPRECATED / DEACTIVATED (legacy App Groups — kept for backward compatibility)
+    // Legacy App Groups — kept for backward compatibility.
     private Task<object?> RemoveClassMemberAsync(JsonElement? payload)
     {
         var obj = RequireObject(payload, "App group member data is required.");
@@ -487,7 +487,7 @@ internal sealed class TouchpadMapAdapter
         return Task.FromResult<object?>(new { snapshot = BuildSnapshot() });
     }
 
-    // DEPRECATED / DEACTIVATED (legacy App Groups — kept for backward compatibility)
+    // Legacy App Groups — kept for backward compatibility.
     private Task<object?> SaveTemplateAsync(JsonElement? payload)
     {
         var obj = RequireObject(payload, "Taslak verisi bekleniyor.");
@@ -527,7 +527,7 @@ internal sealed class TouchpadMapAdapter
         return Task.FromResult<object?>(new { savedId = template.Id, snapshot = BuildSnapshot() });
     }
 
-    // DEPRECATED / DEACTIVATED (legacy App Groups — kept for backward compatibility)
+    // Legacy App Groups — kept for backward compatibility.
     private Task<object?> DeleteTemplateAsync(JsonElement? payload)
     {
         var obj = RequireObject(payload, "Draft ID is required.");

@@ -84,14 +84,14 @@ public sealed record ContextCondition(ContextKind Kind = ContextKind.Global, App
     internal string Key => Kind == ContextKind.Global ? "global" : Kind == ContextKind.ForegroundApplication ? "app:" + Application?.Key : "class:" + ClassId;
     public override string ToString() => Kind == ContextKind.Global ? "Always" : Kind == ContextKind.ForegroundApplication ? "When app is in front: " + Application : "When app group is in front: " + ClassId;
 }
-// DEPRECATED / DEACTIVATED (legacy App Groups — kept only for backward compatibility with existing profiles and tests)
+// Legacy App Groups — kept for backward compatibility.
 public sealed class ApplicationClass
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string Name { get; set; } = "";
     public List<ApplicationIdentity> Members { get; set; } = new();
 }
-// DEPRECATED / DEACTIVATED (legacy App Groups — kept only for backward compatibility with existing profiles and tests)
+// Legacy App Groups — kept for backward compatibility.
 public sealed class MacroTemplate
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
@@ -160,9 +160,9 @@ public sealed class ProfileDocument
     [JsonRequired] public List<BindingDefinition> Bindings { get; set; } = new();
     [JsonRequired] public List<MigrationSource> Sources { get; set; } = new();
     [JsonRequired] public Dictionary<string, string> MigrationIds { get; set; } = new();
-    // DEPRECATED / DEACTIVATED (legacy App Groups — kept only for backward compatibility with existing profiles and tests)
+    // Legacy App Groups — kept for backward compatibility.
     public List<ApplicationClass> Classes { get; set; } = new();
-    // DEPRECATED / DEACTIVATED (legacy App Groups — kept only for backward compatibility with existing profiles and tests)
+    // Legacy App Groups — kept for backward compatibility.
     public List<MacroTemplate> Templates { get; set; } = new();
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<MacroGroup>? MacroGroups { get; set; }

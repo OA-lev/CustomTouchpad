@@ -54,12 +54,12 @@ internal static class SliderVerification
             {
                 int w = 400, h = 200;
                 var pixels = new byte[w * h * 4];
-                // Arka plan: nötr koyu gri (30)
+                // Background: neutral dark gray (30)
                 for (int i = 0; i < pixels.Length; i += 4)
                 {
                     pixels[i] = 30; pixels[i + 1] = 30; pixels[i + 2] = 30; pixels[i + 3] = 255;
                 }
-                // P0=(120,100) solunda yüksek kontrastlı statik ikon (x=86..106, y=88..112)
+                // High-contrast static icon left of P0=(120,100) (x=86..106, y=88..112)
                 for (int y = 88; y < 112; y++)
                 {
                     for (int x = 86; x < 106; x++)
@@ -77,10 +77,10 @@ internal static class SliderVerification
                 check(spec.Orientation == SliderOrientation.Horizontal, "yatay yön algılanmalı");
                 check(spec.VisualTrack != null, "otomatik çapa üretilmeli");
                 check(spec.HoverWake != null, "uyandırma noktası kaydedilmeli");
-                // DIP normalizasyonu: ray uzunluğu 140px / 1.5 = ~93.33 DIP
+                // DIP normalization: track length 140 px / 1.5 = ~93.33 DIP
                 double trackDip = spec.EdgeFallback.EndDxDip - spec.EdgeFallback.StartDxDip;
                 check(Math.Abs(trackDip - (140.0 / 1.5)) < 0.2, $"DIP ray uzunluğu yanlış: {trackDip}");
-                // Çapa start ofseti pozitif (çapa P0'ın solunda olduğu için)
+                // Positive start offset because anchor sits left of P0
                 check(spec.VisualTrack!.StartOffsetXDip > 0, "çapa P0'ın solunda olmalı (bar içi dışlandı)");
             }
             finally
@@ -118,7 +118,7 @@ internal static class SliderVerification
                 check(store.Get(spec.Id)?.UiaWriteBroken == true, "depoya UiaWriteBroken yazılmalı");
                 check(ptr.Clicks.Count == 1, "tam 1 tıklama yapılmalı");
 
-                // Örtülü pencerede kör tıklama yapmadan iptal etmeli
+                // Must cancel without blind clicking on an occluded window
                 ptr.PointVisible = false;
                 ptr.Clicks.Clear();
                 var blocked = engine.ExecuteAsync(store.Get(spec.Id)!, SliderActionMode.SetAbsolute, 30, true, allowBlindFallback: true, CancellationToken.None).GetAwaiter().GetResult();
@@ -158,13 +158,13 @@ internal static class SliderVerification
                 check(session.Begin(spec, sensitivity: 1.0, restoreCursor: true, autoTimer: false), "oturum başlamalı");
                 check(ptr.LeftDownCount == 1 && session.IsPointerDown, "Priming tek LeftDown yapmalı");
 
-                // Ölü bölge testi (< 0.3%)
+                // Dead zone (< 0.3%)
                 int movesBefore = ptr.Moves.Count;
                 session.PushDelta(0.1);
                 session.Tick();
                 check(ptr.Moves.Count == movesBefore, "ölü bölgedeki mikro delta gönderilmemeli");
 
-                // Delta birleştirme testi: 3 paket -> tek Move
+                // Delta coalescing: 3 packets -> single Move
                 session.PushDelta(5);
                 session.PushDelta(5);
                 session.PushDelta(10);
@@ -172,7 +172,7 @@ internal static class SliderVerification
                 check(ptr.Moves.Count == movesBefore + 1, "birleşen deltalar tek Move üretmeli");
                 check(Math.Abs(session.CurrentPercent - 70.1) < 0.2, $"beklenen ~70.1%, gelen {session.CurrentPercent}");
 
-                // 300 ms Watchdog zorunlu LeftUp bırakmalı
+                // 300 ms watchdog must force LeftUp
                 now += 350;
                 session.Tick();
                 check(session.Phase == SliderRailPhase.Idle, "Watchdog oturumu kapatmalı");
@@ -309,7 +309,7 @@ internal static class SliderVerification
             {
                 var store = new SliderTargetStore(Path.Combine(dir, "sliders.json"));
 
-                // #45: Fixed process missing must NOT fall back to unrelated foreground window (99).
+                // Fixed process missing must not fall back to unrelated foreground window (99).
                 var pinnedSpec = new SliderTargetSpec(
                     Id: "s-pinned", Name: "Pinned", ProcessName: "Spotify", WindowClass: null,
                     Orientation: SliderOrientation.Horizontal, PreferredBackend: SliderBackendHint.UiaRangeValue,
@@ -332,7 +332,7 @@ internal static class SliderVerification
                 var res45Auto = eng45.ExecuteAsync(autoSpec, SliderActionMode.SetAbsolute, 75, false, false, CancellationToken.None).GetAwaiter().GetResult();
                 check(res45Auto.Success && Math.Abs(uia45.Current - 75) < 0.01, "#45: Foreground-following slider must still write foreground window.");
 
-                // #37: Small range 0..1 stuck at 0.20 must NOT validate 0.60 with tolerance 0.02; verified write must still re-read.
+                // Small range 0..1 stuck at 0.20 must not validate 0.60 with tolerance 0.02; verified write must still re-read.
                 var smallSpec = autoSpec with { Id = "s-small" };
                 store.Save(smallSpec);
                 var uiaSmall = new FakeSliderUia { Min = 0, Max = 1, Current = 0.20, SwallowWrites = true, Bounds = new Rectangle(10, 10, 200, 20) };
@@ -350,7 +350,7 @@ internal static class SliderVerification
                 check(Math.Abs(SliderExecutionEngine.ComputeRangeTolerance(-50, 50) - 2.0) < 1e-6, "#37: Negative-start range tolerance must scale with span.");
                 check(SliderExecutionEngine.ComputeRangeTolerance(0, 10, 1.0) > 0.5, "#37: Stepped slider smallChange tolerance must apply.");
 
-                // #38: Two-anchor track missing second anchor must fail; single-anchor & reversed track still resolve.
+                // Two-anchor track missing second anchor must fail; single-anchor and reversed track still resolve.
                 var twoAnchorSpec = new SliderTargetSpec(
                     Id: "s-2a", Name: "TwoAnchor", ProcessName: "", WindowClass: null,
                     Orientation: SliderOrientation.Horizontal, PreferredBackend: SliderBackendHint.PointerDrag,
@@ -366,7 +366,7 @@ internal static class SliderVerification
                 check(eng38.TryResolveEndpoints(singleReversed, (IntPtr)10, allowBlindFallback: false, out var rp0, out var rp1, out _) && rp0.X == 180 && rp1.X == 100,
                     "#38: Single-anchor reversed track must still resolve accurately.");
 
-                // #40: Zero relative change emits zero pointer/wheel/move actions; absolute 0% still clicks.
+                // Zero relative change emits zero pointer/wheel/move actions; absolute 0% still clicks.
                 var ptr40 = new FakeSliderPointer { Hwnd = (IntPtr)10, WindowBounds = new Rectangle(0, 0, 400, 300) };
                 var uia40 = new FakeSliderUia { Bounds = Rectangle.Empty };
                 var eng40 = new SliderExecutionEngine(uia40, ptr40, onlyStartAnchors, () => store, (_, _) => Task.CompletedTask);
@@ -376,7 +376,7 @@ internal static class SliderVerification
                 var absZero = eng40.ExecuteAsync(singleReversed, SliderActionMode.SetAbsolute, 0.0, false, false, CancellationToken.None).GetAwaiter().GetResult();
                 check(absZero.Success && ptr40.Clicks.Count == 1, "#40: SetAbsolute(0) must still send click.");
 
-                // #39: Normal End() flushes pending delta (+12 from 20 -> 32); ForceRelease() drops it (stays 20).
+                // Normal End() flushes pending delta (+12 from 20 -> 32); ForceRelease() drops it (stays 20).
                 var uia39 = new FakeSliderUia { Min = 0, Max = 100, Current = 20, Bounds = new Rectangle(10, 10, 200, 20) };
                 var uiaSpec39 = autoSpec with { Id = "s-39", UiaWriteVerified = true, UiaWriteBroken = false };
                 store.Save(uiaSpec39);
@@ -407,7 +407,7 @@ internal static class SliderVerification
                     sessDrag39.ForceRelease();
                 }
 
-                // #46: Covered start point rejects Begin (mid visible at X=200, startPt covered at X=140).
+                // Covered start point rejects Begin (mid visible at X=200, startPt covered at X=140).
                 var coveredPtr46 = new FakeSliderPointer
                 {
                     Hwnd = (IntPtr)10,

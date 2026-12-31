@@ -7,9 +7,7 @@ using System.Text.Json;
 
 namespace CustomTouchpad;
 
-// blok-5 C: pencere durumu, pencere kapatma, çalışma alanı (yerleşim sakla / hazırla).
-// Gerçek pencere işleri IWorkspace arkasındadır; testler yalnız sahtesini kullanır. Yerleşim verisi layout.save adımının
-// kendi argümanında (entries) durur, yani makronun kendi JSON'una yazılır; ayrı dosya ve yeni model alanı yoktur.
+// Layout data lives inline in the layout.save step's entries argument (no sidecar file or model field).
 internal sealed record WorkWindow(long Handle, int ProcessId, string ExePath, string Title, string? Aumid = null);
 internal sealed record WorkMonitor(string Name, Rectangle Work, bool Primary);
 internal interface IWorkspace
@@ -24,7 +22,7 @@ internal interface IWorkspace
     void Maximize(long handle);
     void Restore(long handle);
     void SetTopmost(long handle, bool topmost);
-    // Kapatma isteği gönderildi mi (UIA WindowPattern.Close; yoksa WM_CLOSE). Zorla sonlandırma yoktur.
+    // Sends UIA WindowPattern.Close, falling back to WM_CLOSE; never force-kills.
     bool RequestClose(long handle);
     IReadOnlyList<WorkWindow> VisibleWindows();
     IReadOnlyList<WorkMonitor> Monitors();
@@ -33,7 +31,7 @@ internal interface IWorkspace
 }
 internal interface IMacroWorkspaceHost { IWorkspace Workspace { get; } }
 
-// Kayıtlı yerleşim satırı: exe yolu, başlıkta geçen metin (boş olabilir), monitör adı, çalışma alanına göre oransal dikdörtgen, durum, opsiyonel UWP AUMID.
+// Saved layout entry: exe path, optional title substring, monitor name, work-area ratio rect, state, optional UWP AUMID.
 internal sealed record LayoutEntry(string exe, string title, string monitor, double x, double y, double w, double h, string state, string? aumid = null);
 
 internal static class MacroBlock5C
@@ -54,7 +52,6 @@ internal static class MacroBlock5C
     };
     internal static bool Handles(string id) => Commands.Any(c => c.Id == id);
 
-    // ---- yerleşim verisi ----
     internal static string EntriesJson(IEnumerable<LayoutEntry> entries) => JsonSerializer.Serialize(entries.ToArray(), Compact);
     internal static LayoutEntry[] ParseEntries(string json) {
         try { return JsonSerializer.Deserialize<LayoutEntry[]>(json) ?? throw new InvalidDataException("Layout is empty."); }
@@ -89,7 +86,6 @@ internal static class MacroBlock5C
         return null;
     }
 
-    // ---- yakalama (düzenleme anında, kayıt penceresi) ----
     internal static LayoutEntry Capture(IWorkspace ws, IWindowPlacement place, WorkWindow window, bool includeTitle) {
         if (window.ProcessId == ws.OwnProcessId) throw new InvalidDataException("CustomTouchpad's own window cannot be added to a layout.");
         if (!ws.Exists(window.Handle)) throw new InvalidDataException("Window no longer exists: " + window.Title);
@@ -105,7 +101,7 @@ internal static class MacroBlock5C
         }
         return new LayoutEntry(window.ExePath, includeTitle ? window.Title : "", monitor.Name, x, y, w, h, maximized ? "büyük" : "normal", window.Aumid);
     }
-    // Aynı uygulamanın birden çok görünür penceresi varsa ayırt etmek için başlık da saklanır.
+    // Store the title when multiple visible windows share the same executable.
     internal static LayoutEntry[] CaptureAll(IWorkspace ws, IWindowPlacement place, IEnumerable<WorkWindow> chosen) {
         var all = ws.VisibleWindows(); var list = new List<LayoutEntry>();
         foreach (var window in chosen) list.Add(Capture(ws, place, window, all.Count(o => SameApp(o, window.ExePath, window.Aumid)) > 1));
@@ -114,7 +110,6 @@ internal static class MacroBlock5C
         return list.ToArray();
     }
 
-    // ---- window.state ----
     internal static async Task<AutomationActionResult> SetState(IWorkspace ws, long handle, string state, CancellationToken token) {
         if (ws.ProcessOf(handle) == ws.OwnProcessId) throw new InvalidDataException("CustomTouchpad's own window cannot be modified.");
         if (!ws.Exists(handle)) throw new WindowsOperationException("Window no longer exists; state was not changed.");
@@ -132,7 +127,7 @@ internal static class MacroBlock5C
                 case "üstte tut": ws.SetTopmost(handle, true); break;
                 default: ws.SetTopmost(handle, false); break;
             }
-            // Geri okuma: durum değişimi eşzamansız olabilir; en çok ~1 sn beklenir.
+            // Poll up to ~1 s because window state transitions can be asynchronous.
             for (int i = 0; i < 10; i++) {
                 token.ThrowIfCancellationRequested();
                 if (ok()) return new(AutomationStatus.Verified, "Window state updated: " + state, true);
@@ -144,7 +139,6 @@ internal static class MacroBlock5C
         }
     }
 
-    // ---- window.close ----
     internal static async Task<AutomationActionResult> Close(IWorkspace ws, long handle, CancellationToken token) {
         if (ws.ProcessOf(handle) == ws.OwnProcessId) throw new InvalidDataException("CustomTouchpad's own window cannot be closed.");
         if (!ws.Exists(handle)) return new(AutomationStatus.Verified, "Window is already closed", false);
@@ -159,11 +153,10 @@ internal static class MacroBlock5C
             var step = TimeSpan.FromMilliseconds(100);
             await ws.Delay(step, token).ConfigureAwait(false); waited += step;
         }
-        // Kaydetme sorusu çıkmış olabilir; makro ona dokunmaz, başarısızlık da değildir.
+        // Window may have raised a save prompt; leave it open and do not treat as failure.
         return ws.Exists(handle) ? new(AutomationStatus.Uncertain, "Window did not close (a save prompt may be open)", true) : new(AutomationStatus.Verified, "Window closed", true);
     }
 
-    // ---- layout.apply ----
     internal static Func<string, string?> ResolveUwpAumidByTitle { get; set; } = DefaultResolveUwpAumidByTitle;
     private static string? DefaultResolveUwpAumidByTitle(string title) {
         if (string.IsNullOrWhiteSpace(title)) return null;
@@ -239,7 +232,7 @@ internal static class MacroBlock5C
                 while (waited < LaunchWait) {
                     token.ThrowIfCancellationRequested();
                     fresh = Candidates().Where(w => !before.Contains(w.Handle)).ToList();
-                    if (fresh.Count >= 1) { await ws.Delay(TimeSpan.FromMilliseconds(250), token).ConfigureAwait(false); fresh = Candidates().Where(w => !before.Contains(w.Handle)).ToList(); break; } // ikinci pencere hemen ardından belirebilir
+                    if (fresh.Count >= 1) { await ws.Delay(TimeSpan.FromMilliseconds(250), token).ConfigureAwait(false); fresh = Candidates().Where(w => !before.Contains(w.Handle)).ToList(); break; } // Secondary window may appear shortly after.
                     var step = TimeSpan.FromMilliseconds(250); await ws.Delay(step, token).ConfigureAwait(false); waited += step;
                 }
                 if (fresh.Count == 1) { handle = fresh[0].Handle; wasLaunched = true; }
@@ -269,7 +262,6 @@ internal static class MacroBlock5C
         return new(placed > 0 && unverified == 0 ? AutomationStatus.Verified : AutomationStatus.Uncertain, message, sent);
     }
 
-    // ---- çalıştırma ----
     internal static async Task<AutomationActionResult> Execute(AutomationStep step, SystemCommandCall c, MacroValues values, IMacroLocalHost host, MacroWindowContext? context, CancellationToken token) {
         string A(string key, string fallback = "") => c.Args.GetValueOrDefault(key, fallback) is { Length: > 0 } v ? v : fallback;
         token.ThrowIfCancellationRequested();
@@ -299,7 +291,6 @@ internal static class MacroBlock5C
     }
 }
 
-// Gerçek Win32 uygulaması. Yalnız çalışan N içinde kullanılır; testler dokunmaz.
 internal sealed class Win32Workspace : IWorkspace
 {
     internal static readonly Win32Workspace Instance = new();
@@ -381,7 +372,7 @@ internal sealed class Win32Workspace : IWorkspace
         var list = new List<WorkWindow>(); var paths = new Dictionary<uint, string?>();
         EnumWindows((h, _) => {
             if (list.Count >= 512) return false;
-            if (!IsWindowVisible(h) || Win32SharedNative.GetWindow(h, 4) != IntPtr.Zero || (GetWindowLong(h, -20) & 0x80) != 0) return true; // sahipli ve araç pencereleri değil
+            if (!IsWindowVisible(h) || Win32SharedNative.GetWindow(h, 4) != IntPtr.Zero || (GetWindowLong(h, -20) & 0x80) != 0) return true; // skip owned and tool windows
             if (DwmGetWindowAttribute(h, 14, out int cloaked, 4) == 0 && cloaked != 0) return true;
             int length = GetWindowTextLength(h); if (length <= 0) return true;
             var text = new StringBuilder(length + 2); GetWindowText(h, text, text.Capacity);

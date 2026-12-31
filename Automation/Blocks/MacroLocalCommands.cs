@@ -136,7 +136,7 @@ internal sealed class DesktopMacroLocalHost : IMacroLocalHost, IMacroClipboardHo
     public IAudioControl Audio => RealAudioControl.Instance;
     public ISpeaker Speaker => SapiSpeaker.Instance;
     public MacroStateService States => MacroStateService.Shared;
-    // Kaplama makroyu bekletmez; aynı anda en çok bir tane, öndeki pencerenin monitöründe.
+    // Non-blocking overlay; at most one visible at a time on the foreground window's monitor.
     private static readonly MacroOverlayManager Overlays = new((text, seconds, size, position) => {
         var work = Screen.FromHandle(Win32SharedNative.GetForegroundWindow()).WorkingArea;
         return new MacroOverlayForm(text, seconds, size, position, work, w => Overlays!.Closed(w));

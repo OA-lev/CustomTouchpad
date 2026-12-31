@@ -68,31 +68,31 @@ function EmptyShowcaseIllustration() {
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
     >
-      {/* Uygulama penceresi şeması */}
+      {/* Application window wireframe */}
       <rect x="28" y="20" width="248" height="148" rx="10" fill="var(--bg-canvas)" stroke="var(--border-strong)" stroke-width="1.5" />
       <line x1="28" y1="46" x2="276" y2="46" stroke="var(--border-subtle)" stroke-width="1.2" />
       <circle cx="44" cy="33" r="3" fill="var(--border-strong)" />
       <circle cx="56" cy="33" r="3" fill="var(--border-strong)" />
       <circle cx="68" cy="33" r="3" fill="var(--border-strong)" />
 
-      {/* Pencere içi sade şema satırları */}
+      {/* Schematic rows inside the window */}
       <rect x="46" y="64" width="110" height="10" rx="5" fill="var(--bg-hover)" />
       <rect x="46" y="84" width="150" height="8" rx="4" fill="var(--bg-hover)" opacity="0.7" />
       <rect x="46" y="100" width="90" height="8" rx="4" fill="var(--bg-hover)" opacity="0.55" />
       <rect x="46" y="128" width="66" height="22" rx="5" fill="var(--bg-hover)" opacity="0.65" />
 
-      {/* Hedef buton [ + ] */}
+      {/* Target button [ + ] */}
       <rect x="172" y="114" width="76" height="32" rx="6" fill="var(--bg-elevated)" stroke="var(--border-strong)" stroke-width="1.2" />
       <path d="M210 124v12M204 130h12" stroke="var(--text-primary)" stroke-width="2" stroke-linecap="round" />
 
-      {/* Safran kesikli kırpma çerçevesi */}
+      {/* Dashed crop frame */}
       <rect x="164" y="106" width="92" height="48" rx="8" fill="var(--accent-soft)" stroke="var(--accent-ink)" stroke-width="1.75" stroke-dasharray="5 4" />
       <path d="M164 114v-8h8M248 106h8v8M256 146v8h-8M172 154h-8v-8" stroke="var(--accent-ink)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
 
-      {/* Bağlantı çizgisi */}
+      {/* Connector line */}
       <path d="M254 116 L284 94" stroke="var(--accent-ink)" stroke-width="1.5" stroke-dasharray="3 3" opacity="0.7" />
 
-      {/* 3x Büyüteç merceği */}
+      {/* 3x magnifier lens */}
       <circle cx="298" cy="76" r="36" fill="var(--bg-surface)" stroke="var(--accent-ink)" stroke-width="2" />
       <circle cx="298" cy="76" r="30" fill="var(--bg-canvas)" stroke="var(--border-subtle)" stroke-width="1" />
       <rect x="278" y="65" width="40" height="22" rx="5" fill="var(--accent-soft)" stroke="var(--accent-ink)" stroke-width="1.2" />
@@ -325,7 +325,7 @@ export function ImageTemplateLibraryPanel({
 
   return (
     <div class="targets-shell">
-      {/* Üst Başlık Çubuğu */}
+      {/* Header bar */}
       <header class="targets-header">
         <div class="targets-header-left">
           {canReturnToEditor && onReturnToEditor ? (
@@ -390,7 +390,7 @@ export function ImageTemplateLibraryPanel({
           <p class="targets-showcase-copy">{t("macro.img.loading")}</p>
         </div>
       ) : items.length === 0 ? (
-        /* Boş Durum Vitrin Sahnesi */
+        /* Empty-state showcase */
         <section class="surface-panel targets-empty-showcase" aria-label={t("macro.img.overviewAria")}>
           <EmptyShowcaseIllustration />
           <h3 class="targets-showcase-title">{t("macro.img.emptyTitle")}</h3>
@@ -415,9 +415,9 @@ export function ImageTemplateLibraryPanel({
           </div>
         </section>
       ) : (
-        /* 2 Sütunlu Dolu Çalışma Alanı */
+        /* Two-column populated workspace */
         <div class="targets-workbench">
-          {/* Sol Sütun: Arama + 2 Sütunlu Hedef Kart Izgarası */}
+          {/* Left column: search and 2-column target card grid */}
           <div class="targets-grid-col">
             <input
               type="search"
@@ -474,7 +474,7 @@ export function ImageTemplateLibraryPanel({
             </div>
           </div>
 
-          {/* Sağ Denetçi: 340px */}
+          {/* Right inspector (340px) */}
           <aside class="surface-panel targets-inspector" aria-label={t("macro.img.inspectorAria")}>
             {!selected ? (
               <div class="tp-empty-note">{t("macro.img.selectPrompt")}</div>

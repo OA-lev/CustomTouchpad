@@ -29,11 +29,11 @@ internal static class WindowsFixture
         var menu = new MenuStrip { Name = "fixtureMenu" }; var operations = new ToolStripMenuItem("İşlemler") { Name = "fixtureMenuRoot" };
         var menuItem = new ToolStripMenuItem("Mesajı değiştir") { Name = "fixtureMenuAction" }; menuItem.Click += (_, _) => status.Text = "menu-clicked";
         operations.DropDownItems.Add(menuItem); menu.Items.Add(operations); form.MainMenuStrip = menu;
-        // Scenario 1a/1b controls. Screen positions are published so the live test selects popup
+        // Popup scenario controls. Screen positions are published so the live test selects popup
         // elements the same way a user does (by point), not by hand-written selectors.
         var openDialog = new Button { Name = "fixtureOpenDialog", Text = "Diyalog aç", Bounds = new Rectangle(465, 280, 130, 38) };
         var openSecond = new Button { Name = "fixtureOpenSecond", Text = "İkinci pencere", Bounds = new Rectangle(615, 280, 130, 38) };
-        // Scenario 1c: a button that only exists 1.5 s after it is requested, like content loaded later by an app.
+        // Delayed element: a button that only exists 1.5 s after it is requested, like content loaded later by an app.
         var lateCreate = new Button { Name = "fixtureLateCreate", Text = "Geç öğe oluştur", Bounds = new Rectangle(465, 330, 130, 38) };
         Button? late = null;
         using var lateTimer = new System.Windows.Forms.Timer { Interval = 1500 };
@@ -45,14 +45,14 @@ internal static class WindowsFixture
             form.Controls.Add(late);
         };
         lateCreate.Click += (_, _) => { if (late == null) lateTimer.Start(); };
-        // Scenario 1d: an element that can be hidden after recording, a long list whose items start scrolled out,
+        // Visibility/scroll/occlusion: an element that can be hidden after recording, a long list whose items start scrolled out,
         // and a top-most overlay that covers the window (occlusion, not invisibility).
         var hideable = new Button { Name = "fixtureHideable", Text = "Gizlenebilir", Bounds = new Rectangle(24, 420, 130, 36) };
         hideable.Click += (_, _) => status.Text = "hideable-clicked";
         var longList = new ListBox { Name = "fixtureLongList", AccessibleName = "Uzun liste", Bounds = new Rectangle(465, 380, 280, 90) };
         for (int index = 1; index <= 60; index++) longList.Items.Add("öğe " + index);
         Form? overlay = null;
-        // Scenario 1e: indistinguishable buttons (no Name/AutomationId, same text, same parent), the same text
+        // Ambiguity: indistinguishable buttons (no Name/AutomationId, same text, same parent), the same text
         // inside differently titled groups, and a unique button that later gets an identical twin.
         var saveA = new Button { Text = "Kaydet", Bounds = new Rectangle(24, 480, 110, 34) }; saveA.Click += (_, _) => status.Text = "save-a";
         var saveB = new Button { Text = "Kaydet", Bounds = new Rectangle(150, 480, 110, 34) }; saveB.Click += (_, _) => status.Text = "save-b";
@@ -65,7 +65,7 @@ internal static class WindowsFixture
         var leftGroup = Group("Sol grup", 290, "apply-left"); var rightGroup = Group("Sağ grup", 475, "apply-right");
         var send = new Button { Text = "Gönder", Bounds = new Rectangle(24, 530, 110, 34) }; send.Click += (_, _) => status.Text = "send-1";
         Button? sendTwin = null;
-        // Scenario 1f: interference. "normalize" rewrites the macro's text synchronously (app/user changes it at once),
+        // Interference: "normalize" rewrites the macro's text synchronously (app/user changes it at once),
         // "lockcheck" immediately unchecks the box, "typer" keeps typing like a user every 15 ms. Counters prove no retry.
         const string MacroText = "makro metni";
         bool normalize = false, lockCheck = false; int macroWrites = 0, checkAttempts = 0, typed = 0;

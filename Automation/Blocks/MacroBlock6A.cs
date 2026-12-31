@@ -10,14 +10,10 @@ using System.Threading.Tasks;
 
 namespace CustomTouchpad;
 
-/// <summary>
-/// Faz 1A: Dinamik ve uzun süreli bekleme yardımcıları.
-/// Geriye dönük uyum için düz tamsayı metinler milisaniye (0–86.400.000 ms),
-/// "s:" önekli metinler saniye ifadesi (ör. "s:{{kalan_sn}} + 5") olarak yorumlanır.
-/// </summary>
+/// <summary>Dynamic delay parser: plain integers are milliseconds (0–86,400,000); "s:"-prefixed strings are second expressions (e.g. "s:{{kalan_sn}} + 5").</summary>
 internal static class MacroDelay
 {
-    internal const int MaxSeconds = 86_400; // 24 saat
+    internal const int MaxSeconds = 86_400;
     internal const int MaxMilliseconds = MaxSeconds * 1000;
     internal const int SliceMs = 250;
 
@@ -167,9 +163,6 @@ internal static class MacroDelay
     }
 }
 
-/// <summary>
-/// Faz 1A yerel komutu: text.parse (süre/saniye, sayı, regex, iki metin arası).
-/// </summary>
 internal static class MacroBlock6A
 {
     internal const string ModeDurationRemaining = "Süre → kalan saniye";
@@ -341,7 +334,7 @@ internal static class MacroBlock6A
 
         if (lastDot >= 0 && lastComma >= 0)
         {
-            // İki ayırıcı da varsa en sondaki ondalık ayırıcıdır.
+            // When both separators appear, the rightmost one is the decimal mark.
             if (lastComma > lastDot)
                 normalized = raw.Replace(".", "").Replace(',', '.');
             else

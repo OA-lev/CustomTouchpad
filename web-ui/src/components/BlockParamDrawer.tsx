@@ -203,7 +203,7 @@ export function BlockParamDrawer({
     try {
       (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
     } catch {
-      // pointer zaten bırakılmış olabilir
+      // Pointer capture may already be released.
     }
   }
 

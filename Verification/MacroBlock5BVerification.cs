@@ -1,6 +1,6 @@
 namespace CustomTouchpad;
 
-// blok-5 B: ekransız testler. Gerçek ses aygıtı, mikrofon, hoparlör, SAPI ve ekran yok; yalnız sahte arayüzler.
+// Headless tests: no real audio device, mic, speaker, SAPI, or UI; fake interfaces only.
 internal static class MacroBlock5BVerification
 {
     private sealed class FakeAudio : IAudioControl

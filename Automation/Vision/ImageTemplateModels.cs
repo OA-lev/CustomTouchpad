@@ -3,9 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace CustomTouchpad;
 
-/// <summary>
-/// Pencere boyutuna göre [0..1] normalize edilmiş dikdörtgen koordinatları.
-/// </summary>
+/// <summary>Rectangle coordinates normalized to [0..1] relative to window size.</summary>
 public sealed record NormalizedRect(double X, double Y, double Width, double Height)
 {
     public Rectangle ToPixelRect(Rectangle container)
@@ -34,9 +32,7 @@ public sealed record NormalizedRect(double X, double Y, double Width, double Hei
     }
 }
 
-/// <summary>
-/// Pencere boyut değişiminde butonun en yakın kenarlara piksel uzaklığı ankrajı.
-/// </summary>
+/// <summary>Pixel margins to the nearest window edges for tracking a button across resizes.</summary>
 public sealed record TemplateAnchor(
     string HorizontalEdge,
     int HorizontalMarginPx,
@@ -73,9 +69,6 @@ public sealed record TemplateAnchor(
     }
 }
 
-/// <summary>
-/// Şablon butonun yakalandığı andaki geometrisi, tıklama ofseti, oransal konumu ve ankrajı.
-/// </summary>
 public sealed record TemplateGeometry(
     int ButtonWidth,
     int ButtonHeight,
@@ -97,14 +90,10 @@ public sealed record TemplateGeometry(
     }
 }
 
-/// <summary>
-/// Butonun 5 bölgesindeki (4 köşe + merkez) BT.601 Cb/Cr renk özeti.
-/// </summary>
+/// <summary>BT.601 Cb/Cr color summary across 5 regions (4 corners + center).</summary>
 public sealed record ColorRegionSummary(float[] Cb, float[] Cr, float MeanChroma);
 
-/// <summary>
-/// Şablonun mahremiyet, bağlam önizlemesi ve yapısal kenar parmak izi bilgileri.
-/// </summary>
+/// <summary>Privacy flag, preview files, and 8x8 structural edge fingerprint for a template.</summary>
 public sealed record TemplateContext(
     bool Censored,
     string? ContextPngFile,
@@ -112,9 +101,6 @@ public sealed record TemplateContext(
     ulong StructuralEdgeHash8x8,
     ColorRegionSummary ColorRegions5);
 
-/// <summary>
-/// Şablona ait bir buton görsel varyantı.
-/// </summary>
 public sealed record TemplateVariant(
     string Id,
     string PngFile,
@@ -122,9 +108,6 @@ public sealed record TemplateVariant(
     int Width,
     int Height);
 
-/// <summary>
-/// Eşleştirme güvenlik kapıları ve filtre ayarları.
-/// </summary>
 public sealed record MatchingPolicy
 {
     public double MinScore { get; init; } = 0.86;
@@ -176,9 +159,6 @@ public sealed record DisambiguationPolicy
     public double TieMargin { get; init; } = 0.04;
 }
 
-/// <summary>
-/// Diskte saklanan görsel buton şablonu (şema v1).
-/// </summary>
 public sealed record ImageTemplate
 {
     public int SchemaVersion { get; init; } = 1;

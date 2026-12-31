@@ -279,7 +279,7 @@ internal sealed partial class ClipboardSlotService
         }
         catch
         {
-            // Önizleme oluşturulamazsa görsel bilgisi korunur, thumbnail null bırakılır
+            // Keep image metadata even if thumbnail generation fails.
         }
 
         return null;

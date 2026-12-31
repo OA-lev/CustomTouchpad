@@ -9,9 +9,6 @@ using System.Threading.Tasks;
 
 namespace CustomTouchpad;
 
-/// <summary>
-/// Faz 1B yerel komutu: screen.readText (Ekran Hedefi veya görsel çapa + ofset bölgesinden Windows OCR).
-/// </summary>
 internal static class MacroBlock6B
 {
     internal const string AnchorModeDirect = "Doğrudan hedef bölgesi";

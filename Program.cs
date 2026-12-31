@@ -13,7 +13,6 @@ namespace CustomTouchpad
 {
 
 
-    // TIKLAMALARI GEÇİREN TUVAL (LAYERED WINDOW)
     public partial class CanvasForm : Form
     {
         private Bitmap _canvas; private Graphics _gfx;
@@ -30,10 +29,7 @@ namespace CustomTouchpad
         private bool _isFingerDown = false;
         public bool IsFingerDown => _isFingerDown;
 
-        // Kenar Sürgü Modülatör Alanları
-
-        // Neon HUD Arayüzü Alanları
-        private int _hudMode = 0; // 0: Yok, 1: Volume, 2: Brightness, 3: CustomMacro
+        private int _hudMode = 0; // 0: None, 1: Volume, 2: Brightness, 3: CustomMacro
         private float _hudAlpha = 0f;
         private float _hudAnimTime = 0f;
         private int _hudValue = 50;
@@ -44,10 +40,8 @@ namespace CustomTouchpad
 
         private Pen _drawPen = new Pen(Color.Cyan, 3f) { StartCap = System.Drawing.Drawing2D.LineCap.Round, EndCap = System.Drawing.Drawing2D.LineCap.Round, LineJoin = System.Drawing.Drawing2D.LineJoin.Round };
 
-        // Animasyon ve Görselleştirme Değişkenleri
         private System.Windows.Forms.Timer _renderTimer;
 
-        // Concurrency Lock and Safety Properties & Methods
         private DateTime _lockStartTimestamp = DateTime.MinValue;
         internal readonly EbruOverlayHost _ebru;
         public bool IsLocked => TapManager.IsRecordingTap;
@@ -108,7 +102,7 @@ namespace CustomTouchpad
             _canvas = new Bitmap(250, 250); _gfx = Graphics.FromImage(_canvas); _gfx.Clear(Color.Black);
             _gfx.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
 
-            // Monoton temas ve tap sürelerini denetleyen hafif arayüz vuruşu.
+            // Lightweight UI tick checking monotonic contact and tap durations.
             _liftTimer = new System.Windows.Forms.Timer(); _liftTimer.Interval = 50;
             _liftTimer.Tick += LiftTimer_Tick;
 
@@ -148,7 +142,6 @@ namespace CustomTouchpad
                     e.Graphics.DrawImageUnscaled(_canvas, 0, 0); 
                 e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
 
-                // SICAK KOYU / KEHRİBAR KOMPAKT HUD KARTI
                 if (_hudAlpha > 0f)
                 {
                     float alphaRatio = _hudAlpha / 255f;
@@ -188,8 +181,7 @@ namespace CustomTouchpad
                             e.Graphics.DrawPath(borderPen, path);
                     }
 
-                    // Vektörel İkon / Simetrik Dalga Halkası Çizimleri
-                    if (_hudMode == 1) // Ses Düzeyi İkonu
+                    if (_hudMode == 1)
                     {
                         float cy = rect.Y + 62f;
                         using (var iconPen = new Pen(Color.FromArgb(curAlpha, accentColor), 2.1f))
@@ -214,7 +206,7 @@ namespace CustomTouchpad
                                 e.Graphics.DrawArc(iconPen, cx - 10f, cy - 17f, 34f, 34f, -45, 90);
                         }
                     }
-                    else if (_hudMode == 2) // Parlaklık İkonu (Güneş)
+                    else if (_hudMode == 2)
                     {
                         float cy = rect.Y + 62f;
                         using (var iconPen = new Pen(Color.FromArgb(curAlpha, accentColor), 2.1f))
@@ -234,7 +226,7 @@ namespace CustomTouchpad
                             }
                         }
                     }
-                    else if (_hudMode == 3) // Simetrik heartbeat / dalga halkası animasyonu
+                    else if (_hudMode == 3)
                     {
                         float cy = rect.Y + 58f;
                         var wave = ComputeHudHeartbeatWave(_hudAnimTime);
@@ -257,7 +249,6 @@ namespace CustomTouchpad
                             e.Graphics.FillEllipse(dotBrush, cx - wave.CoreRadius, cy - wave.CoreRadius, wave.CoreRadius * 2f, wave.CoreRadius * 2f);
                     }
 
-                    // Başlık ve Değer Metinleri
                     using (var titleFont = new Font("Segoe UI Semibold", 8.5f, FontStyle.Bold))
                     using (var valueFont = new Font("Segoe UI", 10.5f, FontStyle.Bold))
                     using (var titleBrush = new SolidBrush(dark
@@ -275,7 +266,6 @@ namespace CustomTouchpad
                             e.Graphics.DrawString($"{_hudValue}%", valueFont, valueBrush, new RectangleF(rect.X + 8, rect.Y + 98, rect.Width - 16, 22), sf);
                     }
 
-                    // Sürgü Barı Dolgusu
                     if (_hudMode != 3)
                     {
                         int barW = 116;
@@ -394,7 +384,6 @@ namespace CustomTouchpad
         protected override void Dispose(bool disposing) { if (disposing) { _appSliderRail.Dispose(); _ebru?.Dispose(); _trayIcon?.Dispose(); _gfx?.Dispose(); _canvas?.Dispose(); _renderTimer?.Dispose(); _liftTimer?.Dispose(); _drawPen?.Dispose(); _trayMenu?.Dispose(); } base.Dispose(disposing); }
     }
 
-    // WIN32 API METOTLARI
     public static class Win32
     {
         public const int WM_INPUT = 0x00FF;

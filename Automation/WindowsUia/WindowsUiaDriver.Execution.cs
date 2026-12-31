@@ -593,7 +593,7 @@ public sealed partial class WindowsUiaDriver
     {
         try
         {
-            // Güvenlik Kuralı 2: Parola alanları asla görsel şablona alınmaz.
+            // Security Rule 2: never capture password fields as visual templates.
             if (info.IsPassword) return info;
 
             WindowsElementSelector? scopeContainer = null;
@@ -1020,7 +1020,7 @@ public sealed partial class WindowsUiaDriver
                 else
                 {
                     // Not WM_SETTEXT: a multiline edit sends no EN_CHANGE for it and it clears the modified flag, so
-                    // the application may never learn about the change (audit/windows-kabul-1f). Select-all + replace
+                    // the application may never learn about the change. Select-all + replace
                     // behaves like typing: EN_CHANGE, EM_GETMODIFY=TRUE, undoable. Selection alone changes no text.
                     Native.SendScalar(native, 0x00B1, IntPtr.Zero, new IntPtr(-1), false); // EM_SETSEL all
                     token.ThrowIfCancellationRequested();

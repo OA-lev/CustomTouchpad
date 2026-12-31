@@ -83,7 +83,7 @@ export function TouchpadMapView({
   const [selection, setSelection] = useState<MapZoneSelection | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
-  // AltGr uygulama seçici durumu
+  // AltGr application picker state
   const [pickingPurpose, setPickingPurpose] = useState<"bindingCondition" | null>(null);
   const [pickedBindingApp, setPickedBindingApp] = useState<ApplicationIdentityDto | null>(null);
   const guideTestBaselineRef = useRef<string | null>(null);
@@ -95,7 +95,7 @@ export function TouchpadMapView({
           (sel.kind === "corner" && sel.corner === 1))
     );
 
-  // Dilim 2B Step 0: If Top-Left is already selected when Step 0 activates, advance automatically
+  // Onboarding step 0: auto-advance if Top-Left is already selected
   useEffect(() => {
     if (activeGuideTarget === "map.top-left" && isTopLeftSelection(selection)) {
       onGuideTargetDone?.("map.top-left");
@@ -106,7 +106,7 @@ export function TouchpadMapView({
     }
   }, [activeGuideTarget, selection, state?.settings.yuzey_modu]);
 
-  // Dilim 2B Step 2: Detect live Command Mode event after entering Step 2
+  // Onboarding step 2: detect live Command Mode event
   useEffect(() => {
     if (activeGuideTarget !== "map.test-run" || state?.mode !== "Etkin") {
       guideTestBaselineRef.current = null;
@@ -280,7 +280,7 @@ export function TouchpadMapView({
     try {
       await bridgeCall("picker.cancel");
     } catch {
-      // yoksay
+      // Ignore cancellation errors if picker is already closed.
     }
   }
 

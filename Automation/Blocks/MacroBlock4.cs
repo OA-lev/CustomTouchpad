@@ -5,7 +5,6 @@ using System.Text.RegularExpressions;
 
 namespace CustomTouchpad;
 
-// blok-4 A: döngü/süre grupları için JSON tanımları, metin ve zaman blokları, pano saklama, dosya bekleme, zamanlayıcı.
 internal sealed record MacroLoopSpec(string kind, int count = 0, string source = "", string value = "", string folder = "", string pattern = "")
 {
     internal const int MaxRounds = 500, MaxSteps = 5000;
@@ -34,7 +33,7 @@ internal sealed record MacroTimeLimitSpec(int seconds)
 internal interface IMacroClipboardHost { IClipboardBackend ClipboardBackend { get; } }
 internal interface IMacroTimerHost { MacroTimerService Timers { get; } }
 
-// Panonun tüm biçimleri yalnız bu koşunun belleğinde durur; koşu bitince sıfırlanır.
+// Clipboard snapshots live only in this run's memory and are cleared when it ends.
 internal sealed class MacroClipboardStash : IDisposable
 {
     private Dictionary<string, byte[]>? _formats;
@@ -170,7 +169,6 @@ internal static class MacroBlock4
     internal static bool Handles(string id) => Commands.Any(c => c.Id == id);
     internal static string? OutputPrefix(string id) => id switch { "text.replace" => "metin", "text.toTable" => "tablo", "time.format" => "tarih", "timer.remaining" => "kalan", _ => MacroBlock4B.OutputPrefix(id) };
 
-    // ---- metin ----
     internal static string Replace(string value, string find, string replacement, bool ignoreCase, bool all) {
         if (find.Length == 0) throw new InvalidDataException("Search text cannot be empty.");
         var options = ignoreCase ? CompareOptions.IgnoreCase : CompareOptions.Ordinal;
@@ -228,7 +226,6 @@ internal static class MacroBlock4
     }
     internal static string Preview(string table) => string.Join("\n", table.Split('\n').Take(3));
 
-    // ---- zaman ----
     internal static string FormatTime(DateTime now, string format, int addDays) {
         if (string.IsNullOrWhiteSpace(format) || format.Length > 64) throw new InvalidDataException("Invalid date format.");
         if (addDays is < -365 or > 365) throw new InvalidDataException("Add days must be between -365 and 365.");
@@ -236,7 +233,6 @@ internal static class MacroBlock4
         catch (FormatException) { throw new InvalidDataException("Invalid date format."); }
     }
 
-    // ---- döngü: dosya listesi ----
     internal static string[] ListFiles(string folder, string pattern) {
         string dir = MacroFileSystem.FullPath(folder); if (pattern.Length == 0) pattern = "*";
         if (pattern.IndexOfAny(new[] { '\\', '/', ':' }) >= 0) throw new InvalidDataException("Pattern must contain only a file name.");
@@ -274,7 +270,6 @@ internal static class MacroBlock4
         return null;
     }
 
-    // ---- yerel komutlar ----
     internal static async Task<AutomationActionResult> Execute(AutomationStep step, SystemCommandCall c, MacroValues values, IMacroLocalHost host, CancellationToken token) {
         if (SystemCommandRegistry.Validate(c) is { } error) throw new InvalidDataException(error);
         string A(string key, string fallback = "") => c.Args.GetValueOrDefault(key, fallback) is { Length: > 0 } v ? v : fallback;
@@ -331,7 +326,7 @@ internal static class MacroBlock4
     }
 }
 
-// Tepsi menüsü: çalışan zamanlayıcıları ve kalan süreyi listeler; tıklayınca iptal sorar.
+// Tray menu lists active timers with remaining time; clicking prompts to cancel.
 internal static class MacroTimerMenu
 {
     internal static ToolStripMenuItem Create(MacroTimerService service, Func<string, bool>? confirm = null) {

@@ -113,7 +113,7 @@ public sealed partial class WindowsDraft
             || !WindowsSelectorMatching.ClassMatches(Target.ClassName, target.ClassName))
             throw MacroTrace.Failure(new InvalidOperationException("Only a window of the same type in the same app can be rebound. Existing steps were kept."), "editor", "rebind.refused");
         // A shared frame host (ApplicationFrameHost) proves nothing about the app inside: the package identity must match.
-        // Even a frame-only macro recorded on a window with embedded content stays bound to that app (Astra review #2).
+        // Even a frame-only macro recorded on a window with embedded content stays bound to that app.
         bool usesContent = Target.HostedContent != null || _steps.Any(step => step.Element.ContentScope == WindowsContentScope.HostedContent);
         if (usesContent && (target.HostedContent == null || Target.HostedContent == null
             || target.HostedContent.ApplicationIdentity != Target.HostedContent.ApplicationIdentity

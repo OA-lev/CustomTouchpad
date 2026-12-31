@@ -18,7 +18,7 @@ export function WindowsGestureOverrideSection({
   const { t } = useI18n();
   return (
     <>
-      {/* 2. Windows Jest Devralma */}
+      {/* Windows gesture override */}
       <section class="surface-panel settings-group" aria-label={t("settings.win.title")}>
         <div class="settings-group-head">
           <h2 class="section-title">{t("settings.win.title")}</h2>
@@ -67,7 +67,7 @@ export function WindowsGestureOverrideSection({
         </div>
       </section>
 
-      {/* 3. Oyun Koruması */}
+      {/* Game guard */}
       <section class="surface-panel settings-group" aria-label={t("settings.game.title")}>
         <div class="settings-group-head">
           <h2 class="section-title">{t("settings.game.title")}</h2>

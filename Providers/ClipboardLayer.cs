@@ -1525,12 +1525,10 @@ internal static class ClipboardSetup
             }
         }
 
-        // MultiTap(3,1) -> yapıştır
         TryAddBinding(TriggerRef.MultiTap(3, 1), refPaste);
 
         bool HasTemplate(string name) => settings.ozel_sablonlar.ContainsKey(name) || settings.ozel_sablonlar.Keys.Any(k => string.Equals(k, name, StringComparison.OrdinalIgnoreCase));
 
-        // C, V, X jestleri
         if (HasTemplate("C"))
         {
             var gestureC = doc.Gestures.FirstOrDefault(g => string.Equals(g.Name, "C", StringComparison.OrdinalIgnoreCase));

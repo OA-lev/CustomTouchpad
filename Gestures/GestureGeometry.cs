@@ -4,9 +4,7 @@ using System.Collections.Generic;
 
 namespace CustomTouchpad;
 
-/// <summary>
-/// İzotropik RMS ölçeklenmiş, yay uzunluğu bazlı yumuşatılmış ve diferansiyel öznitelikleri çıkarılmış jest tanımı.
-/// </summary>
+/// <summary>Isotropic RMS-scaled, arc-length-smoothed gesture representation with differential features.</summary>
 public sealed class GestureDescriptor
 {
     public const int NumPoints = 64;
@@ -177,7 +175,7 @@ public sealed class GestureDescriptor
             totalRawLength += len;
         }
 
-        // Aşama 0a: Toplam 128 noktaya orantılı yeniden örnekleme + çizgi içi Gauss yumuşatma
+        // 0a: Resample proportionally to 128 points + intra-stroke Gaussian smoothing.
         int[] denseCounts = AllocateCounts(strokeLengths, totalRawLength, DenseResamplePoints, 12);
         var smoothedLengths = new float[strokeCount];
         float totalSmoothedLength = 0f;
@@ -193,7 +191,7 @@ public sealed class GestureDescriptor
             totalSmoothedLength += smoothedLengths[s];
         }
 
-        // Aşama 0b: Toplam 64 noktaya orantılı final örnekleme
+        // 0b: Final proportional resample to 64 points.
         int[] finalCounts = AllocateCounts(smoothedLengths, totalSmoothedLength, NumPoints, 8);
         var x = new float[NumPoints];
         var y = new float[NumPoints];
@@ -215,7 +213,7 @@ public sealed class GestureDescriptor
             }
         }
 
-        // Aşama 0c: İzotropik RMS ölçekleme (en-boy oranı korunur)
+        // 0c: Isotropic RMS scaling (preserves aspect ratio).
         float cx = 0f, cy = 0f;
         for (int i = 0; i < NumPoints; i++)
         {
@@ -246,7 +244,7 @@ public sealed class GestureDescriptor
             y[i] = (y[i] - cy) * invRms;
         }
 
-        // Aşama 0d: Birim teğet, işaretli ince eğrilik, Lévy alanı, karmaşıklık ve çizgi atlamaları
+        // 0d: Unit tangents, signed curvature, Levy area, complexity, and stroke jumps.
         var tx = new float[NumPoints];
         var ty = new float[NumPoints];
         var kappa = new float[NumPoints];
@@ -366,7 +364,7 @@ public sealed class GestureDescriptor
         int start = 0;
         int end = m - 1;
 
-        // İlk %4 yay uzunluğu içinde 75 dereceden keskin kırılan kalkış/iniş çengelini buda
+        // Trim landing hooks sharper than 75° within the first 4% of arc length.
         for (int i = 0; i < m - 3 && end - i >= 3; i++)
         {
             if (cum[i + 1] > total * 0.04f) break;
@@ -374,7 +372,7 @@ public sealed class GestureDescriptor
                 start = i + 1;
         }
 
-        // Son %4 yay uzunluğu içinde 75 dereceden keskin kırılan çengeli buda
+        // Trim lift-off hooks sharper than 75° within the last 4% of arc length.
         for (int i = m - 1; i >= start + 3; i--)
         {
             if (total - cum[i - 1] > total * 0.04f) break;

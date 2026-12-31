@@ -60,10 +60,7 @@ public sealed record RadialStepOutcome(
     int ActiveSlot = -1,
     RadialSlotItem? ConfirmedItem = null);
 
-/// <summary>
-/// 8-slot sabit pusula yerleştirici: ana yönler (K, D, G, B) küresel/sistem makroları için sabit çapa,
-/// ara yönler (KD, GD, GB, KB) aktif uygulama bağlam makroları içindir.
-/// </summary>
+/// <summary>Fixed 8-slot compass layout: cardinals hold global/system macros; intercardinals hold active app-context macros.</summary>
 public static class RadialCompassBuilder
 {
     public const int SlotCount = 8;
@@ -86,7 +83,7 @@ public static class RadialCompassBuilder
         var entryById = entries.ToDictionary(e => e.MacroId, StringComparer.Ordinal);
         var used = new HashSet<string>(StringComparer.Ordinal);
 
-        // 1. Kullanıcının sabitlediği global slotları önce yerleştir.
+        // 1. Place user-pinned global slots first.
         if (pinnedSlots != null)
         {
             int limit = Math.Min(SlotCount, pinnedSlots.Length);
@@ -108,7 +105,7 @@ public static class RadialCompassBuilder
         int mIdx = 0;
         int gIdx = 0;
 
-        // 2. Ara yönleri (KD, GD, GB, KB) uygulama bağlamıyla doldur.
+        // 2. Fill intercardinals (NE, SE, SW, NW) with app-context macros.
         foreach (int idx in DiagonalSlots)
         {
             if (slots[idx] != null || mIdx >= matched.Count) continue;
@@ -117,7 +114,7 @@ public static class RadialCompassBuilder
             slots[idx] = new RadialSlotItem((CompassSlot)idx, e.MacroId, e.Title, e.Subtitle, true);
         }
 
-        // 3. Ana yönleri (K, D, G, B) sabit küresel/sistem makrolarıyla doldur.
+        // 3. Fill cardinals (N, E, S, W) with fixed global/system macros.
         foreach (int idx in CardinalSlots)
         {
             if (slots[idx] != null) continue;
@@ -135,7 +132,7 @@ public static class RadialCompassBuilder
             }
         }
 
-        // 4. Kalan boş ara yönleri (sadece uygulama değilse) kalan genel makrolarla doldur.
+        // 4. Fill remaining intercardinals with leftover global macros (unless app-only).
         if (!onlyApp)
         {
             foreach (int idx in DiagonalSlots)
@@ -145,7 +142,7 @@ public static class RadialCompassBuilder
                 used.Add(e.MacroId);
                 slots[idx] = new RadialSlotItem((CompassSlot)idx, e.MacroId, e.Title, e.Subtitle, false);
             }
-            // Hâlâ yer varsa kalan bağlam makrolarını boş ana yönlere al.
+            // Place any remaining context macros in open cardinal slots.
             foreach (int idx in CardinalSlots)
             {
                 if (slots[idx] != null || mIdx >= matched.Count) continue;
@@ -159,9 +156,7 @@ public static class RadialCompassBuilder
     }
 }
 
-/// <summary>
-/// Bağıl vektör (RawInput / Touchpad mm) tabanlı halka menü seçim durum makinesi.
-/// </summary>
+/// <summary>Selection state machine driven by relative vector input (RawInput / touchpad mm).</summary>
 public sealed class RadialSelectionStateMachine
 {
     private const int HistoryCap = 16;
@@ -217,7 +212,7 @@ public sealed class RadialSelectionStateMachine
         if (!IsActive) return new RadialStepOutcome(RadialOutcomeKind.None, ActiveSlot);
         Vx += dxDip;
         Vy += dyDip;
-        // Dış yarıçapı aşan hareketi kırp ki yön değiştirirken aşırı kaydırmayı geri sarmak gerekmesin.
+        // Clamp beyond outer radius so reversing direction doesn't require unwinding overshoot.
         float dist = MathF.Sqrt(Vx * Vx + Vy * Vy);
         if (dist > Config.OuterVisualRadiusDip && dist > 0.001f)
         {
@@ -373,7 +368,7 @@ public sealed class RadialSelectionStateMachine
     public static int AngleToSlot(double dx, double dy, int currentSlot = -1, float hysteresisDeg = 3.5f)
     {
         if (dx == 0 && dy == 0) return -1;
-        // Kuzey (-Y) = 0°, saat yönünde artar: N=0°, NE=45°, E=90°, SE=135°, S=180°, SW=225°, W=270°, NW=315°
+        // North (-Y) = 0°, clockwise: N=0°, NE=45°, E=90°, SE=135°, S=180°, SW=225°, W=270°, NW=315°
         double angle = Math.Atan2(dx, -dy) * (180.0 / Math.PI);
         if (angle < 0) angle += 360.0;
 

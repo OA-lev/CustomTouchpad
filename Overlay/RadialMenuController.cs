@@ -10,11 +10,7 @@ using System.Windows.Forms;
 
 namespace CustomTouchpad;
 
-/// <summary>
-/// Halka menü oturum denetleyicisi: varsayılan tetikleyici kapalıdır ("Kapali").
-/// Fare yan tuşları (TouchpadClickGuard kancası), klavye tuşu (hafif WH_KEYBOARD_LL) veya
-/// menu.show komutu üzerinden açılır; 5 güvenlik sigortasıyla imleç kilidinin takılı kalmasını önler.
-/// </summary>
+/// <summary>Radial menu controller (disabled by default: "Kapali"). Opens via mouse side buttons, optional WH_KEYBOARD_LL key, or menu.show; 5 guards prevent stuck cursor locks.</summary>
 internal sealed class RadialMenuController : IDisposable
 {
     private const int WhKeyboardLl = 13;
@@ -53,7 +49,7 @@ internal sealed class RadialMenuController : IDisposable
     private volatile bool _visualShown;
     private volatile bool _disposed;
 
-    // Klavye tetikleyicisi yalnızca kullanıcı klavye tuşu seçtiğinde açılır.
+    // Keyboard hook is only installed when the user picks a keyboard trigger.
     private Thread? _kbThread;
     private uint _kbThreadId;
     private IntPtr _kbHook;
@@ -327,14 +323,14 @@ internal sealed class RadialMenuController : IDisposable
             triggerVk = _activeTriggerVk;
         }
 
-        // Sigorta 1: UAC / Secure Desktop / ekran kilidi
+        // Guard 1: UAC / Secure Desktop / screen lock
         if (!IsInputDesktopAccessible())
         {
             ForceCancelOnUi();
             return;
         }
 
-        // Sigorta 2: Esc / Win tuşları
+        // Guard 2: Esc / Win keys
         if ((Win32SharedNative.GetAsyncKeyState(VkEscape) & 0x8000) != 0
             || (Win32SharedNative.GetAsyncKeyState(VkLWin) & 0x8000) != 0
             || (Win32SharedNative.GetAsyncKeyState(VkRWin) & 0x8000) != 0)
@@ -343,7 +339,7 @@ internal sealed class RadialMenuController : IDisposable
             return;
         }
 
-        // Sigorta 3: Tam ekran oyun veya ön plan penceresi yükseltilmiş/değişmiş
+        // Guard 3: fullscreen game or foreground window elevated/changed
         IntPtr fg = Win32SharedNative.GetForegroundWindow();
         if (WindowGeometryInspector.IsFullscreenD3DGameActive()
             || (fg != IntPtr.Zero && _sessionStartFgHwnd != IntPtr.Zero && fg != _sessionStartFgHwnd))
@@ -352,7 +348,7 @@ internal sealed class RadialMenuController : IDisposable
             return;
         }
 
-        // Sigorta 4: Hold kipinde dead-man tuş bırakma denetimi (kanca UP kaçırırsa kilidi açar)
+        // Guard 4: dead-man release check in Hold mode (unlocks if hook misses UP)
         if (phase is RadialSessionPhase.HoldPendingReveal or RadialSessionPhase.HoldVisible && triggerVk != 0)
         {
             if ((Win32SharedNative.GetAsyncKeyState(triggerVk) & 0x8000) == 0)
@@ -362,7 +358,7 @@ internal sealed class RadialMenuController : IDisposable
             }
         }
 
-        // Sigorta 5: Zaman aşımı + görsel açılış gecikmesi (55 ms)
+        // Guard 5: timeout + visual open delay (55 ms)
         RadialStepOutcome tick;
         lock (_sync)
         {
@@ -438,7 +434,7 @@ internal sealed class RadialMenuController : IDisposable
             IntPtr hProc = OpenProcess(ProcessQueryLimitedInfo, false, pid);
             if (hProc == IntPtr.Zero)
             {
-                // Erişim reddedildi → yüksek bütünlük seviyesi (Admin/UIPI) olabilir
+                // Access denied -> likely elevated integrity level (Admin/UIPI).
                 return Marshal.GetLastWin32Error() == 5;
             }
             CloseHandle(hProc);

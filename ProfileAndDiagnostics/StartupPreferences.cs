@@ -168,7 +168,7 @@ public partial class JsonVeriModeli
 
 internal static class ClickBlockPolicy
 {
-    // Eski ayarlar.json dosyalarında fiziksel_tik_engelleme null ise tik_engelleme değerini miras alır.
+    // Legacy ayarlar.json files with null fiziksel_tik_engelleme inherit tik_engelleme.
     public static bool ResolvePhysicalClickBlock(JsonVeriModeli? model)
         => model != null && (model.fiziksel_tik_engelleme ?? model.tik_engelleme);
 }
@@ -714,7 +714,7 @@ internal static class RadialMenuTriggerPolicy
             if (u is "CTRL" or "CONTROL") { requireCtrl = true; continue; }
             if (u == "ALT") { requireAlt = true; continue; }
             if (u == "SHIFT") { requireShift = true; continue; }
-            if (keyCanonical != null) return false; // Birden fazla ana tuş geçersiz
+            if (keyCanonical != null) return false; // Multiple main keys are invalid.
 
             if (u.Length == 1 && u[0] >= 'A' && u[0] <= 'Z')
             {

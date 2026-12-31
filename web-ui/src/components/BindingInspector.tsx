@@ -385,7 +385,7 @@ export function BindingInspector({
   const [saving, setSaving] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
 
-  // Alan değişince formu sıfırla ve kapat
+  // Reset and close the form when the selected zone changes.
   useEffect(() => {
     setEditingId(null);
     setFormOpen(false);
@@ -402,7 +402,7 @@ export function BindingInspector({
     setLocalError(null);
   }, [selection]);
 
-  // AltGr ile seçilen uygulama geldiğinde forma yerleştir
+  // Populate the form when an app is picked via AltGr.
   useEffect(() => {
     if (pickedIdentity) {
       setAppIdentity(pickedIdentity);
@@ -653,7 +653,7 @@ export function BindingInspector({
         ) : null}
       </div>
 
-      {/* 2 Parmak TipTap kısa ipucu */}
+      {/* Two-finger TipTap hint */}
       {selection.kind === "multi" && selection.fingers === 2 && (
         <div class="alert-banner alert-banner--info" style={{ fontSize: "12px" }}>
           <span>
@@ -662,7 +662,7 @@ export function BindingInspector({
         </div>
       )}
 
-      {/* 3 Parmak ağaç kök mod seçici */}
+      {/* Three-finger tree root mode selector */}
       {selection.kind === "multi" && selection.fingers === 3 && (
         <div class="tp-edge-config">
           <div class="tp-inline-label">
@@ -692,7 +692,7 @@ export function BindingInspector({
         </div>
       )}
 
-      {/* Hibrit Çerçeve 3 durumlu bölge seçici (Aktif | Fare alanı | Devre dışı) */}
+      {/* Hybrid frame 3-state zone selector (Active | Mouse area | Disabled) */}
       {snapshot.surfaceMode === "HibritCerceve" &&
         activeHybridZoneKey !== null &&
         (() => {
@@ -741,7 +741,7 @@ export function BindingInspector({
           );
         })()}
 
-      {/* Kenar seçiliyse kenar modu seçicisi (Hibrit'te yalnız ince kaydırma rayında gösterilir) */}
+      {/* Edge mode selector (shown only on thin scroll rails in Hybrid mode) */}
       {isEdgeSlideTarget && (
         <div class={`tp-edge-config ${isHybridZoneInactive ? "settings-row-muted" : ""}`}>
           {isHybridZoneInactive && (
@@ -994,7 +994,7 @@ export function BindingInspector({
           </div>
         </>
       ) : (
-        /* Bağ Düzenle / Yeni Ekle Formu (yalnız düzenlemede açılır) */
+        /* Edit / Add binding form */
         <div class="tp-form">
           {editingId && (
             <div class="tp-form-head">
@@ -1073,7 +1073,7 @@ export function BindingInspector({
         </div>
       )}
 
-      {/* Bölge seçiliyse bölgeyi ölü alan yapma anahtarı (alt bölümde) */}
+      {/* Dead-zone toggle for the selected region */}
       {selection.kind === "region" && (() => {
         const regionDisabled = (snapshot.disabledRegions ?? []).includes(selection.region);
         return (

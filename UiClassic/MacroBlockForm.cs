@@ -114,7 +114,7 @@ public sealed class MacroBlockForm : Form
         KeyPreview = true; KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) { _sequence.CancelDrag(); _editor.EndBlockSelection(); e.Handled = true; } };
         RefreshView();
     }
-    // Parametre penceresine kütüphane makroları (düzenlenen makro hariç; kendini çağırmasın) verilir.
+    // Provide library macros excluding the one being edited to prevent self-recursion.
     internal static List<(string Value, string Label)> MacroOptions(IEnumerable<(string Id, string Name)> macros, string selfId) => macros.Where(m => m.Id != selfId && !string.IsNullOrEmpty(m.Name)).Select(m => (m.Id, m.Name)).ToList();
     internal BlockFormEnvironment ParameterEnvironment() => new(MacroOptions(_service.Definitions.Select(d => (d.Id, d.Name)), _draft.Id));
     internal void SetPaletteSearch(string query) => _search.Text = query;

@@ -36,8 +36,7 @@ internal sealed class MacroValueInput : UserControl
         _text.VScroll+=(_,_)=>LayoutChips(); _text.SizeChanged+=(_,_)=>LayoutChips(); _text.HandleCreated+=(_,_)=>LayoutChips();
         Text=text;
     }
-    // Menü kapanırken öğe tıklaması (ItemClicked/Click) Closed olayından sonra işlenir; menüyü Closed içinde atmak
-    // "Cannot access a disposed object: ContextMenuStrip" hatasına yol açar. Atım, ileti döngüsüne ertelenir.
+    // ItemClicked/Click fires after Closed; defer disposal to the message loop to avoid ObjectDisposedException.
     internal static void DisposeWhenClosed(ContextMenuStrip menu,Control owner,Action<Action>? defer=null)
         => menu.Closed+=(_,_)=> {
             void Dispose()=>menu.Dispose();
@@ -46,7 +45,7 @@ internal sealed class MacroValueInput : UserControl
             else Dispose();
         };
     internal static void ShowMenu(ContextMenuStrip menu,Control anchor){DisposeWhenClosed(menu,anchor);menu.Show(anchor,new Point(0,anchor.Height));}
-    // Hazır sistem değerleri (pil, şarjda, ağ, öndeki) menüde "Sistem" alt başlığı altında ayrı durur.
+    // Group built-in system variables under the "Sistem" submenu.
     internal ContextMenuStrip BuildValueMenu() {
         var menu=new ContextMenuStrip();
         foreach(string name in _values.Where(n=>!MacroBlock5.SystemValues.Contains(n))) { string captured=name; menu.Items.Add(name,null,(_,_)=>InsertValue(captured)); }
@@ -168,7 +167,7 @@ internal sealed class MacroWindowInput : UserControl
     }
 }
 
-// Ses çıkışı aygıtı: o anki aygıtlardan seçilir (tam ad saklanır); kayıtlı ad listede yoksa yine de gösterilir.
+// Preserve a saved output device name even if it is not currently connected.
 internal sealed class MacroDeviceInput : UserControl
 {
     private readonly ComboBox _combo = new() { DropDownStyle = ComboBoxStyle.DropDown, Dock = DockStyle.Fill, Name = "blockDeviceList", AccessibleName = "Aygıt" };
@@ -190,7 +189,7 @@ internal sealed class MacroDeviceInput : UserControl
     public override string Text { get => _combo?.Text ?? base.Text; set { if (_combo == null) base.Text = value; else _combo.Text = value; } }
 }
 
-// Çalışma alanı: o anki görünür pencerelerden işaretlenenler, konum ve boyutlarıyla birlikte saklanır.
+// Checked visible windows are saved with their current bounds.
 internal sealed class MacroLayoutInput : UserControl
 {
     private readonly CheckedListBox _list = new() { Dock = DockStyle.Fill, CheckOnClick = true, Name = "blockLayoutList", AccessibleName = "Yerleşime eklenecek pencereler", IntegralHeight = false, BackColor = UiTheme.CardBg, ForeColor = UiTheme.Text, BorderStyle = BorderStyle.FixedSingle };
@@ -219,7 +218,7 @@ internal sealed class MacroLayoutInput : UserControl
         _hint.Text = _stored.Length > 0 && !keepChecked ? $"Kayıtlı yerleşim: {saved.Count} pencere. Yeniden kaydetmek için pencereleri işaretle; işaretlemezsen kayıt korunur." : "Saklanacak pencereleri işaretle; konum ve boyut o anki hâliyle kaydedilir.";
     }
     internal IReadOnlyList<WorkWindow> CheckedWindows() { var list = new List<WorkWindow>(); foreach (int i in _list.CheckedIndices) if (i < _windows.Count) list.Add(_windows[i]); return list; }
-    // İşaretli pencere varsa şimdi yakalanır (hata fırlatabilir; pencere formu mesajı gösterir); yoksa kayıtlı değer korunur.
+    // Capture checked windows now; keep the previously saved layout when none are checked.
     [System.Diagnostics.CodeAnalysis.AllowNull]
     public override string Text {
         get { if (_list == null) return base.Text; var chosen = CheckedWindows(); return chosen.Count == 0 ? _stored : MacroBlock5C.EntriesJson(MacroBlock5C.CaptureAll(_workspace, _placement, chosen)); }

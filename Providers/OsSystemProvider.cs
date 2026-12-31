@@ -940,18 +940,18 @@ internal sealed class OsSystemProvider : ISystemCommandProvider
 
             case "gorevgorunumu": // Win+Tab
                 modifiers = new ushort[] { NativeMethods.VK_LWIN };
-                mainKey = NativeMethods.VK_TAB; // 0x09
+                mainKey = NativeMethods.VK_TAB;
                 return true;
 
             case "sonrakimasaustu": // Ctrl+Win+Right
                 modifiers = new ushort[] { NativeMethods.VK_LCONTROL, NativeMethods.VK_LWIN };
-                mainKey = NativeMethods.VK_RIGHT; // 0x27
+                mainKey = NativeMethods.VK_RIGHT;
                 mainExtended = true;
                 return true;
 
             case "oncekimasaustu": // Ctrl+Win+Left
                 modifiers = new ushort[] { NativeMethods.VK_LCONTROL, NativeMethods.VK_LWIN };
-                mainKey = NativeMethods.VK_LEFT; // 0x25
+                mainKey = NativeMethods.VK_LEFT;
                 mainExtended = true;
                 return true;
 
@@ -962,7 +962,7 @@ internal sealed class OsSystemProvider : ISystemCommandProvider
 
             case "masaustunukapat": // Ctrl+Win+F4
                 modifiers = new ushort[] { NativeMethods.VK_LCONTROL, NativeMethods.VK_LWIN };
-                mainKey = NativeMethods.VK_F4; // 0x73
+                mainKey = NativeMethods.VK_F4;
                 return true;
 
             case "ekranalintisi": // Win+Shift+S
@@ -980,9 +980,9 @@ internal sealed class OsSystemProvider : ISystemCommandProvider
                 mainKey = 0x48; // 'H'
                 return true;
 
-            case "emoji": // Win+. (VK_OEM_PERIOD 0xBE)
+            case "emoji": // Win+.
                 modifiers = new ushort[] { NativeMethods.VK_LWIN };
-                mainKey = NativeMethods.VK_OEM_PERIOD; // 0xBE
+                mainKey = NativeMethods.VK_OEM_PERIOD;
                 return true;
 
             case "calistir": // Win+R

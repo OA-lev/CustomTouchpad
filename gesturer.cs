@@ -9,7 +9,7 @@ namespace CustomTouchpad
     {
         // A consistency guard, not a measured confidence/probability.
         public const float MinimumSampleSimilarity = 0.75f;
-        // Tanıma kabul eşiğiyle (0.70) aynı çakışma sınır değeri; olasılık değildir.
+        // Overlap cutoff aligned with the recognition acceptance threshold (0.70); not a probability.
         public const float CakismaEsigi = 0.80f;
         public static string SonHata { get; private set; } = string.Empty;
 
@@ -30,7 +30,7 @@ namespace CustomTouchpad
                 model.jest_profilleri[template.Name] = new JestProfili
                 {
                     yon_duyarli = yonDuyarli,
-                    // Profil yalnız bu şablonla eşleştiği sürece geçerlidir; eski sürümün yeniden eğitimi profili bayatlatır.
+                    // Profile stays valid only while it matches this template; retraining on an older version invalidates it.
                     sablon = new List<PointF2D>(template.Points),
                     ornekler = normalizeOrnekler.Select(ornek => new List<PointF2D>(ornek)).ToList()
                 };
@@ -84,10 +84,9 @@ namespace CustomTouchpad
             return true;
         }
 
-        // Çakışma iki yönlü ölçülür: yeni ham çizimler mevcut şablonlara, mevcut şablonlar da yeni şablonlara karşı.
-        // Yön duyarsız yeni jest, yön duyarlı eski jestin çizimini de yakalayabilir; tek yön bunu kaçırır.
-        // Ters yönde eski şablonun normalize noktaları girdi olarak kullanılır; yön duyarsız eski şablon yön bilgisini
-        // taşımadığından bu yön yaklaşık bir denetimdir.
+        // Overlap is checked both ways: new raw drawings against existing templates, and existing templates against new ones.
+        // A direction-insensitive new gesture can also match a direction-sensitive existing gesture; one direction misses this.
+        // The reverse direction feeds the existing template's normalized points; this is approximate for direction-insensitive old templates.
         public static bool EnYakinCakismayiBul(
             IReadOnlyList<List<PointF2D>>? hamOrnekler,
             IReadOnlyList<GestureTemplate>? yeniSablonlar,

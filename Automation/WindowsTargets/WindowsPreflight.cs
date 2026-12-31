@@ -112,7 +112,7 @@ internal static class WindowsPreflight
     {
         IntPtr hProc = GetCurrentProcess();
         if (!OpenProcessToken(hProc, TokenQuery, out IntPtr hTok))
-            return (0x2000u, false); // Varsayılan Medium Integrity
+            return (0x2000u, false); // Default to Medium Integrity
         try
         {
             uint rid = ReadIntegrityRid(hTok);

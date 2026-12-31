@@ -323,7 +323,7 @@ internal static class UiTheme
             }
             else if (panel.Parent != null && panel.Parent.Tag as string == "card")
             {
-                // Kart içi alt paneller ebeveyn rengini alsın
+                // Inherit card background for nested sub-panels.
                 panel.BackColor = CardBg;
                 panel.ForeColor = Text;
             }

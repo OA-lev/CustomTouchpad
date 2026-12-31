@@ -137,7 +137,7 @@ export function useHybridResizeDrag({
       latest = clamped;
       setDraftLayout(clamped);
 
-      // Etiket daima gerçek (kırpılmış) değerden üretilir; sınırda durunca mm artmaya devam etmez.
+      // Derive the label from the clamped value so mm stops rising at bounds.
       let label = "";
       if (handle === "k1-right") {
         label = `Top Left: ${clamped.k1WidthPct}% (${Math.round(clamped.k1WidthPct * 1.2)} mm)`;

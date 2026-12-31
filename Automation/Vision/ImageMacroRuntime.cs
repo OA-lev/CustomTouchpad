@@ -6,9 +6,6 @@ using System.Windows.Forms;
 
 namespace CustomTouchpad;
 
-/// <summary>
-/// Görsel makro tıklamalarını masaüstü koordinatına ileten fare giriş soyutlaması.
-/// </summary>
 public interface IImagePointerInput
 {
     void Click(Point screenPoint, Rectangle virtualDesktop, string clickType);
@@ -16,9 +13,7 @@ public interface IImagePointerInput
     void Scroll(Point? screenPoint, Rectangle virtualDesktop, bool horizontal, int wheelDelta) { }
 }
 
-/// <summary>
-/// Gerçek Windows masaüstünde SendInput tabanlı (negatif çoklu monitör destekli) tıklama uygular.
-/// </summary>
+/// <summary>Dispatches clicks via SendInput across the virtual desktop, including negative multi-monitor coordinates.</summary>
 public sealed class NativeImagePointerInput : IImagePointerInput
 {
     public void Click(Point screenPoint, Rectangle virtualDesktop, string clickType)
@@ -76,9 +71,6 @@ public sealed class NativeImagePointerInput : IImagePointerInput
     }
 }
 
-/// <summary>
-/// Görsel şablon eşleştirme, 2-kare kararlılık beklemesi ve tıklama çalışma zamanı.
-/// </summary>
 public sealed class ImageMacroEngine
 {
     private readonly IScreenCaptureProvider _capture;

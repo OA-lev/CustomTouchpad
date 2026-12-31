@@ -267,7 +267,7 @@ export function SoundboardPanel({ state, onPatchSettings, onSnapshotChanged, onN
       ) : null}
 
       <div class="sound-workbench">
-        {/* SOL PANEL: Ses Kitaplığı */}
+        {/* Left panel: sound library */}
         <section class="surface-panel sound-library-panel" aria-label={t("tools.sound.libTitle")}>
           <div class="sound-section-head">
             <div class="sound-section-title-group">
@@ -501,7 +501,7 @@ export function SoundboardPanel({ state, onPatchSettings, onSnapshotChanged, onN
           </div>
         </section>
 
-        {/* SAĞ PANEL: Sanal Mikrofon Çıkışı */}
+        {/* Right panel: virtual microphone output */}
         <aside class="surface-panel sound-broadcast-console" aria-label={t("tools.sound.virtualMicTitle")}>
           <div class="sound-console-head">
             <h3 class="section-title">{t("tools.sound.virtualMicTitle")}</h3>
