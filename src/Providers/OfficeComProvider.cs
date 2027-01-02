@@ -189,18 +189,20 @@ internal sealed class OfficeComProvider : ISystemCommandProvider
         try
         {
             presentations = app.Presentations;
-            if (presentations == null || presentations.Count == 0)
+            if (presentations is null || presentations.Count == 0)
                 return new AutomationActionResult(AutomationStatus.Failed, "No open presentation.", Sent: false);
 
             activePres = app.ActivePresentation;
-            if (activePres == null)
+            if (activePres is null)
                 return new AutomationActionResult(AutomationStatus.Failed, "No open presentation.", Sent: false);
 
             settings = activePres.SlideShowSettings;
+            if (settings is null)
+                return new AutomationActionResult(AutomationStatus.Failed, "Slideshow settings unavailable.", Sent: false);
             settings.Run();
 
             windows = app.SlideShowWindows;
-            if (windows != null && windows.Count > 0)
+            if (windows is not null && windows.Count > 0)
                 return new AutomationActionResult(AutomationStatus.Verified, "Slideshow started.", Sent: true);
 
             return new AutomationActionResult(AutomationStatus.Dispatched, "Slideshow launched.", Sent: true);
@@ -236,11 +238,17 @@ internal sealed class OfficeComProvider : ISystemCommandProvider
         try
         {
             windows = app.SlideShowWindows;
-            if (windows == null || windows.Count == 0)
+            if (windows is null)
+                return new AutomationActionResult(AutomationStatus.Failed, "Slideshow is not running.", Sent: false);
+            if (windows.Count == 0)
                 return new AutomationActionResult(AutomationStatus.Failed, "Slideshow is not running.", Sent: false);
 
             window = windows[1];
+            if (window is null)
+                return new AutomationActionResult(AutomationStatus.Failed, "Slideshow is not running.", Sent: false);
             view = window.View;
+            if (view is null)
+                return new AutomationActionResult(AutomationStatus.Failed, "Slideshow view unavailable.", Sent: false);
             int posBefore = (int)view.CurrentShowPosition;
 
             if (isNext)
@@ -284,11 +292,17 @@ internal sealed class OfficeComProvider : ISystemCommandProvider
         try
         {
             windows = app.SlideShowWindows;
-            if (windows == null || windows.Count == 0)
+            if (windows is null)
+                return new AutomationActionResult(AutomationStatus.Failed, "Slideshow is not running.", Sent: false);
+            if (windows.Count == 0)
                 return new AutomationActionResult(AutomationStatus.Failed, "Slideshow is not running.", Sent: false);
 
             window = windows[1];
+            if (window is null)
+                return new AutomationActionResult(AutomationStatus.Failed, "Slideshow is not running.", Sent: false);
             view = window.View;
+            if (view is null)
+                return new AutomationActionResult(AutomationStatus.Failed, "Slideshow view unavailable.", Sent: false);
             view.Exit();
             return new AutomationActionResult(AutomationStatus.Dispatched, "Slideshow ended.", Sent: true);
         }
@@ -391,10 +405,12 @@ internal sealed class OfficeComProvider : ISystemCommandProvider
         try
         {
             docs = app.Documents;
-            if (docs == null || docs.Count == 0)
+            if (docs is null || docs.Count == 0)
                 return new AutomationActionResult(AutomationStatus.Failed, "No open document.", Sent: false);
 
             selection = app.Selection;
+            if (selection is null)
+                return new AutomationActionResult(AutomationStatus.Failed, "No active Word selection.", Sent: false);
             selection.TypeText(text);
             return new AutomationActionResult(AutomationStatus.Dispatched, "Metin eklendi.", Sent: true);
         }
@@ -438,11 +454,11 @@ internal sealed class OfficeComProvider : ISystemCommandProvider
         try
         {
             docs = app.Documents;
-            if (docs == null || docs.Count == 0)
+            if (docs is null || docs.Count == 0)
                 return new AutomationActionResult(AutomationStatus.Failed, "No open document.", Sent: false);
 
             doc = app.ActiveDocument;
-            if (doc == null)
+            if (doc is null)
                 return new AutomationActionResult(AutomationStatus.Failed, "No open document.", Sent: false);
 
             string path = (string)doc.Path;
@@ -484,11 +500,11 @@ internal sealed class OfficeComProvider : ISystemCommandProvider
         try
         {
             workbooks = app.Workbooks;
-            if (workbooks == null || workbooks.Count == 0)
+            if (workbooks is null || workbooks.Count == 0)
                 return new AutomationActionResult(AutomationStatus.Failed, "No open workbook.", Sent: false);
 
             wb = app.ActiveWorkbook;
-            if (wb == null)
+            if (wb is null)
                 return new AutomationActionResult(AutomationStatus.Failed, "No open workbook.", Sent: false);
 
             string path = (string)wb.Path;
@@ -530,11 +546,11 @@ internal sealed class OfficeComProvider : ISystemCommandProvider
         try
         {
             presentations = app.Presentations;
-            if (presentations == null || presentations.Count == 0)
+            if (presentations is null || presentations.Count == 0)
                 return new AutomationActionResult(AutomationStatus.Failed, "No open presentation.", Sent: false);
 
             pres = app.ActivePresentation;
-            if (pres == null)
+            if (pres is null)
                 return new AutomationActionResult(AutomationStatus.Failed, "No open presentation.", Sent: false);
 
             string path = (string)pres.Path;

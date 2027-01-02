@@ -90,7 +90,7 @@ internal static class MacroFileSystem
     private static void AssertNotProtected(string full) {
         string driveRoot=Path.GetPathRoot(full)!;
         string trimmed=full.TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar);
-        string[] protectedPaths={driveRoot, Environment.GetFolderPath(Environment.SpecialFolder.Windows),Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),AppContext.BaseDirectory,Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"CustomTouchpad")};
+        string[] protectedPaths={driveRoot, Environment.GetFolderPath(Environment.SpecialFolder.Windows),Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),AppContext.BaseDirectory,Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"CustomTouchpad"),Environment.GetFolderPath(Environment.SpecialFolder.Startup)};
         foreach(string item in protectedPaths.Where(p=>p.Length>0)) {
             string root=Path.GetFullPath(item).TrimEnd('\\','/');
             if(trimmed.Equals(root,StringComparison.OrdinalIgnoreCase) || root.StartsWith(trimmed+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Protected path cannot be moved to the Recycle Bin.");
@@ -120,6 +120,11 @@ internal static class MacroFileSystem
         }
     }
     internal static void RecycleAllowed(string path) {
+        string full=FullPath(path);
+        AssertNotProtected(full);
+        ValidateReparseChain(full, at=>(File.Exists(at)||Directory.Exists(at))&&(File.GetAttributes(at)&FileAttributes.ReparsePoint)!=0, ResolveReparseTarget);
+    }
+    internal static void WriteAllowed(string path) {
         string full=FullPath(path);
         AssertNotProtected(full);
         ValidateReparseChain(full, at=>(File.Exists(at)||Directory.Exists(at))&&(File.GetAttributes(at)&FileAttributes.ReparsePoint)!=0, ResolveReparseTarget);
@@ -165,6 +170,7 @@ internal static class MacroFileSystem
                     if(mode=="üzerine yaz"){RecycleAllowed(destination);changed=true;effects.Recycle(destination);}
                     else {int n=2;string stem=Path.GetFileNameWithoutExtension(name),ext=Path.GetExtension(name);do{destination=Path.Combine(folder,stem+" ("+(n++)+")"+ext);}while(Exists(destination));}
                 }
+                WriteAllowed(destination);
                 token.ThrowIfCancellationRequested();
                 changed=true;
                 if(c.Id=="file.copy")Copy(source,destination);else if(Directory.Exists(source))Directory.Move(source,destination);else File.Move(source,destination);
@@ -213,7 +219,7 @@ internal static class MacroFileSystem
 internal static class MacroPowerShell
 {
     internal static IReadOnlyDictionary<string,string> FilterValuesForScript(IReadOnlyDictionary<string,string> values, string script) {
-        if (script.Contains("pano", StringComparison.OrdinalIgnoreCase) || !values.ContainsKey("pano"))
+        if (Regex.IsMatch(script, @"(?:\$pano\b|\$N\[['""]pano['""]\]|\$env:N_pano\b|\bN_pano\b)", RegexOptions.IgnoreCase) || !values.ContainsKey("pano"))
             return values;
         var filtered = new Dictionary<string,string>(values.Count, StringComparer.Ordinal);
         foreach (var item in values)

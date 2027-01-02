@@ -4,15 +4,15 @@ internal static class MacroBlockExamples
 {
     internal static readonly MacroBlockExample[] All =
     {
-        new("shutdown", "Shut down in 10 minutes", "Schedules a PC shutdown in 10 minutes and shows a notification."),
+        new("pomodoro", "25-minute focus timer", "Starts a 25-minute focus timer with sound."),
+        new("meeting", "Join meeting mode", "Saves audio state, stops media, and mutes the microphone."),
+        new("meetingEnd", "End meeting (restore audio)", "Restores your saved audio levels and microphone state."),
         new("pdf", "Move newest PDF to Class folder", "Moves the newest PDF from Downloads to Documents\\Class."),
         new("edge", "Clear Edge browsing data", "Brings Edge to the front and opens the Clear browsing data dialog.", RequiresTarget: true),
         new("pdfEach", "Move every PDF to Class folder", "Loops over all PDFs in Downloads and moves them to Documents\\Class."),
         new("saveCopy", "Save homework and keep dated copy", "Saves the active homework window and creates a timestamped copy.", RequiresTarget: true),
-        new("pomodoro", "25-minute focus timer", "Starts a 25-minute focus timer with sound."),
-        new("meeting", "Join meeting mode", "Saves audio state, stops media, and mutes the microphone."),
-        new("meetingEnd", "End meeting (restore audio)", "Restores your saved audio levels and microphone state."),
-        new("batteryLow", "Warn when battery is low", "Shows and speaks a warning if battery is below 20%.")
+        new("batteryLow", "Warn when battery is low", "Shows and speaks a warning if battery is below 20%."),
+        new("shutdown", "Shut down in 10 minutes", "Schedules a PC shutdown in 10 minutes and shows a notification.")
     };
     internal static void Insert(WindowsDraft draft, string id, int insertion)
     {

@@ -53,7 +53,7 @@ internal sealed class WebSettingsHost : ISettingsWindowHost
                 try { _form.BeginInvoke(Hide); } catch (InvalidOperationException) { }
                 return;
             }
-            _form.Close(); // Dispose completely on close: 0 MB idle WebView2.
+            _form.CloseToTray(); // Dispose completely on close: frees WebView2 resources while staying in tray.
         }
         _classicFallback?.Hide();
     }

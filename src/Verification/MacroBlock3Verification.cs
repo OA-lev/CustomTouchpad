@@ -34,6 +34,12 @@ internal static class MacroBlock3Verification
                 var allVals=new Dictionary<string,string>{{"pano","secret-pass"},{"ad","ali"}};
                 var noPano=MacroPowerShell.FilterValuesForScript(allVals,"Write-Output $ad");
                 Check(!noPano.ContainsKey("pano")&&noPano["ad"]=="ali","pano leaked to unrelated powershell script");
+                var noPanorama=MacroPowerShell.FilterValuesForScript(allVals,"Write-Output 'panorama'");
+                Check(!noPanorama.ContainsKey("pano"),"pano leaked via substring 'panorama'");
+                string startupTarget=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup),"evil.cmd");
+                bool startupBlocked=false;
+                try{MacroFileSystem.WriteAllowed(startupTarget);}catch(InvalidDataException){startupBlocked=true;}
+                Check(startupBlocked,"WriteAllowed must block Windows Startup folder");
                 var withPano=MacroPowerShell.FilterValuesForScript(allVals,"Write-Output $pano");
                 Check(withPano.ContainsKey("pano")&&withPano["pano"]=="secret-pass","pano omitted when referenced by $pano");
                 var withEnvPano=MacroPowerShell.FilterValuesForScript(allVals,"Write-Output $env:N_pano");

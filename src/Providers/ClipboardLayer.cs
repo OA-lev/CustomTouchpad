@@ -778,9 +778,7 @@ internal sealed class ClipboardOverlayForm : Form
                 bool anyFilled = false;
                 for (int s = 1; s <= ClipboardSlotService.SlotCount; s++)
                 {
-                    var p = _service.CapturePreviewForPaint(s);
-                    p.Thumbnail?.Dispose();
-                    if (p.Filled) { anyFilled = true; break; }
+                    if (_service.IsFilled(s)) { anyFilled = true; break; }
                 }
                 (string Text, bool Active)[] segs = leftStrip
                     ? new[] { ("1× Paste", anyFilled), (" · ", false), ("2× Copy", !anyFilled), (" · Hold", false) }
@@ -1311,6 +1309,17 @@ internal static class ClipboardLayer
             f.BeginInvoke(() => Open(mode));
             return true;
         };
+    }
+
+    public static void Shutdown()
+    {
+        try { _timer?.Stop(); } catch { }
+        try { _timer?.Dispose(); } catch { }
+        _timer = null;
+        try { Overlay?.Dispose(); } catch { }
+        Overlay = null;
+        try { Toast?.Dispose(); } catch { }
+        Toast = null;
     }
 
     public static bool IsOpen => Controller?.IsOpen == true;

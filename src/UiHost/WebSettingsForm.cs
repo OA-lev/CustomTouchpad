@@ -23,6 +23,13 @@ internal sealed class WebSettingsForm : Form
     private PickerMiniHudForm? _pickerHud;
     private bool _ready;
     private bool _cleaned;
+    private bool _programmaticClose;
+
+    internal void CloseToTray()
+    {
+        _programmaticClose = true;
+        Close();
+    }
 
     public WebSettingsForm(
         BridgeRouter router,
@@ -253,9 +260,17 @@ internal sealed class WebSettingsForm : Form
             var core = _webView.CoreWebView2;
             core.Settings.IsStatusBarEnabled = false;
             core.Settings.AreDefaultScriptDialogsEnabled = true;
+            if (!_remoteDebuggingPort.HasValue)
+            {
+                core.Settings.AreDevToolsEnabled = false;
+                core.Settings.AreDefaultContextMenusEnabled = false;
+                core.Settings.AreBrowserAcceleratorKeysEnabled = false;
+            }
 
             core.SetVirtualHostNameToFolderMapping(VirtualHost, wwwroot, CoreWebView2HostResourceAccessKind.Allow);
             core.NavigationStarting += OnNavigationStarting;
+            core.FrameNavigationStarting += OnNavigationStarting;
+            core.NewWindowRequested += OnNewWindowRequested;
             core.WebMessageReceived += OnWebMessageReceived;
             core.NavigationCompleted += OnNavigationCompleted;
             core.ProcessFailed += OnProcessFailed;
@@ -284,10 +299,16 @@ internal sealed class WebSettingsForm : Form
     private void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
         if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out var uri)
+            || uri.Scheme != Uri.UriSchemeHttps
             || !string.Equals(uri.Host, VirtualHost, StringComparison.OrdinalIgnoreCase))
         {
             e.Cancel = true;
         }
+    }
+
+    private void OnNewWindowRequested(object? sender, CoreWebView2NewWindowRequestedEventArgs e)
+    {
+        e.Handled = true;
     }
 
     private void OnProcessFailed(object? sender, CoreWebView2ProcessFailedEventArgs e)
@@ -299,6 +320,10 @@ internal sealed class WebSettingsForm : Form
     {
         try
         {
+            if (!Uri.TryCreate(e.Source, UriKind.Absolute, out var srcUri)
+                || srcUri.Scheme != Uri.UriSchemeHttps
+                || !string.Equals(srcUri.Host, VirtualHost, StringComparison.OrdinalIgnoreCase))
+                return;
             string raw = e.WebMessageAsJson;
             if (!BridgeProtocol.TryParseRequest(raw, out var req, out var parseError) || req == null)
             {
@@ -329,10 +354,17 @@ internal sealed class WebSettingsForm : Form
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
+        bool userClosed = !_programmaticClose && e.CloseReason == CloseReason.UserClosing;
+        bool minimizeToTray = AyarlarYoneticisi.AktifAyarlar.tepsiye_kucult;
         if (_pickerSuspended && e.CloseReason == CloseReason.UserClosing)
             SuspendForElementPicker(false);
         CleanupWebView();
         base.OnFormClosing(e);
+        if (userClosed && !Program.Exiting)
+        {
+            if (!minimizeToTray) Program.ExitApplication();
+            else Program.Tuval?.NotifyMinimizedToTrayOnce();
+        }
     }
 
     private void CleanupWebView()
@@ -349,6 +381,8 @@ internal sealed class WebSettingsForm : Form
                 if (_webView.CoreWebView2 != null)
                 {
                     _webView.CoreWebView2.NavigationStarting -= OnNavigationStarting;
+                    _webView.CoreWebView2.FrameNavigationStarting -= OnNavigationStarting;
+                    _webView.CoreWebView2.NewWindowRequested -= OnNewWindowRequested;
                     _webView.CoreWebView2.WebMessageReceived -= OnWebMessageReceived;
                     _webView.CoreWebView2.NavigationCompleted -= OnNavigationCompleted;
                     _webView.CoreWebView2.ProcessFailed -= OnProcessFailed;

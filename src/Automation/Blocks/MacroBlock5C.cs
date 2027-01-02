@@ -127,13 +127,14 @@ internal static class MacroBlock5C
                 case "üstte tut": ws.SetTopmost(handle, true); break;
                 default: ws.SetTopmost(handle, false); break;
             }
+            string stateLabel = state switch { "küçült" => "minimized", "büyüt" => "maximized", "normal" => "normal", "üstte tut" => "always on top", _ => "not on top" };
             // Poll up to ~1 s because window state transitions can be asynchronous.
             for (int i = 0; i < 10; i++) {
                 token.ThrowIfCancellationRequested();
-                if (ok()) return new(AutomationStatus.Verified, "Window state updated: " + state, true);
+                if (ok()) return new(AutomationStatus.Verified, "Window state updated: " + stateLabel, true);
                 await ws.Delay(TimeSpan.FromMilliseconds(100), token).ConfigureAwait(false);
             }
-            return ok() ? new(AutomationStatus.Verified, "Window state updated: " + state, true) : new(AutomationStatus.Uncertain, "Window state could not be verified on readback: " + state, true);
+            return ok() ? new(AutomationStatus.Verified, "Window state updated: " + stateLabel, true) : new(AutomationStatus.Uncertain, "Window state could not be verified on readback: " + stateLabel, true);
         } catch (Exception ex) when (changed && ex is not OperationCanceledException and not WindowsOperationException) {
             throw new WindowsOperationException("Window state result is uncertain; not retried.", true, ex);
         }

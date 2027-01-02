@@ -218,6 +218,17 @@ internal static class MacroBlock6C
                 }
                 else
                 {
+                    bool allowedShort = browser.ToLowerInvariant() is
+                        "msedge" or "msedge.exe" or
+                        "chrome" or "chrome.exe" or
+                        "firefox" or "firefox.exe" or
+                        "brave" or "brave.exe" or
+                        "opera" or "opera.exe" or
+                        "vivaldi" or "vivaldi.exe";
+                    bool allowedPath = Path.IsPathFullyQualified(browser)
+                        && Path.GetExtension(browser).Equals(".exe", StringComparison.OrdinalIgnoreCase);
+                    if (!allowedShort && !allowedPath)
+                        throw new InvalidDataException("Browser must be a supported browser name or a full .exe path.");
                     using var p = Process.Start(new ProcessStartInfo(browser, uri.AbsoluteUri) { UseShellExecute = true });
                 }
                 return new AutomationActionResult(AutomationStatus.Verified, "URL opened.", true);
@@ -253,6 +264,7 @@ internal static class MacroBlock6C
                 if (string.IsNullOrEmpty(step.Output))
                     throw new InvalidDataException("Output variable name is missing.");
                 string full = MacroFileSystem.FullPath(A("path"));
+                MacroFileSystem.WriteAllowed(full);
                 Directory.CreateDirectory(full);
                 values.Set(step.Output, full);
                 return new AutomationActionResult(AutomationStatus.Verified, "Folder ready: " + full, true) { Value = full };
