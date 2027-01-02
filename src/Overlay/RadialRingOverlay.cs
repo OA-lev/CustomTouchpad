@@ -430,11 +430,10 @@ internal sealed class RadialRingOverlay : NativeWindow, IDisposable
             return;
         }
 
-        bool isContext = item.IsContextSlot;
-        Color washOuter = isContext ? p.ContextWashOuter : p.CardinalWashOuter;
-        Color washInner = isContext ? p.ContextWashInner : p.CardinalWashInner;
-        Color arcColor = isContext ? p.ContextArc : p.CardinalArc;
-        Color meniscusColor = isContext ? p.ContextMeniscus : p.CardinalMeniscus;
+        Color washOuter = p.CardinalWashOuter;
+        Color washInner = p.CardinalWashInner;
+        Color arcColor = p.CardinalArc;
+        Color meniscusColor = p.CardinalMeniscus;
 
         using (var wedgePath = BuildWedgePath(cx, cy, innerR, outerR + arcExpandPx * 0.35f, slot))
         using (var grad = new LinearGradientBrush(
@@ -528,21 +527,6 @@ internal sealed class RadialRingOverlay : NativeWindow, IDisposable
             string title = item.Title.Length > 20 ? item.Title[..19] + "…" : item.Title;
             using (var tb = new SolidBrush(ScaleAlpha(isActive ? p.TextActive : p.TextPassive, itemFade)))
                 g.DrawString(title, isActive ? fontActive : fontPassive, tb, rect, sf);
-
-            if (item.IsContextSlot)
-            {
-                    float d = 2.5f * _scale;
-                float dy = ly - 15f * _scale;
-                var pts = new[]
-                {
-                    new PointF(lx, dy - d),
-                    new PointF(lx + d, dy),
-                    new PointF(lx, dy + d),
-                    new PointF(lx - d, dy)
-                };
-                using var db = new SolidBrush(ScaleAlpha(p.ContextDiamond, itemFade));
-                g.FillPolygon(db, pts);
-            }
         }
     }
 
@@ -550,14 +534,14 @@ internal sealed class RadialRingOverlay : NativeWindow, IDisposable
     {
         var activeItem = _activeSlot >= 0 && _activeSlot < _slots.Length ? _slots[_activeSlot] : null;
         string primary = activeItem != null ? activeItem.Title : _headerText;
-        string? subtitle = activeItem != null ? (activeItem.IsContextSlot ? "Uygulama" : "Sabit") : null;
+        string? subtitle = null;
 
         if (string.IsNullOrWhiteSpace(primary)) return;
         if (primary.Length > 18) primary = primary[..17] + "…";
 
         Color primaryColor = activeItem == null
             ? p.CenterMuted
-            : (activeItem.IsContextSlot ? p.CenterActiveContext : p.CenterActiveCardinal);
+            : p.CenterActiveCardinal;
 
         using var sf = new StringFormat
         {
@@ -625,10 +609,10 @@ internal sealed class RadialRingOverlay : NativeWindow, IDisposable
                 using (var bodyBrush = new SolidBrush(p.RingBody))
                     g.FillPath(bodyBrush, ringPath);
 
-                var prevClip = g.Clip;
+                var clipState = g.Save();
                 g.SetClip(ringPath);
                 DrawPrebakedEbruVeins(g, p, cx, cy, outerR);
-                g.Clip = prevClip;
+                g.Restore(clipState);
             }
 
             using (var divPen = new Pen(p.DividerHairline, Math.Max(1f, 1f * _scale)))

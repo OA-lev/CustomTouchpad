@@ -16,7 +16,7 @@ internal static partial class CoreVerification
 {
     private static readonly List<object> Results = new();
     private static int _failures;
-    private static void Check(bool valid, string message) { if (!valid) throw new InvalidOperationException(message); }
+    private static void Check([System.Diagnostics.CodeAnalysis.DoesNotReturnIf(false)] bool valid, string message) { if (!valid) throw new InvalidOperationException(message); }
     private static void Case(string name, Action test)
     {
         var prevSync = SynchronizationContext.Current;
@@ -1715,6 +1715,26 @@ internal static partial class CoreVerification
                 Program.SetAutoEnableForTest(false);
             }
         });
+        Case("display_change_ignored_when_layout_signature_unchanged", () => {
+            string prev = "1:0,0,1920x1080:1920x1080";
+            Check(!Program.ShouldCancelOnDisplayChange(ref prev, "1:0,0,1920x1080:1920x1080"),
+                "Spurious display event with identical layout must not cancel active input or macros");
+            Check(Program.ShouldCancelOnDisplayChange(ref prev, "2:0,0,3840x1080:1920x1080")
+                && prev == "2:0,0,3840x1080:1920x1080",
+                "Real monitor layout change must cancel and update stored signature");
+            Check(!Program.ShouldCancelOnDisplayChange(ref prev, "2:0,0,3840x1080:1920x1080"),
+                "Repeat event after layout update must be ignored");
+            Check(Program.ShouldCancelOnDisplayChange(ref prev, ""),
+                "Unavailable display metrics must fail safe and cancel");
+            Check(!string.IsNullOrEmpty(Program.CaptureDisplayLayoutSignature()),
+                "Live display layout signature must be readable");
+        });
+        Case("paket_b_clickguard_reset_and_device_trace_flag", () => {
+            Check(!DeviceTrace.Enabled, "DeviceTrace.Enabled must be false when recorder is not started");
+            using var guard = new TouchpadClickGuard();
+            guard.ResetButtonState();
+            Check(!guard.IsPhysicalButtonHeld, "ResetButtonState must clear physical/swallowed held state");
+        });
         Case("ebru_pigments_harmonic_pair_never_picks_muddy_or_same", () => {
             var rng = new Random(42);
             string lastKey = "";
@@ -3295,6 +3315,10 @@ internal static partial class CoreVerification
             Check(ring[(int)CompassSlot.NorthEast]?.MacroId == "m-c1" && ring[(int)CompassSlot.NorthEast]!.IsContextSlot, "diagonal NE holds context macro");
             Check(ring[(int)CompassSlot.SouthEast]?.MacroId == "m-c2" && ring[(int)CompassSlot.SouthEast]!.IsContextSlot, "diagonal SE holds context macro");
 
+            var manualOnly = RadialCompassBuilder.BuildRing(doc, macros, fg, "Otomatik (aktif uygulama + genel)", pinned, autoFill: false);
+            Check(manualOnly[(int)CompassSlot.West]?.MacroId == "m-g2", "autoFill=false keeps pinned West slot");
+            Check(manualOnly.Where((_, idx) => idx != (int)CompassSlot.West).All(s => s == null), "autoFill=false leaves unpinned slots empty");
+
             // 3. All 8 compass directions + angular hysteresis
             Check(RadialSelectionStateMachine.AngleToSlot(0, -100) == (int)CompassSlot.North, "North");
             Check(RadialSelectionStateMachine.AngleToSlot(70, -70) == (int)CompassSlot.NorthEast, "NorthEast");
@@ -4868,6 +4892,26 @@ internal static partial class CoreVerification
                     }
                     Check(pillW >= 72 && pillH == 48 && pillDark && pillDot, "Sağ alt 'Test' rozeti koyu zemin ve yeşil nokta içermeli");
 
+                    var failRgba = EbruOverlayHost.RenderMacroFailBadgeRgba();
+                    bool failRed = false, failWhite = false;
+                    for (int i = 0; i < failRgba.Length; i += 4)
+                    {
+                        if (failRgba[i + 3] > 200 && failRgba[i] > 150 && failRgba[i + 1] < 60 && failRgba[i + 2] < 60)
+                            failRed = true;
+                        if (failRgba[i + 3] > 200 && failRgba[i] > 230 && failRgba[i + 1] > 230 && failRgba[i + 2] > 225)
+                            failWhite = true;
+                    }
+                    Check(failRed && failWhite, "Makro hata rozeti kırmızı daire ve beyaz ünlem içermeli");
+                    const int fIn = EbruOverlayHost.FailBadgeFadeInMs;
+                    const int fOut = EbruOverlayHost.FailBadgeFadeOutMs;
+                    const int fTotal = fIn + EbruOverlayHost.FailBadgeHoldMs + fOut;
+                    Check(EbruOverlayHost.ComputeBadgeAlpha(0, fIn, fTotal, fOut) == 0f, "Hata rozeti dt=0 iken görünmez olmalı");
+                    Check(Math.Abs(EbruOverlayHost.ComputeBadgeAlpha(45, fIn, fTotal, fOut) - 0.5f) < 0.05f, "Hata rozeti fade-in ortasında ~0.5 olmalı");
+                    Check(EbruOverlayHost.ComputeBadgeAlpha(90, fIn, fTotal, fOut) == 1f, "Hata rozeti 90ms sonunda tam görünür olmalı");
+                    Check(EbruOverlayHost.ComputeBadgeAlpha(2090, fIn, fTotal, fOut) == 1f, "Hata rozeti 2sn boyunca tam görünür kalmalı");
+                    Check(Math.Abs(EbruOverlayHost.ComputeBadgeAlpha(2340, fIn, fTotal, fOut) - 0.5f) < 0.05f, "Hata rozeti fade-out ortasında ~0.5 olmalı");
+                    Check(EbruOverlayHost.ComputeBadgeAlpha(2590, fIn, fTotal, fOut) == 0f, "Hata rozeti sonunda tamamen sönmeli");
+
                     // Extended edge modes must persist without violating kopru.cs ValidMode.
                     var edgeModel = new JsonVeriModeli();
                     foreach (var ext in new[] { "AppAudio", "MicVolume", "AppSlider" })
@@ -4912,6 +4956,16 @@ internal static partial class CoreVerification
             Check(RadialMenuTriggerPolicy.ResolveTrigger("f8") == "F8", "f8 -> F8");
             Check(RadialMenuTriggerPolicy.ResolveTrigger("a") == RadialMenuTriggerPolicy.Off, "Yalın harf reddedilmeli");
             Check(RadialMenuTriggerPolicy.ResolveTrigger("Alt+Oem3") == "Alt+Oem3", "Alt+Oem3 preseti korunmalı");
+            Check(RadialMenuTriggerPolicy.TryGetKeyboardTrigger("NumPad5", out int vkNp5, out bool cNp5, out bool aNp5, out bool sNp5)
+                && vkNp5 == 0x65 && !cNp5 && !aNp5 && !sNp5, "NumPad5 flags");
+            Check(RadialMenuTriggerPolicy.TryGetKeyboardTrigger("ctrl+numpadadd", out int vkAdd, out bool cAdd, out bool aAdd, out bool sAdd)
+                && vkAdd == 0x6B && cAdd && !aAdd && !sAdd, "Ctrl+NumPadAdd flags");
+            Check(RadialMenuTriggerPolicy.TryGetKeyboardTrigger("Up", out int vkUp, out bool cUp, out bool aUp, out bool sUp)
+                && vkUp == 0x26 && !cUp && !aUp && !sUp, "Up arrow flags");
+            Check(RadialMenuTriggerPolicy.TryGetKeyboardTrigger("alt+right", out int vkRt, out bool cRt, out bool aRt, out bool sRt)
+                && vkRt == 0x27 && !cRt && aRt && !sRt, "Alt+Right flags");
+            Check(RadialMenuTriggerPolicy.GetXButtonNumber("XButton1") == 1 && RadialMenuTriggerPolicy.GetXButtonNumber("XButton2") == 2,
+                "XButton1/XButton2 numbers");
 
             // User-facing bottom-right error toast messages
             Check(StatusFormatter.FormatFriendlyError("beğen", new(AutomationStatus.Failed, "Öğe bulunamadı", Array.Empty<AutomationStepResult>()))
@@ -6043,6 +6097,15 @@ internal static partial class CoreVerification
                 "Kimlik uyuşmazlığı ShadowVisual yedeğine düşmemeli");
             Check(!WindowsUiaDriver.ShouldFallbackToShadowVisual(new WindowsOperationException("Gönderilmiş olabilir", mayHaveChangedApplication: true), CancellationToken.None),
                 "MayHaveChangedApplication ShadowVisual yedeğine düşmemeli");
+            Check(WindowsUiaDriver.ShouldFallbackToShadowVisual(
+                new WindowsOperationException("uiaBudget doldu", false, new OperationCanceledException()), CancellationToken.None),
+                "Dış token aktifken sarılmış uiaBudget iptali ShadowVisual yedeğine düşmeli");
+            Check(!WindowsUiaDriver.ShouldFallbackToShadowVisual(
+                new WindowsOperationException("uiaBudget doldu", false, new OperationCanceledException()), canceledCts.Token),
+                "Dış token iptal edildiyse sarılmış OperationCanceledException ShadowVisual yedeğine düşmemeli");
+            Check(!WindowsUiaDriver.ShouldFallbackToShadowVisual(
+                new WindowsOperationException("uiaBudget doldu", true, new OperationCanceledException()), CancellationToken.None),
+                "MayHaveChangedApplication true ise sarılmış OperationCanceledException ShadowVisual yedeğine düşmemeli");
 
             // WindowsWindowDiscovery.TryParseSquirrelAppFolder
             Check(WindowsWindowDiscovery.TryParseSquirrelAppFolder("app-1.0.9015", out var v1) && v1 == new Version(1, 0, 9015),

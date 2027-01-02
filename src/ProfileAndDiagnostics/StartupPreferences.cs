@@ -768,6 +768,48 @@ internal static class RadialMenuTriggerPolicy
             {
                 vk = VkCapsLock; keyCanonical = CapsLock; standaloneAllowed = true;
             }
+            else if ((u.StartsWith("NUMPAD") && u.Length == 7 && u[6] >= '0' && u[6] <= '9')
+                || (u.StartsWith("NUM") && u.Length == 4 && u[3] >= '0' && u[3] <= '9'))
+            {
+                int digit = u[^1] - '0';
+                vk = 0x60 + digit; keyCanonical = "NumPad" + digit; standaloneAllowed = true;
+            }
+            else if (u is "NUMPADADD" or "ADD")
+            {
+                vk = 0x6B; keyCanonical = "NumPadAdd"; standaloneAllowed = true;
+            }
+            else if (u is "NUMPADSUBTRACT" or "NUMPADSUB" or "SUBTRACT")
+            {
+                vk = 0x6D; keyCanonical = "NumPadSub"; standaloneAllowed = true;
+            }
+            else if (u is "NUMPADMULTIPLY" or "NUMPADMUL" or "MULTIPLY")
+            {
+                vk = 0x6A; keyCanonical = "NumPadMul"; standaloneAllowed = true;
+            }
+            else if (u is "NUMPADDIVIDE" or "NUMPADDIV" or "DIVIDE")
+            {
+                vk = 0x6F; keyCanonical = "NumPadDiv"; standaloneAllowed = true;
+            }
+            else if (u is "NUMPADDECIMAL" or "NUMPADDEC" or "DECIMAL")
+            {
+                vk = 0x6E; keyCanonical = "NumPadDec"; standaloneAllowed = true;
+            }
+            else if (u is "UP" or "ARROWUP")
+            {
+                vk = 0x26; keyCanonical = "Up"; standaloneAllowed = true;
+            }
+            else if (u is "DOWN" or "ARROWDOWN")
+            {
+                vk = 0x28; keyCanonical = "Down"; standaloneAllowed = true;
+            }
+            else if (u is "LEFT" or "ARROWLEFT")
+            {
+                vk = 0x25; keyCanonical = "Left"; standaloneAllowed = true;
+            }
+            else if (u is "RIGHT" or "ARROWRIGHT")
+            {
+                vk = 0x27; keyCanonical = "Right"; standaloneAllowed = true;
+            }
             else
             {
                 return false;

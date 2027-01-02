@@ -196,7 +196,7 @@ internal sealed class RadialMenuController : IDisposable
         {
             var doc = WindowsMacroRuntime.Profile.Snapshot();
             var macros = WindowsMacroRuntime.Service.AutomationDefinitions;
-            slots = RadialCompassBuilder.BuildRing(doc, macros, fg, _lastFilterMode, _pinnedSlots);
+            slots = RadialCompassBuilder.BuildRing(doc, macros, fg, _lastFilterMode, _pinnedSlots, autoFill: false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -231,6 +231,7 @@ internal sealed class RadialMenuController : IDisposable
         }
 
         _visualShown = false;
+        Program.CancelInput("radial-menu-opened");
         _clickGuard.RadialCursorLocked = true;
         EnsureWatchdog();
 

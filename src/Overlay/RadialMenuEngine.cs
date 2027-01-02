@@ -72,15 +72,22 @@ public static class RadialCompassBuilder
         IReadOnlyList<AutomationMacroDefinition> macros,
         TriggerContext fg,
         string filterMode = "Otomatik (aktif uygulama + genel)",
-        string?[]? pinnedSlots = null)
+        string?[]? pinnedSlots = null,
+        bool autoFill = true)
     {
         var slots = new RadialSlotItem?[SlotCount];
         if (doc == null || macros == null) return slots;
 
         var entries = CustomContextMenuBuilder.BuildEntries(doc, macros, fg, filterMode);
-        if (entries.Count == 0) return slots;
+        if (entries.Count == 0 && autoFill) return slots;
 
         var entryById = entries.ToDictionary(e => e.MacroId, StringComparer.Ordinal);
+        var macroById = macros
+            .Where(m => !(m.Steps.Count > 0 && m.Steps.All(s =>
+                s.Kind == WindowsStepKind.SystemCommand
+                && SystemCommandCall.TryParse(s.Text, out var call, out _)
+                && string.Equals(call.Id, "menu.show", StringComparison.OrdinalIgnoreCase))))
+            .ToDictionary(m => m.Id, StringComparer.Ordinal);
         var used = new HashSet<string>(StringComparer.Ordinal);
 
         // 1. Place user-pinned global slots first.
@@ -91,12 +98,19 @@ public static class RadialCompassBuilder
             {
                 string? id = pinnedSlots[i];
                 if (string.IsNullOrWhiteSpace(id)) continue;
-                if (entryById.TryGetValue(id.Trim(), out var entry) && used.Add(entry.MacroId))
+                string key = id.Trim();
+                if (entryById.TryGetValue(key, out var entry) && used.Add(entry.MacroId))
                 {
                     slots[i] = new RadialSlotItem((CompassSlot)i, entry.MacroId, entry.Title, entry.Subtitle, entry.IsContextMatch);
                 }
+                else if (!autoFill && macroById.TryGetValue(key, out var direct) && used.Add(direct.Id))
+                {
+                    slots[i] = new RadialSlotItem((CompassSlot)i, direct.Id, direct.Name, "", false);
+                }
             }
         }
+
+        if (!autoFill) return slots;
 
         var matched = entries.Where(e => e.IsContextMatch && !used.Contains(e.MacroId)).ToList();
         var general = entries.Where(e => !e.IsContextMatch && !used.Contains(e.MacroId)).ToList();
