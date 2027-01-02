@@ -64,18 +64,6 @@ export function SurfaceAndClickSection({
           </div>
         </div>
 
-        {isHybrid && (
-          <SettingSwitchRow
-            label={t("settings.surface.drawTrigger")}
-            checked={(state.settings.hibrit_cizim_tetigi ?? "KoseIceCek") !== "Kapali"}
-            disabled={busy}
-            helpTitle={t("settings.surface.drawTriggerTitle")}
-            onText={t("settings.surface.drawTriggerHelp")}
-            offText={t("settings.surface.drawTriggerHelp")}
-            onToggle={(v) => void onPatchSetting({ hibrit_cizim_tetigi: v ? "KoseIceCek" : "Kapali" })}
-          />
-        )}
-
         <div class={isHybrid ? "settings-row-muted" : ""}>
           <SettingSwitchRow
             label={t("settings.surface.tapBlock")}

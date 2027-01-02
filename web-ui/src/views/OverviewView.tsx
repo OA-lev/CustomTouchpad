@@ -3,7 +3,6 @@ import { bridgeCall } from "../bridge/client";
 import type {
   AppBootstrapState,
   CalismaModu,
-  ClipboardListSnapshot,
   GestureItemDto,
   GestureStudioSnapshot,
   MapZoneSelection,
@@ -16,6 +15,7 @@ import { GesturesIcon, MacrosIcon, ToolsIcon, TouchpadMapIcon } from "../compone
 import { OnboardingGuideCard } from "../components/OnboardingGuideCard";
 import type { GuideMissionId, GuideState } from "../guide/guideStore";
 import { useI18n, type I18nKey } from "../i18n";
+import type { ToolsSubTab } from "./ToolsView";
 
 type QuickToggleKey = "tik_engelleme" | "imlec_yakalama" | "bloke_jestleri" | "oyun_korumasi";
 
@@ -70,7 +70,7 @@ interface OverviewViewProps {
   onNavigateTab: (tab: NavTabId) => void;
   onOpenMapSelection?: (selection: MapZoneSelection) => void;
   onOpenBlueprints: () => void;
-  onOpenToolsSub: (sub: "clipboard" | "sound") => void;
+  onOpenToolsSub: (sub: ToolsSubTab) => void;
 }
 
 export function OverviewView({
@@ -96,19 +96,15 @@ export function OverviewView({
   const recentEvents = state.recentEvents ?? [];
 
   const [gestureSamples, setGestureSamples] = useState<GestureItemDto[]>([]);
-  const [filledSlots, setFilledSlots] = useState<number>(0);
 
   useEffect(() => {
     let alive = true;
-    Promise.all([
-      bridgeCall<GestureStudioSnapshot>("gesture.list").catch(() => null),
-      bridgeCall<ClipboardListSnapshot>("clipboard.list").catch(() => null)
-    ]).then(([gRes, cRes]) => {
-      if (!alive) return;
-      setGestureSamples((gRes?.gestures ?? []).slice(0, 3));
-      const slots = cRes?.slots ?? [];
-      setFilledSlots(slots.filter((s) => s.filled).length);
-    });
+    bridgeCall<GestureStudioSnapshot>("gesture.list")
+      .catch(() => null)
+      .then((gRes) => {
+        if (!alive) return;
+        setGestureSamples((gRes?.gestures ?? []).slice(0, 3));
+      });
     return () => {
       alive = false;
     };
@@ -210,8 +206,8 @@ export function OverviewView({
               <div class="hub-card-title">
                 <MacrosIcon />
                 <h2>{t("nav.macros")}</h2>
+                <span class="hub-card-meta num">· {t("overview.macros.countBadge", { count: state.counts.macros })}</span>
               </div>
-              <span class="macro-tech-badge num">{t("overview.macros.countBadge", { count: state.counts.macros })}</span>
             </div>
 
             <div class="hub-card-body">
@@ -242,8 +238,8 @@ export function OverviewView({
               <div class="hub-card-title">
                 <GesturesIcon />
                 <h2>{t("nav.gestures")}</h2>
+                <span class="hub-card-meta num">· {t("overview.gestures.countBadge", { count: state.counts.gestures })}</span>
               </div>
-              <span class="macro-tech-badge num">{t("overview.gestures.countBadge", { count: state.counts.gestures })}</span>
             </div>
 
             <div class="hub-card-body">
@@ -286,9 +282,6 @@ export function OverviewView({
                 <ToolsIcon />
                 <h2>{t("nav.tools")}</h2>
               </div>
-              <span class="macro-tech-badge num">
-                {t("overview.tools.countBadge", { slots: filledSlots, sounds: state.counts.sounds })}
-              </span>
             </div>
 
             <div class="hub-card-body">
@@ -319,8 +312,17 @@ export function OverviewView({
                 >
                   {t("overview.tools.soundBtn")}
                 </button>
+                <button
+                  type="button"
+                  class="btn btn--compact"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOpenToolsSub("radial");
+                  }}
+                >
+                  {t("overview.tools.radialBtn")}
+                </button>
               </div>
-              <span class="hub-card-link">{t("overview.tools.openLink")}</span>
             </div>
           </div>
         </section>

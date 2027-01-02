@@ -9,6 +9,7 @@ import type {
   HybridZoneMode,
   MapZoneSelection,
   NavTabId,
+  PendingQuickBind,
   PickerFinishedEvent,
   SettingsPatchPayload,
   SurfaceMode,
@@ -48,6 +49,7 @@ interface TouchpadMapViewProps {
   onPatchSettings?: (patch: SettingsPatchPayload) => Promise<void>;
   onPickerActiveChange?: (active: boolean) => void;
   onSnapshotChanged?: () => void;
+  onStartQuickMacro?: (bind: PendingQuickBind) => void;
 }
 
 export function TouchpadMapView({
@@ -73,7 +75,8 @@ export function TouchpadMapView({
   onSetSurfaceMode,
   onPatchSettings,
   onPickerActiveChange,
-  onSnapshotChanged
+  onSnapshotChanged,
+  onStartQuickMacro
 }: TouchpadMapViewProps) {
   const { t, te } = useI18n();
   const [snapshot, setSnapshot] = useState<TouchpadMapSnapshot | null>(null);
@@ -435,6 +438,7 @@ export function TouchpadMapView({
               onToggleRegionDisabled={handleToggleRegionDisabled}
               onUpdateThreeFingerMode={handleUpdateThreeFingerMode}
               onUpdateHybridZoneMode={handleUpdateHybridZoneMode}
+              onStartQuickMacro={onStartQuickMacro}
             />
           ) : (
             <aside class="surface-panel tp-inspector tp-inspector--empty" aria-label={t("map.inspectorAria")}>

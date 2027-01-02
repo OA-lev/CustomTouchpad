@@ -10,6 +10,7 @@ import type {
   MacroListSnapshot,
   MacroSummaryDto,
   NavTabId,
+  PendingQuickBind,
   PickerFinishedEvent,
   TouchpadMapSnapshot
 } from "../bridge/types";
@@ -35,6 +36,8 @@ interface MacroLibraryAndEditorViewProps {
   onGuideTargetDone?: (targetId: string, celebrate?: boolean) => void;
   cancelPickerSignal?: number;
   openMacroRequest?: { id: string; seq: number } | null;
+  quickMacroRequest?: { seq: number; bind: PendingQuickBind } | null;
+  onClearQuickMacro?: () => void;
   onPickerActiveChange?: (active: boolean) => void;
   onDirtyChange?: (dirty: boolean) => void;
   onNavigateTab: (tab: NavTabId) => void;
@@ -49,6 +52,8 @@ export function MacroLibraryAndEditorView({
   onGuideTargetDone,
   cancelPickerSignal = 0,
   openMacroRequest = null,
+  quickMacroRequest = null,
+  onClearQuickMacro,
   onPickerActiveChange,
   onDirtyChange,
   onNavigateTab,
@@ -84,6 +89,8 @@ export function MacroLibraryAndEditorView({
   const [classPicking, setClassPicking] = useState(false);
   const [classError, setClassError] = useState<string | null>(null);
   const handledOpenSeqRef = useRef<number | null>(null);
+  const pendingQuickBindRef = useRef<PendingQuickBind | null>(null);
+  const handledQuickSeqRef = useRef<number | null>(null);
 
   const { dragState, dropIndex, beginPointerDrag, cleanupDrag } = useMacroCanvasDrag(
     draft?.steps.length ?? 0,
@@ -205,6 +212,31 @@ export function MacroLibraryAndEditorView({
   }, [openMacroRequest?.seq, openMacroRequest?.id, listSnapshot]);
 
   useEffect(() => {
+    if (!quickMacroRequest || handledQuickSeqRef.current === quickMacroRequest.seq) return;
+    handledQuickSeqRef.current = quickMacroRequest.seq;
+    pendingQuickBindRef.current = quickMacroRequest.bind;
+    setSubView("macros");
+    setMode("editor");
+    setConfirmLeaveUnsaved(false);
+    setBannerMessage(null);
+    void (async () => {
+      setBusy(true);
+      try {
+        const next = await bridgeCall<MacroDraftDto>("macro.newDraft");
+        setDraft(next);
+        setLaunchArgsInput(next.launchArguments || "");
+        setLaunchTimeoutInput(next.launchTimeoutMs || 15000);
+        setEditingStepIndex(null);
+        await mutateDraft({ op: "startElementPick", mode: "element", insertion: 0 }, true);
+      } catch (err) {
+        setBannerMessage({ kind: "error", text: err instanceof Error ? te(err.message) : t("macro.view.errCreateDraft") });
+      } finally {
+        setBusy(false);
+      }
+    })();
+  }, [quickMacroRequest?.seq]);
+
+  useEffect(() => {
     if (!draft) return;
     setScopeKindDraft(draft.scope?.kind ?? "Global");
     setScopeAppDraft(draft.scope?.application ?? null);
@@ -220,9 +252,11 @@ export function MacroLibraryAndEditorView({
       ]);
       setListSnapshot(listRes);
       setCatalog(catalogRes);
-      setDraft(draftRes);
-      setLaunchArgsInput(draftRes.launchArguments || "");
-      setLaunchTimeoutInput(draftRes.launchTimeoutMs || 15000);
+      if (handledQuickSeqRef.current === null) {
+        setDraft(draftRes);
+        setLaunchArgsInput(draftRes.launchArguments || "");
+        setLaunchTimeoutInput(draftRes.launchTimeoutMs || 15000);
+      }
     } catch (err) {
       setBannerMessage({ kind: "error", text: err instanceof Error ? te(err.message) : t("macro.view.errLoadMacros") });
     }
@@ -343,6 +377,8 @@ export function MacroLibraryAndEditorView({
   }
 
   async function handleNewMacro() {
+    pendingQuickBindRef.current = null;
+    onClearQuickMacro?.();
     setBusy(true);
     setBannerMessage(null);
     setConfirmLeaveUnsaved(false);
@@ -361,6 +397,8 @@ export function MacroLibraryAndEditorView({
   }
 
   async function handleOpenMacro(macro: MacroSummaryDto) {
+    pendingQuickBindRef.current = null;
+    onClearQuickMacro?.();
     setBusy(true);
     setBannerMessage(null);
     setConfirmLeaveUnsaved(false);
@@ -382,9 +420,59 @@ export function MacroLibraryAndEditorView({
     setBusy(true);
     setBannerMessage(null);
     try {
-      const res = await bridgeCall<{ saved: boolean; id: string; draft: MacroDraftDto }>("macro.saveDraft");
+      const res = await bridgeCall<{ saved: boolean; id: string; profileMacroId?: string; draft: MacroDraftDto }>("macro.saveDraft");
       if (res.draft) setDraft(res.draft);
-      setBannerMessage({ kind: "success", text: t("macro.view.saved") });
+      const pending = pendingQuickBindRef.current;
+      const bindMacroId = res.profileMacroId || res.id;
+      if (pending && pending.radialSlot !== undefined && res.id) {
+        pendingQuickBindRef.current = null;
+        onClearQuickMacro?.();
+        try {
+          const boot = await bridgeCall<{ settings?: { halka_menu_slotlar?: (string | null)[] | null } }>("app.bootstrap");
+          const currentSlots = boot.settings?.halka_menu_slotlar ?? [];
+          const nextSlots: (string | null)[] = Array.from({ length: 8 }, (_, i) => currentSlots[i] ?? null);
+          nextSlots[pending.radialSlot] = res.id;
+          await bridgeCall("settings.patch", { halka_menu_slotlar: nextSlots });
+          setBannerMessage({
+            kind: "success",
+            text: t("macro.view.savedAndBound", { trigger: pending.triggerLabel })
+          });
+        } catch (bindErr) {
+          setBannerMessage({
+            kind: "error",
+            text: t("macro.view.savedBindFailed", {
+              trigger: pending.triggerLabel,
+              error: bindErr instanceof Error ? te(bindErr.message) : ""
+            })
+          });
+        }
+      } else if (pending && pending.trigger && pending.condition && bindMacroId) {
+        pendingQuickBindRef.current = null;
+        onClearQuickMacro?.();
+        try {
+          await bridgeCall("map.saveBinding", {
+            trigger: pending.trigger,
+            macroId: bindMacroId,
+            condition: pending.condition,
+            priority: 0,
+            enabled: true
+          });
+          setBannerMessage({
+            kind: "success",
+            text: t("macro.view.savedAndBound", { trigger: pending.triggerLabel })
+          });
+        } catch (bindErr) {
+          setBannerMessage({
+            kind: "error",
+            text: t("macro.view.savedBindFailed", {
+              trigger: pending.triggerLabel,
+              error: bindErr instanceof Error ? te(bindErr.message) : ""
+            })
+          });
+        }
+      } else {
+        setBannerMessage({ kind: "success", text: t("macro.view.saved") });
+      }
       setConfirmLeaveUnsaved(false);
       await refreshLibrary();
       onSnapshotChanged?.();
@@ -456,12 +544,16 @@ export function MacroLibraryAndEditorView({
       setConfirmLeaveUnsaved(true);
       return;
     }
+    pendingQuickBindRef.current = null;
+    onClearQuickMacro?.();
     setMode("library");
     setBannerMessage(null);
     void refreshLibrary();
   }
 
   async function handleCopyShowcaseExample(exampleId: string) {
+    pendingQuickBindRef.current = null;
+    onClearQuickMacro?.();
     setBusy(true);
     setBannerMessage(null);
     try {
@@ -653,6 +745,8 @@ export function MacroLibraryAndEditorView({
         onDismissBanner={() => setBannerMessage(null)}
         onRequestBackToLibrary={handleRequestBackToLibrary}
         onLeaveWithoutSaving={() => {
+          pendingQuickBindRef.current = null;
+          onClearQuickMacro?.();
           setConfirmLeaveUnsaved(false);
           setMode("library");
           void refreshLibrary();

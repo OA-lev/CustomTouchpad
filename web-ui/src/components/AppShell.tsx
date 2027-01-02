@@ -269,7 +269,7 @@ export function AppShell({
 
           <div class="rail-shortcut-hint" title={t("shell.panicStopTitle")}>
             <span class="rail-shortcut-label">{t("shell.panicStop")}</span>
-            <span class="rail-shortcut-keys">{collapsed ? "Esc" : "Ctrl+Alt+Esc"}</span>
+            <span class="rail-shortcut-keys">{collapsed ? "C+A+Esc" : "Ctrl+Alt+Esc"}</span>
           </div>
         </div>
       </aside>

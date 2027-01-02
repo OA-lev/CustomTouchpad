@@ -1,6 +1,6 @@
 import type { AppBootstrapState, SettingsPatchPayload, UiLanguage } from "../../bridge/types";
 import { HelpTip } from "../../components/HelpTip";
-import { ExternalWindowIcon, RefreshIcon } from "../../components/Icons";
+import { RefreshIcon } from "../../components/Icons";
 import { useI18n } from "../../i18n";
 import { SettingSwitchRow } from "./SettingSwitchRow";
 
@@ -12,7 +12,6 @@ interface StartupAndMaintenanceSectionProps {
   setConfirmExit: (v: boolean) => void;
   onPatchSetting: (patch: SettingsPatchPayload) => Promise<void>;
   onReloadSettings: () => void;
-  onOpenClassicUi: () => void;
   onOpenOnboarding?: () => void;
   onExitApp: () => Promise<void>;
 }
@@ -25,7 +24,6 @@ export function StartupAndMaintenanceSection({
   setConfirmExit,
   onPatchSetting,
   onReloadSettings,
-  onOpenClassicUi,
   onOpenOnboarding,
   onExitApp
 }: StartupAndMaintenanceSectionProps) {
@@ -185,11 +183,6 @@ export function StartupAndMaintenanceSection({
           >
             <RefreshIcon size={14} />
             <span>{t("settings.startup.reload")}</span>
-          </button>
-
-          <button type="button" class="btn" onClick={onOpenClassicUi}>
-            <ExternalWindowIcon size={14} />
-            <span>{t("settings.startup.classicUi")}</span>
           </button>
 
           {onOpenOnboarding ? (

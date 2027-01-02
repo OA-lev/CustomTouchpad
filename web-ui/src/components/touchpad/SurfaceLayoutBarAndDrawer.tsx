@@ -84,52 +84,44 @@ export function SurfaceLayoutBarAndDrawer({
               </button>
             </div>
             <div class="tp-hybrid-modal-body">
-              <label class="ob-q-row">
-                <div class="ob-q-copy">
-                  <span class="ob-q-title">{t("map.primarySliderLabel", { edge: t("map.edge.leftLower") })}</span>
-                  <span class="ob-q-desc">{t("map.primarySliderDesc")}</span>
-                </div>
-                <input
-                  type="checkbox"
-                  class="ob-switch-input"
-                  checked={hybrid.primaryRailVolume}
-                  onChange={(e) =>
-                    void onPatchHybridOption?.({ hibrit_birincil_ses: (e.target as HTMLInputElement).checked })
-                  }
-                />
-              </label>
+              {(() => {
+                const isLeftHand = hybrid.handedness === "Sol";
+                const primaryEdge = isLeftHand ? t("map.edge.rightLower") : t("map.edge.leftLower");
+                const secondaryEdge = isLeftHand ? t("map.edge.leftLower") : t("map.edge.rightLower");
+                return (
+                  <>
+                    <label class="ob-q-row">
+                      <div class="ob-q-copy">
+                        <span class="ob-q-title">{t("map.primarySliderLabel", { edge: primaryEdge })}</span>
+                        <span class="ob-q-desc">{t("map.primarySliderDesc")}</span>
+                      </div>
+                      <input
+                        type="checkbox"
+                        class="ob-switch-input"
+                        checked={hybrid.primaryRailVolume}
+                        onChange={(e) =>
+                          void onPatchHybridOption?.({ hibrit_birincil_ses: (e.target as HTMLInputElement).checked })
+                        }
+                      />
+                    </label>
 
-              <label class="ob-q-row">
-                <div class="ob-q-copy">
-                  <span class="ob-q-title">{t("map.secondaryEdgeLabel", { edge: t("map.edge.rightLower") })}</span>
-                  <span class="ob-q-desc">{t("map.secondaryEdgeDesc")}</span>
-                </div>
-                <input
-                  type="checkbox"
-                  class="ob-switch-input"
-                  checked={hybrid.secondaryRailOptIn}
-                  onChange={(e) =>
-                    void onPatchHybridOption?.({ hibrit_ikincil_kenar: (e.target as HTMLInputElement).checked })
-                  }
-                />
-              </label>
-
-              <label class="ob-q-row">
-                <div class="ob-q-copy">
-                  <span class="ob-q-title">{t("map.drawTrigger")}</span>
-                  <span class="ob-q-desc">{t("map.drawTriggerDesc")}</span>
-                </div>
-                <input
-                  type="checkbox"
-                  class="ob-switch-input"
-                  checked={hybrid.drawTrigger !== "Kapali"}
-                  onChange={(e) =>
-                    void onPatchHybridOption?.({
-                      hibrit_cizim_tetigi: (e.target as HTMLInputElement).checked ? "KoseIceCek" : "Kapali"
-                    })
-                  }
-                />
-              </label>
+                    <label class="ob-q-row">
+                      <div class="ob-q-copy">
+                        <span class="ob-q-title">{t("map.secondaryEdgeLabel", { edge: secondaryEdge })}</span>
+                        <span class="ob-q-desc">{t("map.secondaryEdgeDesc")}</span>
+                      </div>
+                      <input
+                        type="checkbox"
+                        class="ob-switch-input"
+                        checked={hybrid.secondaryRailOptIn}
+                        onChange={(e) =>
+                          void onPatchHybridOption?.({ hibrit_ikincil_kenar: (e.target as HTMLInputElement).checked })
+                        }
+                      />
+                    </label>
+                  </>
+                );
+              })()}
             </div>
           </div>
         </div>

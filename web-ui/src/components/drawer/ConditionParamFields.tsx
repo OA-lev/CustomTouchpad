@@ -7,6 +7,7 @@ import {
   BUILTIN_VALUES,
   NON_NUMERIC_BUILTINS,
   SIMPLE_NUMBER_RE,
+  builtinValueLabel,
   orderedChipValues
 } from "./drawerHelpers";
 
@@ -39,7 +40,7 @@ export function ConditionParamFields({
   onOpenImageTemplates,
   varSources
 }: ConditionParamFieldsProps) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const selectedConditionMeta = catalog?.conditionKinds.find((c) => c.kind === condKind);
   const isNumericCond = condKind === "greater" || condKind === "less";
   const nonNumericValueSelected = isNumericCond && NON_NUMERIC_BUILTINS.has(condValue);
@@ -103,9 +104,10 @@ export function ConditionParamFields({
           >
             {step.availableValues.map((v) => {
               const blocked = isNumericCond && NON_NUMERIC_BUILTINS.has(v);
+              const label = BUILTIN_VALUES.has(v) ? builtinValueLabel(v, lang) : v;
               return (
                 <option key={v} value={v} disabled={blocked}>
-                  {blocked ? t("drw.cond.notNumber", { val: v }) : v}
+                  {blocked ? t("drw.cond.notNumber", { val: label }) : label}
                 </option>
               );
             })}
@@ -115,7 +117,7 @@ export function ConditionParamFields({
       {nonNumericValueSelected ? (
         <div class="alert-banner alert-banner--warn" role="alert">
           <span>
-            {t("drw.cond.nonNumWarn", { val: condValue })}
+            {t("drw.cond.nonNumWarn", { val: BUILTIN_VALUES.has(condValue) ? builtinValueLabel(condValue, lang) : condValue })}
           </span>
         </div>
       ) : null}

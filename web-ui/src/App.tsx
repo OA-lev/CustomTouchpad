@@ -5,6 +5,7 @@ import type {
   CalismaModu,
   MapZoneSelection,
   NavTabId,
+  PendingQuickBind,
   SettingsPatchPayload,
   ThemePreference
 } from "./bridge/types";
@@ -202,6 +203,8 @@ export function App() {
   const [toolsSubTab, setToolsSubTab] = useState<ToolsSubTab>(initialToolsSubTab);
   const [openMacroRequest, setOpenMacroRequest] = useState<{ id: string; seq: number } | null>(null);
   const openMacroSeqRef = useRef(0);
+  const [quickMacroRequest, setQuickMacroRequest] = useState<{ seq: number; bind: PendingQuickBind } | null>(null);
+  const quickMacroSeqRef = useRef(0);
   const [focusedTargetId, setFocusedTargetId] = useState<string | null>(null);
   const [returnToMacroEditorFromTargets, setReturnToMacroEditorFromTargets] = useState(false);
 
@@ -579,16 +582,6 @@ export function App() {
     setOnboardingOverlay(null);
   }
 
-  function handleOpenClassicUi() {
-    if (!isWebViewBridgeAvailable()) {
-      setErrorMessage("The classic WinForms window is only available in the desktop WebView2 app.");
-      return;
-    }
-    void bridgeCall("app.openClassicUi").catch((err: unknown) => {
-      setErrorMessage(err instanceof Error ? err.message : "Could not open the classic UI.");
-    });
-  }
-
   function handleOpenLogsFolder() {
     if (!isWebViewBridgeAvailable()) {
       setErrorMessage(`Log folder: ${state.traceFolder || "%LOCALAPPDATA%\\CustomTouchpad\\gunluk"}`);
@@ -597,6 +590,13 @@ export function App() {
     void bridgeCall("logs.openFolder").catch((err: unknown) => {
       setErrorMessage(err instanceof Error ? err.message : "Could not open the log folder.");
     });
+  }
+
+  function handleStartQuickMacro(bind: PendingQuickBind) {
+    quickMacroSeqRef.current += 1;
+    setQuickMacroRequest({ seq: quickMacroSeqRef.current, bind });
+    setMacroSubView("macros");
+    requestNavigation({ tab: "macros", macroSub: "macros" });
   }
 
   const activeLang = normalizeLang(state.settings.dil);
@@ -774,6 +774,7 @@ export function App() {
             onPatchSettings={(patch) => handlePatchSetting(patch)}
             onPickerActiveChange={setPickerActive}
             onSnapshotChanged={refreshBootstrap}
+            onStartQuickMacro={handleStartQuickMacro}
           />
         ) : activeTab === "gestures" ? (
           <GestureStudioView
@@ -786,6 +787,7 @@ export function App() {
             onAddBindingForGesture={(name) =>
               requestNavigation({ tab: "map", mapSub: "map", mapSelection: { kind: "gesture", gestureId: name } })
             }
+            onStartQuickMacro={handleStartQuickMacro}
           />
         ) : activeTab === "macros" ? (
           <MacroLibraryAndEditorView
@@ -795,6 +797,8 @@ export function App() {
             onGuideTargetDone={handleGuideTargetDone}
             cancelPickerSignal={cancelPickerSignal}
             openMacroRequest={openMacroRequest}
+            quickMacroRequest={quickMacroRequest}
+            onClearQuickMacro={() => setQuickMacroRequest(null)}
             onPickerActiveChange={setPickerActive}
             onDirtyChange={setMacroDirty}
             onNavigateTab={(tab) => requestNavigation({ tab })}
@@ -823,6 +827,7 @@ export function App() {
             onPatchSettings={(patch) => handlePatchSetting(patch)}
             onNavigateTab={(tab) => requestNavigation({ tab })}
             onSnapshotChanged={refreshBootstrap}
+            onStartQuickMacro={handleStartQuickMacro}
           />
         ) : activeTab === "diagnostics" ? (
           <DiagnosticsView onOpenLogsFolder={handleOpenLogsFolder} />
@@ -833,7 +838,6 @@ export function App() {
             onPatchSettings={(patch) => handlePatchSetting(patch)}
             onSetTheme={handleSetTheme}
             onReloadSettings={() => void handleReloadSettings()}
-            onOpenClassicUi={handleOpenClassicUi}
             onOpenOnboarding={() => setOnboardingOverlay("choose")}
             onNavigateTab={(tab) => requestNavigation({ tab })}
           />
@@ -850,7 +854,6 @@ export function App() {
         onSetSurfaceMode={handleSetSurfaceMode}
         onSetTheme={handleSetTheme}
         onReloadSettings={() => void handleReloadSettings()}
-        onOpenClassicUi={handleOpenClassicUi}
         onOpenLogsFolder={handleOpenLogsFolder}
       />
 

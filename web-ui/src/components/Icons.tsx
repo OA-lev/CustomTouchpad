@@ -192,3 +192,13 @@ export function ScreenTargetIcon({ size = 16 }: IconProps) {
     </svg>
   );
 }
+
+export function CompassIcon({ size = 15 }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="8" cy="8" r="5.75" />
+      <circle cx="8" cy="8" r="1.4" />
+      <path d="M8 2.25v1.5M13.75 8h-1.5M8 13.75v-1.5M2.25 8h1.5" />
+    </svg>
+  );
+}

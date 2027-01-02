@@ -303,7 +303,14 @@ export const CHOICE_LABELS: Record<string, string> = {
   "En küçük": "Smallest",
   yakınlaş: "Zoom in",
   uyandır: "Wake",
-  görünür: "Visible"
+  görünür: "Visible",
+  otomatik: "Auto",
+  sekme: "Tab",
+  pencere: "Target window",
+  gizli: "Hidden",
+  "En yeni": "Newest",
+  "En eski": "Oldest",
+  duraklat: "Pause"
 };
 
 export const CHOICE_LABELS_TR: Record<string, string> = {
@@ -474,7 +481,14 @@ export const CHOICE_LABELS_TR: Record<string, string> = {
   "En küçük": "En küçük",
   yakınlaş: "Yakınlaş",
   uyandır: "Uyandır",
-  görünür: "Görünür"
+  görünür: "Görünür",
+  otomatik: "Otomatik",
+  sekme: "Sekme",
+  pencere: "Hedef pencere",
+  gizli: "Gizli",
+  "En yeni": "En yeni",
+  "En eski": "En eski",
+  duraklat: "Duraklat"
 };
 
 export function choiceLabel(value: string, lang: UiLanguage = "en"): string {

@@ -8,7 +8,6 @@ import type {
 } from "../bridge/types";
 import { AudioAndLayersSection } from "./settings/AudioAndLayersSection";
 import { useI18n } from "../i18n";
-import { RadialMenuSettingsSection } from "./settings/RadialMenuSettingsSection";
 import { parseSoundPercent } from "./settings/SettingSwitchRow";
 import { StartupAndMaintenanceSection } from "./settings/StartupAndMaintenanceSection";
 import { SurfaceAndClickSection } from "./settings/SurfaceAndClickSection";
@@ -21,7 +20,6 @@ interface SettingsViewProps {
   onPatchSettings: (patch: SettingsPatchPayload) => Promise<void>;
   onSetTheme: (theme: ThemePreference) => void;
   onReloadSettings: () => void;
-  onOpenClassicUi: () => void;
   onOpenOnboarding?: () => void;
   onNavigateTab: (tab: NavTabId) => void;
 }
@@ -31,7 +29,6 @@ export function SettingsView({
   reloading,
   onPatchSettings,
   onReloadSettings,
-  onOpenClassicUi,
   onOpenOnboarding,
   onNavigateTab
 }: SettingsViewProps) {
@@ -46,8 +43,6 @@ export function SettingsView({
   const [draftTapWait, setDraftTapWait] = useState<number | null>(null);
   const [draftHoldMs, setDraftHoldMs] = useState<number | null>(null);
   const [draftEdgeSens, setDraftEdgeSens] = useState<number | null>(null);
-  const [radialCustomMode, setRadialCustomMode] = useState(false);
-  const [radialCustomInput, setRadialCustomInput] = useState<string | null>(null);
   const [lastVolume, setLastVolume] = useState<number>(() => {
     const p = parseSoundPercent(state.settings.ebru_ses_duzeyi);
     return p > 0 ? p : 35;
@@ -127,17 +122,6 @@ export function SettingsView({
         onPatchSetting={patchSetting}
       />
 
-      <RadialMenuSettingsSection
-        state={state}
-        busy={busy}
-        radialCustomMode={radialCustomMode}
-        setRadialCustomMode={setRadialCustomMode}
-        radialCustomInput={radialCustomInput}
-        setRadialCustomInput={setRadialCustomInput}
-        onSetBanner={setBanner}
-        onPatchSetting={patchSetting}
-      />
-
       <StartupAndMaintenanceSection
         state={state}
         reloading={reloading}
@@ -146,7 +130,6 @@ export function SettingsView({
         setConfirmExit={setConfirmExit}
         onPatchSetting={patchSetting}
         onReloadSettings={onReloadSettings}
-        onOpenClassicUi={onOpenClassicUi}
         onOpenOnboarding={onOpenOnboarding}
         onExitApp={handleExitApp}
       />

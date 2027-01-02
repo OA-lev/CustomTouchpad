@@ -350,6 +350,19 @@ export function SurfaceOnboarding({
     setEnteredFromChoose(mode === "choose");
   }, [mode]);
 
+  useEffect(() => {
+    if (step !== "choose") return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !saving) {
+        e.preventDefault();
+        if (onCancel) onCancel();
+        else void onSkip();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [step, saving, onCancel, onSkip]);
+
   async function finishFull() {
     if (saving) return;
     setSaving(true);

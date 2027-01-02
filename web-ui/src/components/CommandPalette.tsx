@@ -17,7 +17,7 @@ export interface CommandPaletteTarget {
   mapSub?: "map" | "classes";
   mapSelection?: MapZoneSelection;
   macroSub?: "macros" | "examples" | "blueprints" | "classes";
-  toolsSub?: "clipboard" | "sound";
+  toolsSub?: "clipboard" | "sound" | "radial";
   openMacroId?: string;
 }
 
@@ -31,7 +31,6 @@ interface CommandPaletteProps {
   onSetSurfaceMode?: (mode: SurfaceMode) => void;
   onSetTheme: (tema: ThemePreference) => void;
   onReloadSettings: () => void;
-  onOpenClassicUi: () => void;
   onOpenLogsFolder: () => void;
 }
 
@@ -54,7 +53,6 @@ export function CommandPalette({
   onSetSurfaceMode,
   onSetTheme,
   onReloadSettings,
-  onOpenClassicUi,
   onOpenLogsFolder
 }: CommandPaletteProps) {
   const { t } = useI18n();
@@ -119,7 +117,6 @@ export function CommandPalette({
       { id: "surface-hybrid", category: t("cmdp.cat.surface"), title: t("cmdp.title.surfaceHybrid"), subtitle: currentSurfaceMode === "HibritCerceve" ? t("cmdp.activeLayout") : t("cmdp.sub.surfaceHybrid"), keywords: "hybrid frame edge mouse hibrit cerceve", run: () => { onClose(); onSetSurfaceMode?.("HibritCerceve"); } },
 
       { id: "act-reload", category: t("cmdp.cat.maint"), title: t("settings.startup.reload"), subtitle: t("cmdp.sub.reload"), keywords: "reload refresh settings yenile", run: () => { onClose(); onReloadSettings(); } },
-      { id: "act-classic", category: t("cmdp.cat.maint"), title: t("cmdp.title.classic"), subtitle: t("cmdp.sub.classic"), keywords: "classic winforms legacy klasik", run: () => { onClose(); onOpenClassicUi(); } },
       { id: "act-logs-dir", category: t("cmdp.cat.maint"), title: t("cmdp.title.logsDir"), subtitle: t("cmdp.sub.logsDir"), keywords: "logs folder explorer gunluk klasor", run: () => { onClose(); onOpenLogsFolder(); } },
 
       { id: "theme-kitre", category: t("cmdp.cat.theme"), title: t("cmdp.title.themeDark"), keywords: "theme dark koyu tema", run: () => { onClose(); onSetTheme("Koyu"); } },
@@ -153,7 +150,7 @@ export function CommandPalette({
     }
 
     return items;
-  }, [macros, blueprints, currentMode, currentSurfaceMode, t, onClose, onNavigate, onSetMode, onSetSurfaceMode, onSetTheme, onReloadSettings, onOpenClassicUi, onOpenLogsFolder]);
+  }, [macros, blueprints, currentMode, currentSurfaceMode, t, onClose, onNavigate, onSetMode, onSetSurfaceMode, onSetTheme, onReloadSettings, onOpenLogsFolder]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

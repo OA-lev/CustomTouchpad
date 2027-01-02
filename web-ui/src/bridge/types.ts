@@ -261,6 +261,13 @@ export interface ContextConditionDto {
   classId?: string;
 }
 
+export interface PendingQuickBind {
+  trigger?: TriggerRefDto;
+  triggerLabel: string;
+  condition?: ContextConditionDto;
+  radialSlot?: number;
+}
+
 export interface BindingDto {
   id: string;
   trigger: TriggerRefDto;
@@ -287,6 +294,7 @@ export interface MacroGroupDto {
 
 export interface ProfileMacroDto {
   id: string;
+  storeId?: string;
   name: string;
   kind: string;
   kindLabel: string;

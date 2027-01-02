@@ -3,11 +3,13 @@ import { bridgeCall } from "../bridge/client";
 import type {
   ApplicationIdentityDto,
   BindingDto,
+  ContextConditionDto,
   ContextKind,
   ExplainTriggerResult,
   HybridZoneKey,
   HybridZoneMode,
   MapZoneSelection,
+  PendingQuickBind,
   SliderSummaryDto,
   TouchpadMapSnapshot,
   TriggerRefDto
@@ -348,6 +350,7 @@ interface BindingInspectorProps {
   onToggleRegionDisabled: (region: number, disabled: boolean) => Promise<void>;
   onUpdateThreeFingerMode: (mode: string) => Promise<void>;
   onUpdateHybridZoneMode?: (zoneKey: HybridZoneKey, mode: HybridZoneMode) => Promise<void>;
+  onStartQuickMacro?: (bind: PendingQuickBind) => void;
 }
 
 export function BindingInspector({
@@ -364,7 +367,8 @@ export function BindingInspector({
   onUpdateEdgeMode,
   onToggleRegionDisabled,
   onUpdateThreeFingerMode,
-  onUpdateHybridZoneMode
+  onUpdateHybridZoneMode,
+  onStartQuickMacro
 }: BindingInspectorProps) {
   const { lang, t, te } = useI18n();
   const subOptions = useMemo(() => buildSubOptions(selection, snapshot), [selection, snapshot]);
@@ -1030,6 +1034,25 @@ export function BindingInspector({
                 groups={snapshot.macroGroups ?? []}
                 value={macroId}
                 onChange={setMacroId}
+                onQuickMacro={
+                  onStartQuickMacro && activeTrigger
+                    ? () => {
+                        const subLabel =
+                          subOptions.find((o) => o.key === selectedTriggerKey)?.label ??
+                          subOptions[0]?.label ??
+                          "";
+                        const zTitle = zoneTitle(selection, snapshot, lang);
+                        const triggerLabel = subLabel ? `${zTitle} · ${subLabel}` : zTitle;
+                        const condition: ContextConditionDto =
+                          conditionKind === "ForegroundApplication" && appIdentity
+                            ? { kind: "ForegroundApplication", application: appIdentity, classId: "" }
+                            : conditionKind === "ForegroundApplicationClass" && classId
+                              ? { kind: "ForegroundApplicationClass", application: null, classId }
+                              : { kind: "Global", application: null, classId: "" };
+                        onStartQuickMacro({ trigger: activeTrigger, triggerLabel, condition });
+                      }
+                    : undefined
+                }
               />
             </div>
             {pulseClipboardMacroSelect ? (

@@ -4,10 +4,12 @@ import type {
   AppBootstrapState,
   GestureItemDto,
   GestureStudioSnapshot,
+  PendingQuickBind,
   TouchpadMapSnapshot,
   TrainingStateDto
 } from "../bridge/types";
 import { GestureSvgPreview } from "../components/GestureSvgPreview";
+import { localizeMacroGroupName } from "../components/GroupedMacroSelect";
 import { HelpTip } from "../components/HelpTip";
 import { useI18n } from "../i18n";
 
@@ -22,6 +24,7 @@ interface GestureStudioViewProps {
   onTrainingActiveChange?: (active: boolean) => void;
   onSnapshotChanged?: () => void;
   onAddBindingForGesture?: (gestureName: string) => void;
+  onStartQuickMacro?: (bind: PendingQuickBind) => void;
 }
 
 export function GestureStudioView({
@@ -30,7 +33,8 @@ export function GestureStudioView({
   activeGuideTarget = null,
   onGuideTargetDone,
   onTrainingActiveChange,
-  onSnapshotChanged
+  onSnapshotChanged,
+  onStartQuickMacro
 }: GestureStudioViewProps) {
   const { t, te } = useI18n();
   const [snapshot, setSnapshot] = useState<GestureStudioSnapshot | null>(null);
@@ -307,7 +311,7 @@ export function GestureStudioView({
     const sections: Array<{ id: string; name: string; locked: boolean; items: typeof filteredModalMacros }> = [];
     for (const g of sortedGroups) {
       const items = filteredModalMacros.filter((m) => (m.groupId ?? "") === g.id);
-      if (items.length > 0) sections.push({ id: g.id, name: g.name, locked: g.locked, items });
+      if (items.length > 0) sections.push({ id: g.id, name: localizeMacroGroupName(g, t), locked: g.locked, items });
     }
     const ungrouped = filteredModalMacros.filter((m) => !m.groupId || !knownIds.has(m.groupId));
     if (ungrouped.length > 0) sections.push({ id: "__ungrouped__", name: t("gs.ungrouped"), locked: false, items: ungrouped });
@@ -919,6 +923,23 @@ export function GestureStudioView({
             )}
 
             <div class="gs-bind-list">
+              {onStartQuickMacro && selectedName && (!bindSearchQuery.trim() || "quick macro hızlı makro".includes(bindSearchQuery.trim().toLowerCase())) ? (
+                <button
+                  type="button"
+                  class="grouped-select-quick-macro"
+                  onClick={() => {
+                    setBindModalOpen(false);
+                    onStartQuickMacro({
+                      trigger: { kind: "Gesture", gestureId: selectedName },
+                      triggerLabel: selectedName,
+                      condition: { kind: "Global", application: null, classId: "" }
+                    });
+                  }}
+                >
+                  <span class="grouped-select-quick-title">+ {t("gms.quickMacro")}</span>
+                  <span class="grouped-select-quick-hint">{t("gms.quickMacroHint")}</span>
+                </button>
+              ) : null}
               {bindLoading ? (
                 <p class="gs-bind-empty">{t("gs.loadingMacros")}</p>
               ) : filteredModalMacros.length === 0 ? (
