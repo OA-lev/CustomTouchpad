@@ -11,12 +11,12 @@ public static class DeviceTrace
 {
     private const int MaxLines = 400_000;
     private static readonly object Gate = new();
-    private static StreamWriter? _writer;
+    private static volatile StreamWriter? _writer;
     private static int _lines;
     private static long _start;
     private static readonly JsonSerializerOptions Json = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    public static bool Enabled { get { lock (Gate) return _writer != null; } }
+    public static bool Enabled => _writer != null;
     public static string? FilePath { get; private set; }
     private static bool _handlersInstalled;
 

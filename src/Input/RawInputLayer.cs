@@ -85,7 +85,7 @@ public sealed class InputLayer : NativeWindow, IDisposable
             {
                 if (copied < headerSize + Marshal.SizeOf<Win32.RAWMOUSE>()) return;
                 var mouse = Marshal.PtrToStructure<Win32.RAWMOUSE>(payload);
-                if (mouse.usButtonFlags != 0) DeviceTrace.Event("rawmouse", new { dev = header.hDevice.ToInt64() & 0xffff, buttons = mouse.usButtonFlags });
+                if (mouse.usButtonFlags != 0 && DeviceTrace.Enabled) DeviceTrace.Event("rawmouse", new { dev = header.hDevice.ToInt64() & 0xffff, buttons = mouse.usButtonFlags });
                 if (mouse.lLastX != 0 || mouse.lLastY != 0 || mouse.usButtonFlags != 0)
                     MouseActivity?.Invoke(header.hDevice);
                 if ((mouse.usFlags & 1) == 0 && (mouse.lLastX != 0 || mouse.lLastY != 0))

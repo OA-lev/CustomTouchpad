@@ -348,6 +348,16 @@ namespace CustomTouchpad
             // Neon HUD alpha decay (Fade-out)
             if (_hudAlpha > 0f)
             {
+                if (_hudMode != 0 && _hudAnimTime <= 0.001f)
+                {
+                    try
+                    {
+                        var activeWa = Screen.FromPoint(Cursor.Position).WorkingArea;
+                        var nextLoc = new Point(activeWa.Right - Width - 30, activeWa.Bottom - Height - 30);
+                        if (Location != nextLoc) Location = nextLoc;
+                    }
+                    catch { }
+                }
                 _hudAnimTime += 0.016f;
                 if (!_isFingerDown)
                 {

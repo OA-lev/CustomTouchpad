@@ -84,6 +84,15 @@ public sealed class TouchpadClickGuard : IDisposable
     }
     public void NoteExternalMouse(long nowMs) => Volatile.Write(ref _lastExternalMouseAt, nowMs);
 
+    public void ResetButtonState()
+    {
+        Interlocked.Exchange(ref _swallowed, 0);
+        Interlocked.Exchange(ref _radialSwallowedButtons, 0);
+        _physicalButtonHeld = false;
+        _activeSingleTouch = false;
+        Volatile.Write(ref _lastPhysicalButtonAt, long.MinValue);
+    }
+
     public void Start()
     {
         if (_thread != null) return;
@@ -281,10 +290,20 @@ public sealed class TouchpadClickGuard : IDisposable
                 {
                     var info = Marshal.PtrToStructure<LowLevelMouse>(data);
                     bool injected = (info.Flags & 0x3) != 0;   // LLMHF_INJECTED | LLMHF_LOWER_IL_INJECTED
+                    long now = Environment.TickCount64;
+                    if (Volatile.Read(ref _swallowed) != 0 && !_physicalButtonHeld)
+                    {
+                        long lastBtn = Volatile.Read(ref _lastPhysicalButtonAt);
+                        long lastTouch = Volatile.Read(ref _lastContactAt);
+                        bool btnStale = lastBtn == long.MinValue || now < lastBtn || now - lastBtn > 1500;
+                        bool touchStale = lastTouch == long.MinValue || now < lastTouch || now - lastTouch > 1500;
+                        if (btnStale && touchStale)
+                            Interlocked.Exchange(ref _swallowed, 0);
+                    }
                     if (ShouldBlockMove(_suppressMove, injected, info.ExtraInfo, _activeSingleTouch,
                         _blockPhysicalClick && IsPhysicalButtonHeld,
                         Volatile.Read(ref _lastContactAt), Volatile.Read(ref _lastMultiContactAt),
-                        Volatile.Read(ref _lastExternalMouseAt), Environment.TickCount64))
+                        Volatile.Read(ref _lastExternalMouseAt), now))
                         return (IntPtr)1;
                 }
             }

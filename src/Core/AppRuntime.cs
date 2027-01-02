@@ -24,12 +24,14 @@ internal static class Program
     public static bool PreviewOnly { get; set; }
     internal static bool TestHookEnabled { get; private set; }
     private static TestHookServer? _testHook;
-    public static string Status { get; private set; } = "Diagnostic mode: commands and sliders are paused.";
+    public static string Status { get; private set; } = "Diagnostic mode: touches are previewed without sending commands.";
     public static event Action? StateChanged;
     private static InputLayer? _input;
     private static bool _cleaned;
     private static bool _autoEnableOnFirstTouch;
     private static bool _resumeActiveAfterPower;
+    private static readonly object _displaySignatureLock = new();
+    private static string _lastDisplayLayoutSignature = "";
     private static readonly DiagnosticModeNotice DiagnosticNotice = new();
     private static void NotifyDiagnosticMode()
     {
@@ -46,6 +48,7 @@ internal static class Program
     internal static readonly RadialMenuController RadialMenu = new(ClickGuard);
     internal static readonly HybridFrameEngine HybridEngine = new();
     private static HybridSessionState _lastHybridState = HybridSessionState.Idle;
+    private static bool _radialSuppressedInput;
     private static HybridFrameLayout? _cachedHybridLayoutRaw;
     private static HybridFrameLayout _cachedHybridLayout = HybridFrameLayoutPolicy.Normalize(null);
     private static readonly Func<HybridZoneId, HybridZoneMode> CachedHybridZoneResolver = zone =>
@@ -64,6 +67,7 @@ internal static class Program
         SetMode(CalismaModu.Duraklatildi);
         CancelInput("emergency-stop");
         Tuval?.AppSliderRail.ForceRelease();
+        ClickGuard.ResetButtonState();
         ClickGuard.Armed = false;
     }
     private static readonly MouseDeviceIdentity MouseDevices = new();
@@ -196,6 +200,9 @@ internal static class Program
                 SetStatus("Operation stopped: " + eventArgs.Exception.Message);
             };
             var loaded = AyarlarYoneticisi.Yukle();
+            HybridEngine.Layout = HybridFrameLayoutPolicy.Normalize(AyarlarYoneticisi.AktifAyarlar.hibrit_cerceve_duzeni);
+            HybridEngine.PadWidthMm = TouchTunablesPolicy.ResolvePadWidthMm(AyarlarYoneticisi.AktifAyarlar.pad_genislik_mm);
+            HybridEngine.PadHeightMm = TouchTunablesPolicy.ResolvePadHeightMm(AyarlarYoneticisi.AktifAyarlar.pad_yukseklik_mm);
             UiTheme.SetTheme(AyarlarYoneticisi.AktifAyarlar.tema);
             RegisterSystemCommandProviders();
             if (loaded.Basarili && !TestHookEnabled && !PreviewOnly)
@@ -244,6 +251,7 @@ internal static class Program
                 try
                 {
                     _input = new InputLayer(Tuval.Handle, showMessage);
+                    try { ChangeWindowMessageFilterEx(Tuval.Handle, showMessage, 1u, IntPtr.Zero); } catch { }
                     _input.ReportReceived += AcceptReport;
                     _input.MouseActivity += AcceptMouse;
                     _input.RawMouseDelta += (dx, dy) => RadialMenu.OnRawMouseDelta(dx, dy);
@@ -254,6 +262,7 @@ internal static class Program
                 catch (Exception ex) { SetStatus("Input unavailable: " + ex.Message); }
             }
             SystemEvents.PowerModeChanged += PowerChanged;
+            lock (_displaySignatureLock) _lastDisplayLayoutSignature = CaptureDisplayLayoutSignature();
             SystemEvents.DisplaySettingsChanged += DisplayChanged;
             SystemEvents.SessionSwitch += SessionChanged;
             Tuval.Show();
@@ -286,7 +295,7 @@ internal static class Program
     }
 
     public static string ModeLabel(CalismaModu mode) => mode switch {
-        CalismaModu.Tani => "No commands", CalismaModu.Etkin => "Command Mode", _ => "Paused" };
+        CalismaModu.Tani => "Diagnostic", CalismaModu.Etkin => "Command Mode", _ => "Paused" };
 
     public static void SetStatus(string message)
     {
@@ -308,12 +317,12 @@ internal static class Program
     internal static void SetClipboardEscHotkey(bool enabled) => _input?.SetClipboardEscHotkey(enabled);
     internal static void SetClipboardListener(bool enabled) => _input?.SetClipboardListener(enabled);
 
-    public static void SetMode(CalismaModu mode, bool cancelRunningMacros = true)
+    public static void SetMode(CalismaModu mode, bool cancelRunningMacros = true, bool persistMode = true)
     {
         if (Exiting) return;
         if (Tuval != null && !Tuval.IsDisposed && Tuval.IsHandleCreated && Tuval.InvokeRequired)
         {
-            try { Tuval.BeginInvoke(() => SetMode(mode, cancelRunningMacros)); } catch (InvalidOperationException) { }
+            try { Tuval.BeginInvoke(() => SetMode(mode, cancelRunningMacros, persistMode)); } catch (InvalidOperationException) { }
             return;
         }
         DeviceTrace.Event("mode", new { mode = mode.ToString() });
@@ -321,7 +330,6 @@ internal static class Program
         { SetStatus("Resolve the settings load error first: " + AyarlarYoneticisi.SonHata); return; }
         if (mode == CalismaModu.Etkin && CommandDeviceMissing(TestHookEnabled, _input != null, Router.SelectedDevice))
         {
-            if (_input != null) _autoEnableOnFirstTouch = true;
             SetStatus("Touch the touchpad once before switching to Command mode (device not detected yet).");
             return;
         }
@@ -339,12 +347,14 @@ internal static class Program
         if (cancelRunningMacros) WindowsMacroRuntime.CancelPending();
         RadialMenu.ForceCancel();
         HybridEngine.Reset();
+        ClickGuard.ResetButtonState();
         ReleaseCursor();
         MacroTrace.Info("mode", "changed", "Mode changed.", new { from = Mode.ToString(), to = mode.ToString() });
         Mode = mode;
         Router.Enabled = mode != CalismaModu.Duraklatildi || WindowsMacroRuntime.HasWakeBinding();
         var keys = mode == CalismaModu.Etkin ? TouchpadAyarlari.BuildKeysForSettings(AyarlarYoneticisi.AktifAyarlar) : Array.Empty<string>();
         bool preferencesOk = TestHookEnabled ? true : TouchpadAyarlari.Uygula(keys);
+        InvalidateTouchpadSessionMarkerCache();
         if (!preferencesOk)
         {
             Mode = CalismaModu.Duraklatildi;
@@ -354,10 +364,15 @@ internal static class Program
         else
         {
             _autoEnableOnFirstTouch = false;
-            SetStatus(ModeLabel(Mode) + (Mode != CalismaModu.Duraklatildi && AyarlarYoneticisi.AktifAyarlar.imlec_yakalama
-                ? " · Cursor locked during touch; external mouse takes priority. Emergency stop: Ctrl+Alt+Esc."
-                : " · Cursor capture off. Emergency stop: Ctrl+Alt+Esc."));
-            if (!Exiting && !AyarlarYoneticisi.YazmaEngelli && AyarlarYoneticisi.AktifAyarlar.baslangic_modu == "SonMod"
+            string detail = Mode == CalismaModu.Duraklatildi
+                ? " · Touchpad commands paused. Emergency stop: Ctrl+Alt+Esc."
+                : HybridSurfacePolicy.IsHybrid(AyarlarYoneticisi.AktifAyarlar)
+                    ? " · Hybrid Frame active (center stays normal mouse). Emergency stop: Ctrl+Alt+Esc."
+                    : AyarlarYoneticisi.AktifAyarlar.imlec_yakalama
+                        ? " · Cursor locked during touch; external mouse takes priority. Emergency stop: Ctrl+Alt+Esc."
+                        : " · Cursor capture off. Emergency stop: Ctrl+Alt+Esc.";
+            SetStatus(ModeLabel(Mode) + detail);
+            if (persistMode && !Exiting && !AyarlarYoneticisi.YazmaEngelli && AyarlarYoneticisi.AktifAyarlar.baslangic_modu == "SonMod"
                 && AyarlarYoneticisi.AktifAyarlar.son_calisma_modu != Mode.ToString())
                 AyarlarYoneticisi.GuncelleVeKaydet(m => m.son_calisma_modu = Mode.ToString());
         }
@@ -574,9 +589,9 @@ internal static class Program
     private static TouchpadFrameRouter CreateRouter()
     {
         var router = new TouchpadFrameRouter();
-        router.Touch += (point, down) => DeviceTrace.Event("touch", new { x = Math.Round(point.X, 1), y = Math.Round(point.Y, 1), down });
-        router.Cancelled += reason => DeviceTrace.Event("cancel", new { reason });
-        router.PhysicalClick += (left, _) => DeviceTrace.Event("click", new { left, guard = ClickGuard.Active });
+        router.Touch += (point, down) => { if (DeviceTrace.Enabled) DeviceTrace.Event("touch", new { x = Math.Round(point.X, 1), y = Math.Round(point.Y, 1), down }); };
+        router.Cancelled += reason => { if (DeviceTrace.Enabled) DeviceTrace.Event("cancel", new { reason }); };
+        router.PhysicalClick += (left, _) => { if (DeviceTrace.Enabled) DeviceTrace.Event("click", new { left, guard = ClickGuard.Active }); };
         router.Touch += (point, down) => Tuval?.ProcessExternalTouch((int)point.X, (int)point.Y, down);
         router.Cancelled += reason => {
             Tuval?.CancelContact(reason);
@@ -646,12 +661,38 @@ internal static class Program
         ThreeFingerDrag.Tick(nowMs);
         if (_pendingMultiTap is { } p && nowMs - p.At > MultiDoubleTapMs) FlushMultiTap();
     }
+    private static string _sessionMarkerPath = "";
+    private static long _sessionMarkerCheckedAt = long.MinValue;
+    private static bool _sessionMarkerExists;
+    private const long SessionMarkerCacheTtlMs = 1000;
+
+    internal static void InvalidateTouchpadSessionMarkerCache() => _sessionMarkerCheckedAt = long.MinValue;
+
+    private static bool HasTouchpadSessionMarker()
+    {
+        string path = AyarlarYoneticisi.DosyaYolu + ".touchpad-session.json";
+        long now = Environment.TickCount64;
+        if (!TestHookEnabled
+            && string.Equals(path, _sessionMarkerPath, StringComparison.OrdinalIgnoreCase)
+            && _sessionMarkerCheckedAt != long.MinValue
+            && now >= _sessionMarkerCheckedAt
+            && now - _sessionMarkerCheckedAt < SessionMarkerCacheTtlMs)
+        {
+            return _sessionMarkerExists;
+        }
+        bool exists = File.Exists(path);
+        _sessionMarkerPath = path;
+        _sessionMarkerCheckedAt = now;
+        _sessionMarkerExists = exists;
+        return exists;
+    }
+
     // Windows multi-finger gestures are disabled only while the session log file exists (TouchpadAyarlari applied).
-    internal static bool MultiFingerOwned => Mode == CalismaModu.Etkin && AyarlarYoneticisi.AktifAyarlar.bloke_jestleri && File.Exists(AyarlarYoneticisi.DosyaYolu + ".touchpad-session.json");
+    internal static bool MultiFingerOwned => Mode == CalismaModu.Etkin && AyarlarYoneticisi.AktifAyarlar.bloke_jestleri && HasTouchpadSessionMarker();
     internal static bool ThreeFingerDragActive => MultiFingerOwned && ThreeFingerModePolicy.IsDrag(AyarlarYoneticisi.AktifAyarlar.uc_parmak_modu);
-    internal static bool TwoFingerPinchOwned => Mode == CalismaModu.Etkin && AyarlarYoneticisi.AktifAyarlar.iki_parmak_yakinlastirma_engelle && File.Exists(AyarlarYoneticisi.DosyaYolu + ".touchpad-session.json");
-    internal static bool TwoFingerScrollOwned => Mode == CalismaModu.Etkin && AyarlarYoneticisi.AktifAyarlar.iki_parmak_kaydirma_engelle && File.Exists(AyarlarYoneticisi.DosyaYolu + ".touchpad-session.json");
-    internal static bool TwoFingerTapOwned => Mode == CalismaModu.Etkin && (AyarlarYoneticisi.AktifAyarlar.iki_parmak_tik_engelle || !HybridSurfacePolicy.IsHybrid(AyarlarYoneticisi.AktifAyarlar)) && File.Exists(AyarlarYoneticisi.DosyaYolu + ".touchpad-session.json");
+    internal static bool TwoFingerPinchOwned => Mode == CalismaModu.Etkin && AyarlarYoneticisi.AktifAyarlar.iki_parmak_yakinlastirma_engelle && HasTouchpadSessionMarker();
+    internal static bool TwoFingerScrollOwned => Mode == CalismaModu.Etkin && AyarlarYoneticisi.AktifAyarlar.iki_parmak_kaydirma_engelle && HasTouchpadSessionMarker();
+    internal static bool TwoFingerTapOwned => Mode == CalismaModu.Etkin && (AyarlarYoneticisi.AktifAyarlar.iki_parmak_tik_engelle || !HybridSurfacePolicy.IsHybrid(AyarlarYoneticisi.AktifAyarlar)) && HasTouchpadSessionMarker();
     private static void DispatchMulti(TriggerRef trigger)
     {
         using var attempt = MacroTrace.EnsureAttempt();
@@ -715,6 +756,16 @@ internal static class Program
                 ThreeFingerDrag.ForceRelease(OnboardingPassiveMode ? "onboarding-passive" : "altgr-picker");
             return;
         }
+        if (RadialMenu.IsSessionActive)
+        {
+            if (!_radialSuppressedInput)
+            {
+                _radialSuppressedInput = true;
+                CancelInput("radial-menu-active");
+            }
+            return;
+        }
+        _radialSuppressedInput = false;
         if (frame != null && frame.Device == Router.SelectedDevice)
         {
             ClickGuard.Observe(frame, now);
@@ -812,7 +863,7 @@ internal static class Program
         bool captureOrPending = PointerCapture?.IsCaptured == true || Tuval?.HasPendingGesture == true;
         if ((!captureOrPending && !ClickGuard.SuppressTouchpadMove) || source == IntPtr.Zero) return;
         var kind = MouseDevices.Classify(source, Router.SelectedDevice);
-        DeviceTrace.Event("mouse", new { kind = kind.ToString() });
+        if (DeviceTrace.Enabled) DeviceTrace.Event("mouse", new { kind = kind.ToString() });
         if (kind == MouseSourceKind.Ambiguous) return;
         long now = Environment.TickCount64;
         bool suppressUnknownDuringPhysicalClick = kind == MouseSourceKind.Unknown
@@ -887,6 +938,7 @@ internal static class Program
         if (args.Mode == PowerModes.StatusChange) return;
         ReleaseCursor();
         RadialMenu.ForceCancel();
+        ClickGuard.ResetButtonState();
         ClickGuard.SetHybridState((int)HybridSessionState.Idle, 0);
         if (Tuval == null || Tuval.IsDisposed || !Tuval.IsHandleCreated) return;
         try { Tuval.BeginInvoke(() => ApplyPowerModeChange(args.Mode)); } catch (InvalidOperationException) { }
@@ -897,6 +949,7 @@ internal static class Program
         if (mode == PowerModes.StatusChange) return false;
         HybridEngine.Reset();
         _lastHybridState = HybridSessionState.Idle;
+        ClickGuard.ResetButtonState();
         ClickGuard.SetHybridState((int)HybridSessionState.Idle, 0);
         ReleaseCursor();
         if (mode == PowerModes.Suspend)
@@ -906,7 +959,7 @@ internal static class Program
             ThreeFingerDrag.ForceRelease("power-suspend");
             Multi.Cancel("power-suspend");
             if (Mode == CalismaModu.Etkin)
-                SetMode(CalismaModu.Duraklatildi);
+                SetMode(CalismaModu.Duraklatildi, persistMode: false);
             DeviceRemoved(Router.SelectedDevice);
             SetStatus("System entering sleep; will resume on first touch after wake.");
             return true;
@@ -929,13 +982,55 @@ internal static class Program
         return false;
     }
 
-    private static void DisplayChanged(object? sender, EventArgs args) => CancelForSystemChange("Display layout changed; waiting for new touch.");
+    internal static string CaptureDisplayLayoutSignature()
+    {
+        int monitors = GetSystemMetrics(80); // SM_CMONITORS
+        int vx = GetSystemMetrics(76);       // SM_XVIRTUALSCREEN
+        int vy = GetSystemMetrics(77);       // SM_YVIRTUALSCREEN
+        int vw = GetSystemMetrics(78);       // SM_CXVIRTUALSCREEN
+        int vh = GetSystemMetrics(79);       // SM_CYVIRTUALSCREEN
+        int pw = GetSystemMetrics(0);        // SM_CXSCREEN
+        int ph = GetSystemMetrics(1);        // SM_CYSCREEN
+        if (monitors <= 0 || vw <= 0 || vh <= 0 || pw <= 0 || ph <= 0)
+            return "";
+        return $"{monitors}:{vx},{vy},{vw}x{vh}:{pw}x{ph}";
+    }
+
+    internal static bool ShouldCancelOnDisplayChange(ref string previousSignature, string currentSignature)
+    {
+        if (string.IsNullOrEmpty(currentSignature))
+            return true;
+        if (string.IsNullOrEmpty(previousSignature))
+        {
+            previousSignature = currentSignature;
+            return false;
+        }
+        if (string.Equals(previousSignature, currentSignature, StringComparison.Ordinal))
+            return false;
+        previousSignature = currentSignature;
+        return true;
+    }
+
+    private static void DisplayChanged(object? sender, EventArgs args)
+    {
+        string current = CaptureDisplayLayoutSignature();
+        bool layoutChanged;
+        lock (_displaySignatureLock)
+            layoutChanged = ShouldCancelOnDisplayChange(ref _lastDisplayLayoutSignature, current);
+        if (!layoutChanged)
+        {
+            DeviceTrace.Event("system", new { message = "display-change-ignored-unchanged", signature = current });
+            return;
+        }
+        CancelForSystemChange("Display layout changed; waiting for new touch.");
+    }
     private static void SessionChanged(object sender, SessionSwitchEventArgs args) => CancelForSystemChange("Session state changed; waiting for new touch.");
     private static void CancelForSystemChange(string message)
     {
         DeviceTrace.Event("system", new { message });
         WindowsMacroRuntime.CancelPending();
         RadialMenu.ForceCancel();
+        ClickGuard.ResetButtonState();
         ClickGuard.SetHybridState((int)HybridSessionState.Idle, 0);
         ReleaseCursor();
         if (Tuval == null || Tuval.IsDisposed || !Tuval.IsHandleCreated) return;
@@ -1042,6 +1137,8 @@ internal static class Program
                 Console.Error.WriteLine("Tercih kurtarma bekliyor: " + TouchpadAyarlari.SonHata);
             }
         }
+        InvalidateTouchpadSessionMarkerCache();
+        ClipboardLayer.Shutdown();
         SettingsHost?.Dispose();
         SettingsHost = null;
         KontrolMerkezi?.Dispose();
@@ -1049,4 +1146,6 @@ internal static class Program
     }
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern uint RegisterWindowMessage(string name);
     [DllImport("user32.dll")] private static extern IntPtr SendMessageTimeout(IntPtr hwnd, uint msg, IntPtr wp, IntPtr lp, uint flags, uint timeout, out IntPtr result);
+    [DllImport("user32.dll", SetLastError = true)] private static extern bool ChangeWindowMessageFilterEx(IntPtr hwnd, uint message, uint action, IntPtr changeFilterStruct);
+    [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
 }
