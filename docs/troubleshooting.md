@@ -4,7 +4,7 @@ Quick answers for the most common setup and runtime issues on Windows 10/11.
 
 ## Touchpad is not detected
 
-- **Confirm Precision Touchpad support:** Open Windows **Settings → Bluetooth & devices → Touchpad**. CustomTouchpad requires a **Windows Precision Touchpad** that exposes absolute multi-touch HID descriptors. Legacy PS/2 drivers or mouse-emulation-only pads do not provide the touch data needed for zones, rails, and shape gestures.
+- **Confirm Precision Touchpad support:** Open Windows **Settings → Bluetooth & devices → Touchpad**. Look for `"Your PC has a precision touchpad"` at the top of that page. CustomTouchpad requires a **Windows Precision Touchpad** that exposes absolute multi-touch HID descriptors. Legacy PS/2 drivers or mouse-emulation-only pads do not provide the touch data needed for zones, rails, and shape gestures.
 - **Touch the pad once after startup:** On launch, RawInput waits for the first physical contact to lock onto the active touchpad device.
 - **First touch after long idle is ignored:** Windows power management may put the HID touchpad controller to sleep. Open **Device Manager → Human Interface Devices**, inspect your HID-compliant touch pad / I2C HID device, and check **Power Management** if available. Also confirm the app is not set to **Paused**.
 - **External USB/wireless touchpad:** Reconnect the receiver or verify Bluetooth is awake, then press **Refresh** on **Touchpad Map** or restart `CustomTouchpad.exe`.
@@ -48,6 +48,7 @@ This is a Windows security boundary (**UIPI — User Interface Privilege Isolati
 `CustomTouchpad.exe` is currently **unsigned**, and it uses standard Windows input and accessibility APIs (`RawInput`, low-level mouse/keyboard hooks, `UIAutomation`) that security scanners sometimes treat cautiously.
 
 - **Windows SmartScreen:** Click **More info → Run anyway** only if you downloaded from the official repository or built it yourself.
+- **Windows 11 Smart App Control:** On newer Windows 11 installations where **Smart App Control** is enabled, unsigned `.exe` files are blocked without a **Run anyway** button. You can verify release checksums via `SHA256SUMS.txt` or build the app yourself from source.
 - **Build it yourself:** You can verify every line of code and generate your own portable `.zip` using `powershell -ExecutionPolicy Bypass -File tools\publish_portable.ps1`.
 - **Security & API transparency:** See [SECURITY.md](../SECURITY.md) for full details on Windows APIs used, privacy boundaries, and vulnerability reporting.
 

@@ -46,17 +46,17 @@ This is the first question most laptop users ask, so CustomTouchpad gives you tw
 
 1. **First-launch theme & language:** Choose **Dark / Light** theme and **English / Turkish (`EN | TR`)** right in the top-right corner of the welcome screen, then follow the interactive per-tab guides.
 2. **Diagnostic mode by default:** On first launch, touches are visualized without sending any keys or clicks.
-3. **Touch the touchpad once:** RawInput locks onto your Precision Touchpad descriptor automatically.
-4. **Switch to Command Mode** when ready. Hold **Bottom-Center** (`Pause/Resume`) to pause or resume anytime, or press **`Ctrl+Alt+Esc`** as an instant emergency stop.
+3. **Touch the touchpad once:** Touch the touchpad once so CustomTouchpad detects it automatically.
+4. **Switch to Command Mode** when ready. Hold **Bottom-Center** (`Pause/Resume`, Full Surface) or use the system tray to pause anytime, or press **`Ctrl+Alt+Esc`** as an instant emergency stop.
 
-Fresh profiles come pre-populated with safe, non-focus-stealing starter holds (media play/pause, mic mute, now playing, audio ducking) and right/left edge sliders for volume and brightness. Existing user profiles are never overwritten.
+Fresh profiles come pre-populated with safe, non-focus-stealing Full Surface starter holds (media play/pause, mic mute, now playing, audio ducking) and right/left edge sliders for volume and brightness (edge sliders work in both layouts). Existing user profiles are never overwritten.
 
 ## Requirements & Known Limitations
 
 - **OS & hardware:** **Windows 10 (build 19041+) or Windows 11 (x64)** with a **Windows Precision Touchpad**. Raw HID multi-touch descriptors are required; legacy PS/2 or mouse-only drivers do not expose absolute finger coordinates.
 - **WebView2 Runtime:** Microsoft Edge WebView2 Runtime is required for the settings, map, and editor window (preinstalled on Windows 11 and up-to-date Windows 10).
 - **Multilingual Screen OCR:** Built-in screen text reading uses Windows OCR language packs installed on your machine. Installing additional languages (via `install_ocr_languages.ps1` as Administrator, Windows Settings, or `Install-Language <tag>`) requires **Windows Update** to be enabled (otherwise error `0x800F081F` / `-2146498529` occurs).
-- **SmartScreen & antivirus:** `CustomTouchpad.exe` is currently unsigned and uses standard Windows input and accessibility APIs (`RawInput`, low-level mouse/keyboard hooks, `UIAutomation`), so Windows SmartScreen (*More info → Run anyway*) or heuristic antivirus warnings can appear.
+- **SmartScreen & antivirus:** `CustomTouchpad.exe` is currently unsigned and uses standard Windows input and accessibility APIs (`RawInput`, low-level mouse/keyboard hooks, `UIAutomation`), so Windows SmartScreen (*More info → Run anyway*) or heuristic antivirus warnings can appear. On clean Windows 11 systems with **Smart App Control** turned on, unsigned executables may be blocked without a *Run anyway* button; each release includes `SHA256SUMS.txt` and full build-from-source instructions below.
 - **Administrator windows (UIPI):** When running as a standard user (recommended), Windows User Interface Privilege Isolation blocks input injection into elevated windows such as Task Manager or Administrator terminals.
 - **VB-Cable (optional):** Only needed if you want Soundboard clips routed into a virtual microphone for voice apps alongside local playback.
 

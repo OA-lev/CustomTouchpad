@@ -10,7 +10,7 @@ CustomTouchpad incorporates or distributes the following third-party software co
 | FlaUI.Core | 5.0.0 | MIT |
 | FlaUI.UIA3 | 5.0.0 | MIT |
 | Interop.UIAutomationClient | 10.19041.0 | MIT |
-| System.Management & .NET / Microsoft.* / System.* packages | various (see N.csproj / obj) | MIT |
+| System.Management & .NET / Microsoft.* / System.* packages | various (see CustomTouchpad.csproj) | MIT |
 | Preact | 10.29.8 | MIT |
 
 ---
@@ -146,7 +146,7 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```text
 The MIT License (MIT)
 
-Copyright (c) 2016-2024
+Copyright (c) 2016-2024 Roman Roemer and FlaUI contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

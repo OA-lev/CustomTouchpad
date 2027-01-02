@@ -7,8 +7,8 @@ This guide walks through your first 3 minutes with CustomTouchpad, explains how 
 ![CustomTouchpad Overview with compact onboarding guide](img/app-overview.png)
 
 1. **Launch `CustomTouchpad.exe`:** On first launch, pick your **Dark / Light** theme and **English / Turkish (`EN | TR`)** language in the top-right corner. CustomTouchpad starts safely in **Diagnostic** mode—it reads touch contacts and shows visual feedback, sending zero keyboard shortcuts, clicks, or macro actions.
-2. **Touch the touchpad once:** RawInput detects and locks onto your Windows Precision Touchpad descriptor automatically. The interactive per-tab guide introduces each workspace before stepping you through it.
-3. **Try a safe starter action:** Press and hold the **Bottom-Left** area of the pad (`Test/Diagnostic`). You should see a diagnostic confirmation without moving focus or altering any app.
+2. **Touch the touchpad once:** Touch the touchpad once so CustomTouchpad detects your touchpad automatically. The interactive per-tab guide introduces each workspace before stepping you through it.
+3. **Try a safe starter action:** In **Full Surface**, press and hold the **Bottom-Left** area of the pad (`Test/Diagnostic`). In **Hybrid Frame**, slide along the outer left/right edge rail (the center stays your normal mouse). You should see diagnostic feedback without moving focus or altering any app.
 4. **Pick your surface layout:** Decide whether you want **Hybrid Frame** (normal mouse + edge commands) or **Full Surface** (whole pad as a macro surface). See below for details.
 5. **Switch to Command Mode:** Click **Switch to Command Mode** when you are ready for macros and edge sliders to execute.
 
@@ -27,7 +27,7 @@ Use this mode on a laptop without an external mouse (or whenever you still want 
 - **Center cursor area (`Mouse area`):** Works as a normal Windows Precision Touchpad for moving the pointer, tapping, and multi-finger scrolling. The bottom strip stays clear for thumb rests and physical left/right clicks (25% bottom gap by default).
 - **5 customizable perimeter blocks (`Top Left`, `Top`, `Top Right`, `Left`, `Right`):** Supports `1×–3×` tap and hold triggers along the L-shaped top corners and outer sides where you can find them by feel without looking down.
 - **Functionally separate thin outer slide rails:** Thin dashed perimeter rails control system volume, brightness, per-app audio/mic levels, or **Dynamic Bar** (an app-aware rail for browser tabs, **clutch-accelerated `1× → 6×` media seek**, and navigation). Sliding inside a thick block never accidentally triggers volume or brightness changes.
-- **One-shot shape drawing:** Start drawing a gesture directly from inside an active block or bind the built-in **Enter Gesture Mode** action to any active zone.
+- **One-shot shape drawing:** Bind the built-in **Enter Gesture Mode** action to any active zone to draw a single gesture and return to normal cursor control automatically.
 - **Built-in controls & practice:** Bind **Clipboard Mode** (persistent theme-matched, draggable & resizable 6-slot / 5-perimeter-slot Multi-Clipboard overlay with a localized **Clipboard Practice** window), **Enter Gesture Mode**, **Pause / Resume CustomTouchpad**, or **Touchpad Test** to any trigger; in **Diagnostic** mode, touching or holding an active Hybrid zone shows immediate visual feedback without running macros.
 
 Frame sizes and individual zone modes (**Active** / **Mouse area** / **Disabled**) can be tuned in **Layout settings** or by clicking any zone on the map.

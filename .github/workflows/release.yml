@@ -35,6 +35,23 @@ jobs:
           npm run i18n:check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Run headless test suites
+        run: |
+          dotnet build CustomTouchpad.csproj -c Release -o bin\codex --no-incremental
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($flag in @("--self-test", "--clipboard-self-test", "--sound-self-test")) {
+            Write-Host "=== Running $flag ==="
+            $out = Join-Path $env:TEMP ("ct-" + $flag.TrimStart('-') + ".out.txt")
+            $err = Join-Path $env:TEMP ("ct-" + $flag.TrimStart('-') + ".err.txt")
+            $proc = Start-Process -FilePath ".\bin\codex\CustomTouchpad.exe" -ArgumentList $flag -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
+            if (Test-Path $out) { Get-Content $out -Tail 15 }
+            if (Test-Path $err) { $e = Get-Content $err -Raw; if ($e) { Write-Host $e } }
+            if ($proc.ExitCode -ne 0) {
+              Write-Error "Test suite $flag failed with exit code $($proc.ExitCode)"
+              exit $proc.ExitCode
+            }
+          }
+
       - name: Build portable zip
         run: |
           powershell -ExecutionPolicy Bypass -File tools\publish_portable.ps1

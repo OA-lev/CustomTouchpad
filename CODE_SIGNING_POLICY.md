@@ -1,6 +1,6 @@
 # Code Signing Policy
 
-Free open-source code signing is provided by [SignPath.io](https://signpath.io), with a certificate by [SignPath Foundation](https://signpath.org) *(application pending / active upon approval)*.
+Free open-source code signing is provided by [SignPath.io](https://signpath.io), with a certificate by [SignPath Foundation](https://signpath.org) *(planned upon meeting community adoption criteria)*.
 
 This policy covers the official binaries published on the [CustomTouchpad GitHub Releases](https://github.com/OA-lev/CustomTouchpad/releases) page.
 
@@ -11,11 +11,11 @@ This policy covers the official binaries published on the [CustomTouchpad GitHub
   - `CustomTouchpad.dll`
 - **Not Signed by This Project:** Third-party libraries and runtime components (such as Microsoft Edge WebView2 binaries, .NET runtime libraries, and `FlaUI.UIA3`) retain their original vendor signatures or remain unsigned as distributed upstream; they are not re-signed under this project identity.
 
-## Provenance and Reproducible Builds
+## Build Provenance and Verifiability
 
 - Every official release binary is built automatically on GitHub-hosted `windows-latest` runners from public, tagged source code using [`.github/workflows/release.yml`](.github/workflows/release.yml).
 - Release archives include a `SHA256SUMS.txt` checksum file so users can verify integrity.
-- Anyone can inspect the source code and reproduce the portable package locally using `tools\publish_portable.ps1`.
+- Anyone can inspect the source code and build the portable package locally using `tools\publish_portable.ps1`.
 
 ## Team Roles and Access Control
 
