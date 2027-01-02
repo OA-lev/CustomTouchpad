@@ -321,12 +321,28 @@ public partial class CanvasForm
         _ebru.ShowCornerPill(text);
     }
 
+    private bool _notifiedMinimizedToTray;
+
+    internal void NotifyMinimizedToTrayOnce()
+    {
+        if (_notifiedMinimizedToTray || IsDisposed) return;
+        _notifiedMinimizedToTray = true;
+        void Show()
+        {
+            try { _trayIcon.ShowBalloonTip(3000, "CustomTouchpad", "Still running in the system tray. Double-click the tray icon to reopen.", ToolTipIcon.Info); }
+            catch { }
+        }
+        if (IsHandleCreated && InvokeRequired) { try { BeginInvoke((Action)Show); } catch { } }
+        else Show();
+    }
+
     internal void ShowMacroErrorNotice(string title, string message)
     {
         if (string.IsNullOrWhiteSpace(message)) return;
         void Show()
         {
-            try { _trayIcon.ShowBalloonTip(4000, string.IsNullOrWhiteSpace(title) ? "Makro" : title, message, ToolTipIcon.Warning); }
+            try { _ebru.ShowMacroFailBadge(); } catch { }
+            try { _trayIcon.ShowBalloonTip(4000, string.IsNullOrWhiteSpace(title) ? "Macro" : title, message, ToolTipIcon.Warning); }
             catch { }
         }
         if (IsHandleCreated && InvokeRequired) { try { BeginInvoke((Action)Show); } catch { } }
@@ -349,7 +365,7 @@ public partial class CanvasForm
         var modeIcon = AppIcons.ForMode(Program.Mode);
         if (!ReferenceEquals(_trayIcon.Icon, modeIcon))
             _trayIcon.Icon = modeIcon;
-        string surfaceSuffix = currentSurface == HybridSurfacePolicy.SurfaceHybrid ? " • Hibrit" : "";
+        string surfaceSuffix = currentSurface == HybridSurfacePolicy.SurfaceHybrid ? " • Hybrid" : "";
         _trayIcon.Text = (Program.TestHookEnabled ? "TEST HOOK OPEN — " : "CustomTouchpad — ") + Program.ModeLabel(Program.Mode) + surfaceSuffix;
     }
 
@@ -1463,7 +1479,7 @@ public partial class CanvasForm
         }
         _audioEdgeDataFlow = 0;
         _audioEdgeTargetProc = audioProc;
-        _hudTitle = $"SES · {audioProc.ToUpperInvariant()}";
+        _hudTitle = $"VOL · {audioProc.ToUpperInvariant()}";
         if (MediaSystemProvider.TryReadAppVolume(new[] { audioProc }, out float appScalar, out _, dataFlow: 0))
         {
             _audioEdgePercent = Math.Round(MediaSystemProvider.ScalarToPerceptualPercent(appScalar));
@@ -1547,7 +1563,7 @@ public partial class CanvasForm
                     }
                     catch (Exception ex) when (ex is not OperationCanceledException)
                     {
-                        MacroTrace.Limited("audio-edge", "write-error", "Kenar ses yazımı başarısız.", error: ex);
+                        MacroTrace.Limited("audio-edge", "write-error", "Failed to adjust volume from edge rail.", error: ex);
                         ok = false;
                     }
 
@@ -1667,7 +1683,7 @@ public partial class CanvasForm
         if (Program.Mode == CalismaModu.Tani)
         {
             _sliderReady = true;
-            _hudTitle = "TANI • " + _hudTitle;
+            _hudTitle = "DIAG • " + _hudTitle;
             return;
         }
         var result = await ModulatorDenetleyici.OkuAsync(_edgeMode);
@@ -1729,7 +1745,7 @@ public partial class CanvasForm
             {
                 _hudMode = 3;
                 _hudAnimTime = 0f;
-                _hudTitle = "UYGULANAMADI";
+                _hudTitle = "FAILED";
             }
             else
             {

@@ -241,7 +241,9 @@ internal sealed class PickerMiniHudForm : Form
         BackColor = _bg;
         ForeColor = _fg;
 
-        Rectangle wa = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1280, 720);
+        Rectangle wa;
+        try { wa = Screen.FromPoint(Cursor.Position).WorkingArea; }
+        catch { wa = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1280, 720); }
         Location = new Point(wa.Left + Math.Max(0, (wa.Width - _baseHudWidth) / 2), wa.Top + S(14));
 
         _textInput = new TextBox

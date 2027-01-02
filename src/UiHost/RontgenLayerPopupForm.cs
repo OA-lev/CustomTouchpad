@@ -71,6 +71,7 @@ internal sealed class RontgenLayerPopupForm : Form
     private int _selectedIndex;
     private int _scrollOffset;
     private int _hoverRowIndex = -1;
+    private Point _lastAnchorPoint;
     private Action<int>? _onPickIndex;
     private Action? _onUnlock;
 
@@ -114,7 +115,19 @@ internal sealed class RontgenLayerPopupForm : Form
         base.OnDpiChanged(e);
         if (_layers.Count > 0)
         {
-            Size = ComputePopupSize(_layers.Count, DpiScale);
+            int visibleCount = Math.Min(MaxVisibleRows, _layers.Count);
+            bool blind = IsBlindEmptySurface(_layers);
+            Size = ComputePopupSize(visibleCount, DpiScale, blind);
+            int offset = S(18);
+            int margin = S(8);
+            Rectangle wa = Screen.FromPoint(_lastAnchorPoint).WorkingArea;
+            int x = _lastAnchorPoint.X + offset;
+            int y = _lastAnchorPoint.Y + offset;
+            if (x + Width > wa.Right - margin) x = _lastAnchorPoint.X - Width - offset;
+            if (y + Height > wa.Bottom - margin) y = _lastAnchorPoint.Y - Height - offset;
+            x = Math.Clamp(x, wa.Left + margin, Math.Max(wa.Left + margin, wa.Right - Width - margin));
+            y = Math.Clamp(y, wa.Top + margin, Math.Max(wa.Top + margin, wa.Bottom - Height - margin));
+            Location = new Point(x, y);
             Invalidate();
         }
     }
@@ -133,6 +146,7 @@ internal sealed class RontgenLayerPopupForm : Form
         }
 
         UiTheme.SetTheme(AyarlarYoneticisi.AktifAyarlar.tema);
+        _lastAnchorPoint = anchorScreenPoint;
         _layers = layers;
         _selectedIndex = Math.Clamp(selectedIndex, 0, layers.Count - 1);
         _onPickIndex = onPickIndex;

@@ -24,6 +24,14 @@ internal sealed class EbruOverlayHost : IDisposable
     private const int PillTotalMs = BadgeFadeInMs + PillHoldMs + BadgeFadeOutMs;
     private static readonly int BadgeX0 = EbruTapEngine.Size - BadgeBoxSize - BadgePadRight;
     private static readonly int BadgeY0 = EbruTapEngine.Size - BadgeBoxSize - BadgePadBottom;
+    private const int FailBadgeBoxSize = 44;
+    private const int FailBadgeDrawSize = 30;
+    internal const int FailBadgeFadeInMs = 90;
+    internal const int FailBadgeHoldMs = 2000;
+    internal const int FailBadgeFadeOutMs = 500;
+    private const int FailBadgeTotalMs = FailBadgeFadeInMs + FailBadgeHoldMs + FailBadgeFadeOutMs;
+    private static readonly int FailBadgeX0 = EbruTapEngine.Size - FailBadgeBoxSize - BadgePadRight;
+    private static readonly int FailBadgeY0 = EbruTapEngine.Size - FailBadgeBoxSize - BadgePadBottom;
 
     private readonly System.Windows.Forms.Timer? _timer;
     private readonly EbruLayeredWindow? _gestureWindow;
@@ -34,6 +42,8 @@ internal sealed class EbruOverlayHost : IDisposable
     private int _badgeY0;
     private int _badgeW;
     private int _badgeH;
+    private int _badgeFadeInMs = BadgeFadeInMs;
+    private int _badgeFadeOutMs = BadgeFadeOutMs;
     private int _badgeTotalMs = BadgeTotalMs;
     private long _badgeStartMs;
     private bool _badgeActive;
@@ -108,6 +118,8 @@ internal sealed class EbruOverlayHost : IDisposable
         _badgeY0 = BadgeY0;
         _badgeW = BadgeBoxSize;
         _badgeH = BadgeBoxSize;
+        _badgeFadeInMs = BadgeFadeInMs;
+        _badgeFadeOutMs = BadgeFadeOutMs;
         _badgeTotalMs = BadgeTotalMs;
         _badgeStartMs = Clock();
         _badgeActive = true;
@@ -123,11 +135,110 @@ internal sealed class EbruOverlayHost : IDisposable
         PositionTapWindow(false);
         _badgeSourceRgba = RenderCornerPillRgba(text, out _badgeX0, out _badgeY0, out _badgeW, out _badgeH);
         _badgeFrameRgba ??= new byte[EbruTapEngine.Size * EbruTapEngine.Size * 4];
+        _badgeFadeInMs = BadgeFadeInMs;
+        _badgeFadeOutMs = BadgeFadeOutMs;
         _badgeTotalMs = PillTotalMs;
         _badgeStartMs = Clock();
         _badgeActive = true;
         EnsureRunning();
         StepFrame();
+    }
+
+    public void ShowMacroFailBadge()
+    {
+        if (_disposed) return;
+        Tap.ClearAll();
+        _tapWindow?.ClearSurface();
+        PositionTapWindow(false);
+        _badgeSourceRgba = RenderMacroFailBadgeRgba();
+        _badgeFrameRgba ??= new byte[EbruTapEngine.Size * EbruTapEngine.Size * 4];
+        _badgeX0 = FailBadgeX0;
+        _badgeY0 = FailBadgeY0;
+        _badgeW = FailBadgeBoxSize;
+        _badgeH = FailBadgeBoxSize;
+        _badgeFadeInMs = FailBadgeFadeInMs;
+        _badgeFadeOutMs = FailBadgeFadeOutMs;
+        _badgeTotalMs = FailBadgeTotalMs;
+        _badgeStartMs = Clock();
+        _badgeActive = true;
+        EnsureRunning();
+        StepFrame();
+    }
+
+    internal static byte[] RenderMacroFailBadgeRgba()
+    {
+        var rgba = new byte[EbruTapEngine.Size * EbruTapEngine.Size * 4];
+        using var bmp = new Bitmap(FailBadgeBoxSize, FailBadgeBoxSize, PixelFormat.Format32bppArgb);
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            g.Clear(Color.Transparent);
+
+            float left = (FailBadgeBoxSize - FailBadgeDrawSize) / 2f;
+            float top = (FailBadgeBoxSize - FailBadgeDrawSize) / 2f;
+            float cx = left + FailBadgeDrawSize / 2f;
+
+            using (var shadowBrush = new SolidBrush(Color.FromArgb(65, 0, 0, 0)))
+                g.FillEllipse(shadowBrush, left, top + 1.5f, FailBadgeDrawSize, FailBadgeDrawSize);
+
+            using (var fill = new SolidBrush(Color.FromArgb(242, 185, 38, 38)))
+            using (var border = new Pen(Color.FromArgb(255, 130, 24, 24), 1.25f))
+            {
+                g.FillEllipse(fill, left, top, FailBadgeDrawSize, FailBadgeDrawSize);
+                g.DrawEllipse(border, left, top, FailBadgeDrawSize, FailBadgeDrawSize);
+            }
+
+            using (var pen = new Pen(Color.FromArgb(255, 250, 247, 242), 2.8f)
+            {
+                StartCap = LineCap.Round,
+                EndCap = LineCap.Round
+            })
+            {
+                g.DrawLine(pen, cx, top + 8f, cx, top + 17.5f);
+            }
+
+            const float dotSize = 3.2f;
+            using (var dotBrush = new SolidBrush(Color.FromArgb(255, 250, 247, 242)))
+                g.FillEllipse(dotBrush, cx - dotSize / 2f, top + 22.5f - dotSize / 2f, dotSize, dotSize);
+        }
+
+        var data = bmp.LockBits(new Rectangle(0, 0, FailBadgeBoxSize, FailBadgeBoxSize), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+        try
+        {
+            byte[] bgra = new byte[Math.Abs(data.Stride) * FailBadgeBoxSize];
+            Marshal.Copy(data.Scan0, bgra, 0, bgra.Length);
+            int dstStride = EbruTapEngine.Size * 4;
+            for (int y = 0; y < FailBadgeBoxSize; y++)
+            {
+                int srcOff = y * data.Stride;
+                int dstOff = (FailBadgeY0 + y) * dstStride + FailBadgeX0 * 4;
+                for (int x = 0; x < FailBadgeBoxSize; x++)
+                {
+                    int si = srcOff + x * 4;
+                    int di = dstOff + x * 4;
+                    rgba[di] = bgra[si + 2];
+                    rgba[di + 1] = bgra[si + 1];
+                    rgba[di + 2] = bgra[si];
+                    rgba[di + 3] = bgra[si + 3];
+                }
+            }
+        }
+        finally
+        {
+            bmp.UnlockBits(data);
+        }
+        return rgba;
+    }
+
+    internal static float ComputeBadgeAlpha(long elapsedMs, int fadeInMs, int totalMs, int fadeOutMs)
+    {
+        if (elapsedMs <= 0 || elapsedMs >= totalMs) return 0f;
+        if (fadeInMs > 0 && elapsedMs < fadeInMs)
+            return Math.Clamp(elapsedMs / (float)fadeInMs, 0f, 1f);
+        int holdEnd = totalMs - fadeOutMs;
+        if (elapsedMs < holdEnd) return 1f;
+        return fadeOutMs > 0 ? Math.Clamp(1f - (elapsedMs - holdEnd) / (float)fadeOutMs, 0f, 1f) : 0f;
     }
 
     internal static byte[] RenderCornerPillRgba(string text, out int x0, out int y0, out int boxW, out int boxH)
@@ -447,12 +558,7 @@ internal sealed class EbruOverlayHost : IDisposable
                 }
                 else
                 {
-                    int holdEnd = _badgeTotalMs - BadgeFadeOutMs;
-                    float alpha = dt < BadgeFadeInMs
-                        ? Math.Clamp(dt / (float)BadgeFadeInMs, 0f, 1f)
-                        : dt < holdEnd
-                            ? 1f
-                            : Math.Clamp(1f - (dt - holdEnd) / (float)BadgeFadeOutMs, 0f, 1f);
+                    float alpha = ComputeBadgeAlpha(dt, _badgeFadeInMs, _badgeTotalMs, _badgeFadeOutMs);
                     int stride = EbruTapEngine.Size * 4;
                     int x1 = _badgeX0 + _badgeW;
                     int y1 = _badgeY0 + _badgeH;
@@ -495,9 +601,15 @@ internal sealed class EbruOverlayHost : IDisposable
         _tapWindow.MoveTo(pos.X, pos.Y);
     }
 
+    private static Rectangle ActiveWorkingArea()
+    {
+        try { return Screen.FromPoint(Cursor.Position).WorkingArea; }
+        catch { return Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1024, 768); }
+    }
+
     private static Point BottomLeftTapPosition()
     {
-        Rectangle area = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1024, 768);
+        Rectangle area = ActiveWorkingArea();
         int x = area.Left + 10;
         int y = area.Bottom - EbruTapEngine.Size - 4;
         return new Point(x, y);
@@ -505,7 +617,7 @@ internal sealed class EbruOverlayHost : IDisposable
 
     private static Point BottomRightGesturePosition()
     {
-        Rectangle area = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1024, 768);
+        Rectangle area = ActiveWorkingArea();
         int x = area.Right - EbruGestureEngine.CanvasWidth - 14;
         int y = area.Bottom - EbruGestureEngine.CanvasHeight - 10;
         return new Point(x, y);
@@ -513,7 +625,7 @@ internal sealed class EbruOverlayHost : IDisposable
 
     private static Point BottomRightTapPosition()
     {
-        Rectangle area = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1024, 768);
+        Rectangle area = ActiveWorkingArea();
         int x = area.Right - EbruTapEngine.Size - 10;
         int y = area.Bottom - EbruTapEngine.Size - 4;
         return new Point(x, y);

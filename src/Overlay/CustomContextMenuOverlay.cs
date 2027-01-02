@@ -67,8 +67,8 @@ public static class CustomContextMenuBuilder
             }
 
             string subtitle = isMatch
-                ? "Bu uygulama"
-                : def.Target.Technology == AutomationTechnology.System ? "Sistem" : "Genel";
+                ? "This app"
+                : def.Target.Technology == AutomationTechnology.System ? "System" : "Global";
 
             var entry = new CustomMenuEntry(def.Id, def.Name, subtitle, isMatch);
             if (isMatch)
@@ -266,7 +266,7 @@ public sealed class CustomContextMenuOverlay : Form
             using var emptyFont = new Font("Segoe UI", 9f);
             using var mutedBrush = new SolidBrush(textMuted);
             using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-            g.DrawString("Uygun makro yok", emptyFont, mutedBrush, new RectangleF(10, HeaderHeight, Width - 20, RowHeight), sf);
+            g.DrawString("No matching macros", emptyFont, mutedBrush, new RectangleF(10, HeaderHeight, Width - 20, RowHeight), sf);
             return;
         }
 
@@ -318,6 +318,8 @@ public sealed class CustomContextMenuOverlay : Form
         {
             _dismissTimer.Stop();
             _dismissTimer.Dispose();
+            Region?.Dispose();
+            Region = null;
         }
         base.Dispose(disposing);
     }

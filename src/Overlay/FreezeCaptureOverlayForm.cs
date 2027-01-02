@@ -574,7 +574,7 @@ public sealed class FreezeCaptureOverlayForm : Form
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
-        g.DrawImageUnscaled(_backdrop, 0, 0);
+        g.DrawImage(_backdrop, new Rectangle(0, 0, _backdrop.Width, _backdrop.Height), 0, 0, _backdrop.Width, _backdrop.Height, GraphicsUnit.Pixel);
 
         if (_clickPointMode)
         {
