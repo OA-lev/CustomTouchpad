@@ -126,6 +126,7 @@ internal static class DynamicBarResolver
                 : Path.GetFileNameWithoutExtension(exe.Trim());
             var fallback = ResolveFallbackKeyCombo(kind, exe, direction);
             int fallbackRepeats = Math.Clamp(mult, 1, 4);
+            IntPtr origHwnd = Win32SharedNative.GetForegroundWindow();
             _ = Task.Run(async () =>
             {
                 bool smtcHandled = false;
@@ -140,7 +141,7 @@ internal static class DynamicBarResolver
                 }
                 catch { }
 
-                if (!smtcHandled)
+                if (!smtcHandled && (origHwnd == IntPtr.Zero || Win32SharedNative.GetForegroundWindow() == origHwnd))
                 {
                     for (int i = 0; i < fallbackRepeats; i++)
                         SendCombo(fallback.Modifiers, fallback.MainKey, fallback.Extended);

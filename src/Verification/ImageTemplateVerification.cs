@@ -732,6 +732,43 @@ internal static class ImageTemplateVerification
             Check(bad.Status == AutomationStatus.Unsupported, $"invalid direction must be rejected, got {bad.Status}");
         });
 
+        Case("input_scroll_skips_covered_center_and_fails_when_fully_covered", () =>
+        {
+            using var temp = TempDir.Create();
+            var store = new ImageTemplateStore(temp.Path);
+            var win = MakeCanvas(1000, 1000, Color.FromArgb(255, 20, 24, 30));
+
+            var partialPointer = new FakePointerInput();
+            var partialEngine = new ImageMacroEngine(
+                new SequenceCaptureProvider(win),
+                () => store,
+                partialPointer,
+                getForegroundWindow: () => new IntPtr(302),
+                delayAsync: (_, _) => Task.CompletedTask,
+                getVirtualDesktop: () => new Rectangle(0, 0, 1920, 1080),
+                isPointOnTargetWindow: (pt, _) => pt.Y > 520);
+            var partialRes = partialEngine.ScrollActiveWindowAsync("Aşağı", 5, 0, CancellationToken.None)
+                .GetAwaiter().GetResult();
+            Check(partialRes.Status == AutomationStatus.Verified && partialPointer.Scrolls.Count > 0,
+                $"expected scroll to succeed at uncovered lower point, got {partialRes.Status} / {partialRes.Message}");
+            Check(partialPointer.Scrolls.All(s => s.ScreenPoint.HasValue && s.ScreenPoint.Value.Y > 520),
+                "scroll must target an uncovered lower point when center is covered");
+
+            var coveredPointer = new FakePointerInput();
+            var coveredEngine = new ImageMacroEngine(
+                new SequenceCaptureProvider(win),
+                () => store,
+                coveredPointer,
+                getForegroundWindow: () => new IntPtr(303),
+                delayAsync: (_, _) => Task.CompletedTask,
+                getVirtualDesktop: () => new Rectangle(0, 0, 1920, 1080),
+                isPointOnTargetWindow: (_, _) => false);
+            var coveredRes = coveredEngine.ScrollActiveWindowAsync("Aşağı", 5, 0, CancellationToken.None)
+                .GetAwaiter().GetResult();
+            Check(coveredRes.Status == AutomationStatus.Failed && coveredPointer.Scrolls.Count == 0,
+                $"expected Failed with 0 scrolls when fully covered, got {coveredRes.Status} / {coveredPointer.Scrolls.Count}");
+        });
+
         Case("image_click_recovery_scrolls_until_button_appears_then_clicks", () =>
         {
             using var temp = TempDir.Create();

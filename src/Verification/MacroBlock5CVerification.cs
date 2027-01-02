@@ -495,6 +495,28 @@ internal static class MacroBlock5CVerification
                 Check(drv3233.Steps[2].TimeoutMs == 3000,
                     $"#33: TypeText özgün süresini korumalı; got={drv3233.Steps[2].TimeoutMs}");
             });
+            test("post_navigation_page_ready_waits_for_web_invoke_but_skips_chrome_shell", () => {
+                var h = new Host();
+                var baseDef = AutomationMapping.FromWindows(WindowsVerification.Plan());
+                var webSel = new WindowsElementSelector("", "", "Hyperlink", "", "AI Modu") { Web = true, WebHost = "app.test", WebDocument = "https://app.test/a" };
+                var shellSel = new WindowsElementSelector("", "", "Button", "", "Yeni Sekme") { Web = false };
+                var navClick = new AutomationStep(WindowsStepKind.InvokeElement, AutomationMapping.Selector(webSel), "", 3000);
+                var shellClick = new AutomationStep(WindowsStepKind.InvokeElement, AutomationMapping.Selector(shellSel), "", 3000);
+
+                var defShell = AutomationMapping.Copy(baseDef);
+                defShell.Steps = new List<AutomationStep> { navClick, shellClick };
+                var drvShell = new CapturingChromiumDriver();
+                var resShell = AutomationMacroRunner.ExecuteAsync(drvShell, defShell, () => true, _ => { }, default, defShell.Target.Windows, h).GetAwaiter().GetResult();
+                Check(resShell.Status == AutomationStatus.Verified && drvShell.PageReadyCalls == 0,
+                    $"Shell InvokeElement (Web=false) must skip WaitForPageReadyAsync; calls={drvShell.PageReadyCalls}, status={resShell.Status}");
+
+                var defWeb = AutomationMapping.Copy(baseDef);
+                defWeb.Steps = new List<AutomationStep> { navClick, navClick };
+                var drvWeb = new CapturingChromiumDriver();
+                var resWeb = AutomationMacroRunner.ExecuteAsync(drvWeb, defWeb, () => true, _ => { }, default, defWeb.Target.Windows, h).GetAwaiter().GetResult();
+                Check(resWeb.Status == AutomationStatus.Verified && drvWeb.PageReadyCalls == 1,
+                    $"Web InvokeElement (Web=true) after navigation must call WaitForPageReadyAsync once; calls={drvWeb.PageReadyCalls}, status={resWeb.Status}");
+            });
         } finally { try { Directory.Delete(root, true); } catch (IOException) { } }
     }
 
@@ -535,8 +557,9 @@ internal static class MacroBlock5CVerification
         public AutomationTechnology Technology => AutomationTechnology.Windows;
         public IReadOnlyList<WindowsStepKind> Capabilities => Enum.GetValues<WindowsStepKind>();
         internal List<AutomationStep> Steps { get; } = new();
+        internal int PageReadyCalls { get; private set; }
         public bool SupportsAdaptiveWait(AutomationTarget target) => true;
-        public Task<bool> WaitForPageReadyAsync(AutomationTarget target, CancellationToken token) => Task.FromResult(true);
+        public Task<bool> WaitForPageReadyAsync(AutomationTarget target, CancellationToken token) { PageReadyCalls++; return Task.FromResult(true); }
         public Task<AutomationInspection> InspectAsync(AutomationTarget target, CancellationToken token) => throw new NotSupportedException();
         public Task<AutomationInspection> InspectPointAsync(AutomationTarget target, Point point, CancellationToken token) => throw new NotSupportedException();
         public Task<AutomationActionResult> ExecuteAsync(AutomationTarget target, AutomationStep step, CancellationToken token)

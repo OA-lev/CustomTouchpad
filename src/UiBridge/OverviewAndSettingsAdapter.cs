@@ -869,7 +869,7 @@ internal sealed class OverviewAndSettingsAdapter
                     }
                 }
                 string nextTitle = string.Equals(def.Id, ownMacroId, StringComparison.OrdinalIgnoreCase)
-                    ? "Ses: " + newName
+                    ? "Sound: " + newName
                     : def.Name;
                 if (macroChanged || !string.Equals(nextTitle, def.Name, StringComparison.Ordinal))
                 {
@@ -920,7 +920,7 @@ internal sealed class OverviewAndSettingsAdapter
         var macroDef = new AutomationMacroDefinition
         {
             Id = macroStoreId,
-            Name = "Ses: " + item.Name,
+            Name = "Sound: " + item.Name,
             Target = new AutomationTarget(AutomationTechnology.System),
             ExecutionPolicy = ExecutionPolicy.ForegroundForbidden,
             BringToFrontBeforeRun = false,

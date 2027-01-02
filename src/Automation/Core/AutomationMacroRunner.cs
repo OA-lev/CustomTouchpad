@@ -453,10 +453,13 @@ internal static class AutomationMacroRunner
                             action = action with { Element = AutomationMapping.Selector(selector) };
                         }
                         windowState.EnsureRestored(currentTarget, timeout.Token);
+                        bool needsAdaptivePageWait = step.Kind is WindowsStepKind.TypeText or WindowsStepKind.SendShortcut or WindowsStepKind.PointClick or WindowsStepKind.PointDrag
+                            || (step.Element?.Windows?.Web == true
+                                && step.Kind is WindowsStepKind.InvokeElement or WindowsStepKind.SelectItem or WindowsStepKind.Expand or WindowsStepKind.FocusElement or WindowsStepKind.SetText);
                         if (prevWasNavigation
                             && driver is IAutomationPageReadiness pageReadiness
                             && pageReadiness.SupportsAdaptiveWait(currentTarget)
-                            && step.Kind is WindowsStepKind.TypeText or WindowsStepKind.SendShortcut or WindowsStepKind.PointClick or WindowsStepKind.PointDrag)
+                            && needsAdaptivePageWait)
                         {
                             using var readyCts = CancellationTokenSource.CreateLinkedTokenSource(run);
                             readyCts.CancelAfter(10_500);

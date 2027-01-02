@@ -68,6 +68,7 @@ internal sealed class TouchpadMapAdapter
             macroDtos.Add(new
             {
                 id = m.Id,
+                storeId = m.StoreId,
                 name = m.Name,
                 kind = m.Kind.ToString(),
                 kindLabel = KindLabel(m.Kind),
@@ -106,8 +107,8 @@ internal sealed class TouchpadMapAdapter
 
         string ConditionLabel(ContextCondition condition) => condition.Kind switch
         {
-            ContextKind.Global => "Her zaman",
-            ContextKind.ForegroundApplication => "Uygulama: " + (condition.Application?.Value ?? ""),
+            ContextKind.Global => "Always",
+            ContextKind.ForegroundApplication => "App: " + (condition.Application?.Value ?? ""),
             ContextKind.ForegroundApplicationClass => "Group: " + (classesById.TryGetValue(condition.ClassId, out var cname) ? cname : "deleted group"),
             _ => condition.ToString()
         };
@@ -137,7 +138,7 @@ internal sealed class TouchpadMapAdapter
                     fingers = b.TriggerRef.Fingers
                 },
                 triggerLabel = b.TriggerRef.Kind == TriggerKind.Gesture
-                    ? "Jest • " + GestureLabel(b.TriggerRef.GestureId)
+                    ? "Gesture • " + GestureLabel(b.TriggerRef.GestureId)
                     : b.TriggerRef.ToString(),
                 macroId = b.MacroId,
                 macroName = macro?.Name ?? (b.MacroId + " • unresolved"),
@@ -342,6 +343,7 @@ internal sealed class TouchpadMapAdapter
         store.Synchronize(settings, availableMacros);
         var doc = store.Snapshot();
         var macro = doc.Macros.SingleOrDefault(m => m.Id == macroId)
+            ?? doc.Macros.SingleOrDefault(m => m.StoreId == macroId && m.Kind != ProfileMacroKind.LegacyShortcut)
             ?? throw new InvalidOperationException("Selected macro was not found in the profile.");
 
         bool enabled = !obj.TryGetProperty("enabled", out var enEl) || enEl.ValueKind != JsonValueKind.False;
@@ -557,8 +559,8 @@ internal sealed class TouchpadMapAdapter
             }
             Program.SettingsHost?.SuspendForElementPicker(true);
             PickerMiniHudForm.UpdateSimple(
-                "AltGr + click: Select application window",
-                "AltGr + left-click the target app window · Esc: Cancel",
+                "Ctrl + Click: Select application window",
+                "Hold Ctrl and left-click the target app window · Esc: Cancel",
                 onFinish: () => _ = CancelPickerAsync());
             picker.Arm();
         });
@@ -731,7 +733,7 @@ internal sealed class TouchpadMapAdapter
         if (kind == ContextKind.ForegroundApplication)
         {
             if (!el.TryGetProperty("application", out var appEl) || appEl.ValueKind != JsonValueKind.Object)
-                throw new InvalidOperationException("Pick the target app with AltGr for this condition.");
+                throw new InvalidOperationException("Pick the target app with Ctrl+Click for this condition.");
             var identity = ParseIdentity(appEl);
             return new ContextCondition(ContextKind.ForegroundApplication, identity);
         }
@@ -796,7 +798,7 @@ internal sealed class TouchpadMapAdapter
 
     private static string KindLabel(ProfileMacroKind k) => k switch
     {
-        ProfileMacroKind.System => "Sistem",
+        ProfileMacroKind.System => "System",
         ProfileMacroKind.Windows => "Windows",
         ProfileMacroKind.Electron => "Electron",
         ProfileMacroKind.LegacyShortcut => "Legacy shortcut",

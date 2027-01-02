@@ -321,10 +321,9 @@ public sealed class ImageMacroEngine
         Point? center = null;
         if (hwnd != IntPtr.Zero && _capture.TryGetWindowBounds(hwnd, out var bounds) && bounds.Width > 0 && bounds.Height > 0)
         {
-            var pt = new Point(bounds.Left + bounds.Width / 2, bounds.Top + bounds.Height / 2);
-            if (!_isPointOnTargetWindow(pt, hwnd))
+            center = FindUncoveredScrollPoint(bounds, hwnd);
+            if (center == null)
                 return new AutomationActionResult(AutomationStatus.Failed, "Pencere başka bir pencere tarafından örtülü; kaydırılmadı.");
-            center = pt;
         }
 
         int remaining = clampedAmount;
@@ -339,6 +338,31 @@ public sealed class ImageMacroEngine
         }
 
         return new AutomationActionResult(AutomationStatus.Verified, $"Sayfa kaydırıldı ({dir} · {clampedAmount} adım).");
+    }
+
+    private Point? FindUncoveredScrollPoint(Rectangle bounds, IntPtr hwnd)
+    {
+        (double X, double Y)[] probes =
+        {
+            (0.50, 0.50),
+            (0.50, 0.72),
+            (0.25, 0.55),
+            (0.75, 0.55),
+            (0.25, 0.75),
+            (0.75, 0.75),
+            (0.50, 0.30)
+        };
+        int maxX = Math.Max(bounds.Left, bounds.Right - 1);
+        int maxY = Math.Max(bounds.Top, bounds.Bottom - 1);
+        foreach (var (rx, ry) in probes)
+        {
+            var pt = new Point(
+                Math.Clamp(bounds.Left + (int)Math.Round(bounds.Width * rx), bounds.Left, maxX),
+                Math.Clamp(bounds.Top + (int)Math.Round(bounds.Height * ry), bounds.Top, maxY));
+            if (_isPointOnTargetWindow(pt, hwnd))
+                return pt;
+        }
+        return null;
     }
 
     public async Task<(bool Satisfied, MatchDiagnosticResult Last)> FindWithRecoveryAsync(

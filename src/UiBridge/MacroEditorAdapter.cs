@@ -103,14 +103,14 @@ internal sealed partial class MacroEditorAdapter
     {
         AutomationTechnology.Windows => "Windows UI",
         AutomationTechnology.Electron => "Electron",
-        AutomationTechnology.System => "Sistem",
+        AutomationTechnology.System => "System",
         _ => tech.ToString()
     };
 
     private static string RequireString(JsonElement payload, string name)
         => GetString(payload, name) is { Length: > 0 } value
             ? value
-            : throw new InvalidOperationException($"Eksik alan: {name}");
+            : throw new InvalidOperationException($"Missing required field: {name}");
 
     private static string? GetString(JsonElement payload, string name)
         => payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.String

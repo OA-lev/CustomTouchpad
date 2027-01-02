@@ -250,7 +250,7 @@ public sealed partial class WindowsUiaDriver
         {
             if (winEx.MayHaveChangedApplication || winEx.IdentityMismatch != IdentityMismatch.None)
                 return false;
-            return winEx.ElementAbsent;
+            return winEx.ElementAbsent || winEx.InnerException is OperationCanceledException;
         }
         return false;
     }

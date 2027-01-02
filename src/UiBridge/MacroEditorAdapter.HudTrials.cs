@@ -447,7 +447,9 @@ internal sealed partial class MacroEditorAdapter
             else
             {
                 var fullDef = _draft.Definition();
-                var effectiveTarget = WindowsLocate.Target(fullDef, stepIndex);
+                var effectiveTarget = WindowsLocate.HasElement(step)
+                    ? WindowsLocate.Target(fullDef, stepIndex)
+                    : (WindowsCalibration.Section(fullDef, stepIndex)?.NewWindow ?? fullDef.Target);
                 if (SupportsMethodLearning(step))
                 {
                     IReadOnlyList<WindowsActionMethod>? inspected = null;

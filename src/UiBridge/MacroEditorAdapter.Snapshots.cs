@@ -579,7 +579,7 @@ internal sealed partial class MacroEditorAdapter
         WindowsStepKind.ClearText => "Clears the selected input box.",
         WindowsStepKind.SetRangeValue => "Sets the selected slider or numeric control to a value.",
         WindowsStepKind.FocusElement => "Moves keyboard focus to the selected app element.",
-        WindowsStepKind.Unsupported => "Used to capture a button, input, or menu from a target app with AltGr + click.",
+        WindowsStepKind.Unsupported => "Used to capture a button, input, or menu from a target app with Ctrl + click.",
         _ => string.IsNullOrWhiteSpace(commandId) ? "" : "Runs a system or automation command."
     };
 
@@ -594,10 +594,10 @@ internal sealed partial class MacroEditorAdapter
         ["file.move"] = "Full path of the resulting file.",
         ["file.rename"] = "Full path of the resulting file.",
         ["folder.create"] = "Full path of the created folder.",
-        ["file.readText"] = "Okunan metin.",
-        ["screen.readText"] = "Okunan metin.",
-        ["screen.pickRegionOcr"] = "Okunan metin.",
-        ["clipboard.read"] = "Okunan metin.",
+        ["file.readText"] = "Text read from the source.",
+        ["screen.readText"] = "Text read from the source.",
+        ["screen.pickRegionOcr"] = "Text read from the source.",
+        ["clipboard.read"] = "Text read from the source.",
         ["file.info"] = "Requested file property (exists, size MB, name, extension, or parent folder).",
         ["screenshot.save"] = "Full path of the saved PNG screenshot.",
         ["math.eval"] = "Calculated numeric result.",

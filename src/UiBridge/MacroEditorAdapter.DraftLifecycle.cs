@@ -168,9 +168,11 @@ internal sealed partial class MacroEditorAdapter
             _draftOrigin = (AutomationTechnology.System, sysDef.Id);
             _draft.AcceptSavedSystem(sysDef);
             _dirtyAfterMutation = false;
-            var sysDto = BuildDraftDto("Sistem makrosu kaydedildi.");
+            var sysDto = BuildDraftDto("System macro saved.");
+            string sysProfileMacroId = _storeFactory().Snapshot().Macros
+                .FirstOrDefault(m => m.Kind == ProfileMacroKind.System && string.Equals(m.StoreId, sysDef.Id, StringComparison.Ordinal))?.Id ?? sysDef.Id;
             _emitEvent("macro.saved", new { id = sysDef.Id, name = sysDef.Name });
-            return new { saved = true, id = sysDef.Id, draft = sysDto };
+            return new { saved = true, id = sysDef.Id, profileMacroId = sysProfileMacroId, draft = sysDto };
         }
 
         bool autoBrought = EnsureAutoBringToFront();
@@ -214,10 +216,12 @@ internal sealed partial class MacroEditorAdapter
         _dirtyAfterMutation = false;
         string saveNotice = autoBrought
             ? "'Bring to front' was enabled automatically because a step needs foreground focus, and the macro was saved."
-            : "Makro kaydedildi.";
+            : "Macro saved.";
         var dto = BuildDraftDto(saveNotice);
+        string profileMacroId = _storeFactory().Snapshot().Macros
+            .FirstOrDefault(m => m.Kind == ProfileMacroKind.Windows && string.Equals(m.StoreId, saved.Id, StringComparison.Ordinal))?.Id ?? saved.Id;
         _emitEvent("macro.saved", new { id = saved.Id, name = saved.Name });
-        return new { saved = true, id = saved.Id, draft = dto };
+        return new { saved = true, id = saved.Id, profileMacroId, draft = dto };
     }
 
     private object PreviewShowcaseExample(JsonElement payload)
